@@ -1,5 +1,5 @@
 // Đặt địa chỉ máy chủ thật và (tuỳ chọn) bundle id / phiên bản cho app.
-//   node scripts/configure.js --url https://app.tencongty.vn [--appId vn.VITAFLOW.app] [--name "VitaFlow"] [--ua 1.0.0]
+//   node scripts/configure.js --url https://app.tencongty.vn [--appId vitaflow.com] [--name "VitaFlow"] [--ua 1.0.0]
 const fs = require('fs');
 const arg = (k) => { const i = process.argv.indexOf('--' + k); return i > -1 ? process.argv[i + 1] : null; };
 const url = arg('url');

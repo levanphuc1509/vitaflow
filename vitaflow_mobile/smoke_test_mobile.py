@@ -44,6 +44,8 @@ MEMBER = ["/app/", "/app/profile", "/app/schedule", "/app/schedule?m=2026-12&d=2
           "/app/messages?shift=3", "/app/rewards", "/app/membership", "/app/shop", "/app/shop?plan=6"]
 
 print("PUBLIC"); 
+connect_page = app.test_client().get("/connect")
+check("Trang ghép nối có QR server", connect_page.status_code == 200 and "Kết nối app VitaFlow" in connect_page.get_data(as_text=True) and "<svg" in connect_page.get_data(as_text=True))
 for ua, label, mob in ((IPHONE, "iPhone", True), (ANDROID, "Android", True), (IPAD, "iPad", False), (DESKTOP, "Desktop", False)):
     c = app.test_client(); c.environ_base["HTTP_USER_AGENT"] = ua
     for u in ("/", "/login", "/register"):

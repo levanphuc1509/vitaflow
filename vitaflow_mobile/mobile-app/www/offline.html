@@ -1,9 +1,90 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>VitaFlow</title>
-<style>html,body{margin:0;height:100%;background:#F4F6F5;color:#11241c;font-family:-apple-system,Segoe UI,Roboto,sans-serif}
-.w{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
-.l{width:64px;height:64px;border-radius:20px;background:#006039;color:#fff;display:grid;place-items:center;font-size:36px;font-weight:800}
-button{margin-top:8px;padding:14px 26px;border:0;border-radius:14px;background:#006039;color:#fff;font-size:16px;font-weight:700}</style></head>
-<body><div class="w"><div class="l">V</div><h2 style="margin:6px 0 0">Không có kết nối mạng</h2>
-<p style="margin:0;color:#5b6c64;max-width:300px">VitaFlow cần internet để tải lịch tập, tin nhắn và thực đơn. Hãy kiểm tra Wi-Fi/4G rồi thử lại.</p>
-<button onclick="location.reload()">Thử lại</button></div></body></html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>VitaFlow - Kết nối</title>
+  <style>
+    :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#11241c;background:#f4f6f5}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,420px);text-align:center;background:#fff;border-radius:24px;padding:28px;box-shadow:0 12px 40px #173a2b16}
+    .logo{width:60px;height:60px;margin:0 auto 16px;border-radius:18px;background:#006039;color:#fff;display:grid;place-items:center;font-size:34px;font-weight:800}
+    h1{font-size:23px;margin:0 0 8px}p{color:#5b6c64;line-height:1.55}
+    label{display:block;text-align:left;font-size:14px;font-weight:650;margin:20px 0 7px}
+    input,button{width:100%;min-height:48px;border-radius:12px;font:inherit}
+    input{border:1px solid #d5ded9;padding:0 13px}
+    button{border:0;background:#006039;color:#fff;font-weight:700;padding:0 16px;margin-top:10px}
+    button.secondary{background:#e8f0ec;color:#006039}
+    .hint{font-size:13px;margin:18px 0 0}
+    #status{min-height:22px;font-size:14px;color:#a33}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="logo">V</div>
+    <h1>Chưa kết nối được VitaFlow</h1>
+    <p>Đảm bảo server trên PC đang chạy và điện thoại cùng Wi-Fi. Nếu PC đổi địa chỉ mạng, hãy quét QR ghép nối mới.</p>
+    <button id="scan" type="button">Quét QR kết nối từ PC</button>
+    <label for="server-url">Hoặc nhập địa chỉ server</label>
+    <input id="server-url" inputmode="url" autocomplete="url" placeholder="http://192.168.x.x:5000">
+    <button id="connect" type="button">Kết nối</button>
+    <button id="retry" class="secondary" type="button">Thử lại địa chỉ đã lưu</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="hint">Khi địa chỉ đã lưu còn đúng, VitaFlow sẽ tự kết nối lại mỗi lần mở app hoặc mạng quay lại.</p>
+  </main>
+  <script>
+    const status = document.getElementById('status');
+    const scanner = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BarcodeScanner;
+
+    function connectTo(url) {
+      try {
+        const parsed = new URL(url.trim());
+        const validLanRange = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})$/.test(parsed.hostname);
+        const validOctets = parsed.hostname.split('.').every(part => Number(part) >= 0 && Number(part) <= 255);
+        const validLan = parsed.protocol === 'http:' && parsed.port === '5000' && validLanRange && validOctets &&
+          !parsed.username && !parsed.password && !parsed.search && !parsed.hash &&
+          (parsed.pathname === '/' || parsed.pathname === '');
+        if (!validLan) throw new Error('Nhập địa chỉ LAN riêng của PC, ví dụ http://192.168.1.20:5000.');
+        const clean = parsed.origin;
+        location.href = 'vitaflow://connect?url=' + encodeURIComponent(clean);
+      } catch (error) {
+        status.textContent = error.message || 'Địa chỉ server không hợp lệ.';
+      }
+    }
+
+    document.getElementById('connect').addEventListener('click', () => {
+      connectTo(document.getElementById('server-url').value);
+    });
+    document.getElementById('retry').addEventListener('click', () => {
+      location.href = 'vitaflow://retry';
+    });
+    document.getElementById('scan').addEventListener('click', async () => {
+      if (!scanner) {
+        status.textContent = 'Không mở được camera. Hãy nhập địa chỉ server hoặc cấp quyền camera.';
+        return;
+      }
+      try {
+        const permission = await scanner.requestPermissions();
+        if (permission.camera !== 'granted' && permission.camera !== 'limited') {
+          status.textContent = 'Cần cấp quyền camera để quét mã.';
+          return;
+        }
+        if (scanner.isGoogleBarcodeScannerModuleAvailable) {
+          const module = await scanner.isGoogleBarcodeScannerModuleAvailable();
+          if (!module.available) await scanner.installGoogleBarcodeScannerModule();
+        }
+        const result = await scanner.scan({ formats: ['QR_CODE'] });
+        const code = result && result.barcodes && result.barcodes[0] && result.barcodes[0].rawValue;
+        if (code) connectTo(code);
+      } catch (error) {
+        status.textContent = 'Không mở được máy quét. Hãy nhập địa chỉ server thủ công.';
+      }
+    });
+    window.addEventListener('online', () => {
+      status.textContent = 'Mạng đã hoạt động; đang thử kết nối lại…';
+      setTimeout(() => { location.href = 'vitaflow://retry'; }, 800);
+    });
+  </script>
+</body>
+</html>

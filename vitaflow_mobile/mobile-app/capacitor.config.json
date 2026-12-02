@@ -1,13 +1,13 @@
 {
-  "appId": "vn.VITAFLOW.app",
+  "appId": "vitaflow.com",
   "appName": "VITAFLOW",
   "webDir": "www",
   "appendUserAgent": "VITAFLOWApp/1.0",
   "backgroundColor": "#F4F6F5",
   "server": {
-    "url": "http://127.0.0.1:5000",
+    "url": "http://10.176.228.191:5000",
     "cleartext": true,
-    "allowNavigation": ["127.0.0.1"],
+    "allowNavigation": ["10.176.228.191"],
     "errorPath": "offline.html"
   },
   "ios": { "contentInset": "never", "scheme": "VITAFLOW" },
@@ -17,4 +17,5 @@
     "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
   }
 }
+
 

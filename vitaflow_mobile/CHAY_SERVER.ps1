@@ -82,10 +82,10 @@ try {
     Write-Host "Mang duoc chon: $($wifiConfig.InterfaceAlias)"
     Write-Host "May tinh: $localUrl"
     Write-Host "Dien thoai cung Wi-Fi: $url"
-    Write-Host "Dang mo trang tren may tinh..."
+    Write-Host "Dang mo ma QR ket noi VitaFlow tren may tinh..."
     Write-Host "Neu Windows Firewall hoi, hay cho phep mang Private."
     Write-Host "Nhan Ctrl+Alt+M trong terminal nay de dung server."
-    Start-Process $localUrl
+    Start-Process "$url/connect"
     $awaitingStopKey = $false
     while ($true) {
         $key = [Console]::ReadKey($true)

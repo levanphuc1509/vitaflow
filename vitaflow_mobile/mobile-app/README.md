@@ -23,7 +23,7 @@ App là một **vỏ native** mở website VitaFlow (bản giao diện mobile) v
 ```bash
 cd mobile-app
 npm install
-npm run configure -- --url https://app.tencongty.vn --appId vn.VITAFLOW.app --name "VitaFlow"
+npm run configure -- --url https://app.tencongty.vn --appId vitaflow.com --name "VitaFlow"
 ```
 > ⚠ **`appId` không đổi được sau khi phát hành.** Chọn kỹ (dạng tên miền ngược). Nên đặt cùng giá trị ở `APNS_BUNDLE_ID` trên máy chủ.
 
@@ -36,8 +36,10 @@ npm run sync
 ```
 `resources/icon.png` (1024×1024), `icon-foreground.png`/`icon-background.png` (Android adaptive), `splash.png`/`splash-dark.png` (2732×2732) hiện là logo mẫu chữ “H”.
 
+`npm run sync` copies the initial `server.url` into the native app, applies the configured app name, and installs the Android QR-pairing handler. For LAN testing, start the PC server and scan the pairing QR shown in the browser. The app saves the address and retries it on launch or when network connectivity returns. If the PC receives a new LAN address, scan its new QR; an IP change alone does not require rebuilding the APK.
+
 ## 3. Android
-1. **Push:** Firebase Console → thêm app Android với đúng `appId` → tải `google-services.json` đặt vào `android/app/`.
+1. **Push:** Firebase project `gymcuaphuc` → đăng ký app Android với package `vitaflow.com` → tải `google-services.json` mới đặt vào `android/app/`.
 2. `npm run android` (mở Android Studio) → chờ Gradle sync.
 3. Thử trên máy thật/giả lập: đăng nhập, quét QR, nhận thông báo.
 4. **Ký và build bản phát hành:** Build ▸ Generate Signed App Bundle ▸ *Android App Bundle* → tạo **keystore mới** (đặt tên `vitaflow-release.jks`).
@@ -66,10 +68,11 @@ npm run sync
 
 ## 6. Cập nhật sau này
 - Sửa web/logic: chỉ cần triển khai lại máy chủ.
+- Đổi địa chỉ LAN của server: khởi động lại `CHAY_SERVER.ps1` và quét QR mới trong app; không cần build lại APK.
 - Đổi plugin/quyền/icon/phiên bản: `npm run sync`, tăng `versionCode`/`versionName` (Android) và Build number (iOS), build lại và nộp.
 
 ## 7. Sự cố thường gặp
-- **Màn hình “Không có kết nối mạng”**: sai `--url`, máy chủ chưa HTTPS hợp lệ, hoặc `allowNavigation` không khớp domain → chạy lại `npm run configure`.
+- **Màn hình kết nối VitaFlow**: bật server trên PC, mở trang QR `/connect`, rồi quét QR trong app. Có thể nhập URL LAN riêng có cổng `5000`.
 - **Camera không bật trên Android**: kiểm tra đã chạy `npm run add:android` (vá quyền) và cấp quyền camera trong cài đặt.
 - **Không nhận push iOS**: thiếu Push capability, sai `APNS_BUNDLE_ID` hoặc khoá `.p8`. Lưu ý: bản **TestFlight/App Store** dùng APNs **production**; chỉ bản Debug cài thẳng từ Xcode mới cần `APNS_USE_SANDBOX=1`.
 - **Đăng nhập xong bị văng**: cookie `Secure` cần HTTPS thật; kiểm tra `BEHIND_PROXY=1` khi đứng sau proxy.

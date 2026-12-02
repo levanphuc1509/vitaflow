@@ -3,7 +3,7 @@ from flask import Blueprint, redirect, request, session
 from utils import render_template, safe_next
 
 from models import Branch, Plan, User
-from services import body_summary
+from services import body_summary, qr_svg
 
 bp = Blueprint("public", __name__)
 
@@ -17,6 +17,12 @@ def landing():
         s = body_summary(m.id)
         stories.append({"user": m, "d_weight": s["d_weight"], "d_waist": s["d_waist"]})
     return render_template("public/landing.html", plans=plans, branches=branches, stories=stories)
+
+
+@bp.get("/connect")
+def connect():
+    server_url = request.host_url.rstrip("/")
+    return render_template("public/connect.html", server_url=server_url, qr=qr_svg(server_url, scale=9, dark="#006039"))
 
 
 @bp.route("/view/<mode>")
