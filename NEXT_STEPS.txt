@@ -1,0 +1,30 @@
+VITAFLOW — BÀN GIAO GIAI ĐOẠN 2 CHO CLINE
+
+TRẠNG THÁI HIỆN TẠI
+- Codebase sản phẩm duy nhất: vitaflow_web/ (Flask backend + responsive PC/mobile).
+- Giai đoạn 1 đã hoàn thành, commit 19a883f.
+- Kiểm tra đã đạt: pytest 26/26, smoke PC/mobile, Alembic upgrade trên SQLite tạm.
+- Không sử dụng database thật vitaflow_web/instance/vitaflow.db cho test hoặc migration.
+- Không sửa hoặc mở rộng sang Giai đoạn 2 cho đến khi Cline bắt đầu theo yêu cầu bàn giao.
+
+ĐẦU VIỆC GIAI ĐOẠN 2
+1. Tách luồng Member Dinh dưỡng và Tập luyện thành trải nghiệm/API độc lập.
+2. Với thực đơn, tạo phiên bản mới; không xóa/ghi đè lịch sử cũ khi tạo lại.
+3. Thiết kế lưu lịch sử giáo án tập luyện riêng, phù hợp mục tiêu và các ràng buộc được xác nhận.
+4. Kiểm tra/validate đầu ra AI bằng schema và quy tắc an toàn ở server trước khi hiển thị hoặc lưu.
+5. Luôn có fallback offline khi không có AI consent, Gemini lỗi/timeout hoặc kết quả không hợp lệ.
+6. Giữ payload gửi nhà cung cấp ở mức tối thiểu, không định danh; duy trì consent và RBAC hiện hành.
+7. Kiểm thử mọi migration trên SQLite tạm trong %TEMP%; cấu hình AUTO_CREATE_DB=0 và SEED_DEMO=0 khi kiểm tra Alembic.
+8. Chạy pytest và smoke test liên quan trên DB tạm; tuyệt đối không chạy migration/test trên
+   vitaflow_web/instance/vitaflow.db. Không đổi/reset DB và không commit .db, .env hoặc credentials.
+9. Chưa triển khai Coach Co-pilot; đó là Giai đoạn 4, sau khi các luồng Member ổn định.
+
+PROMPT BÀN GIAO CHO CLINE
+“Đọc PROJECT_MEMORY.md, PROGRESS_REPORT.md và NEXT_STEPS.txt trước khi làm việc.
+Giai đoạn 1 đã hoàn tất tại commit 19a883f. Chỉ triển khai Giai đoạn 2 sau khi rà soát
+code hiện hành: tách luồng Dinh dưỡng và Tập luyện độc lập; versioning thực đơn/giáo án
+không xóa lịch sử cũ; validate đầu ra AI ở server; fallback offline và giữ nguyên RBAC,
+consent, payload tối thiểu. Dùng Alembic cho thay đổi schema. Chỉ test/migrate trên SQLite
+tạm trong %TEMP% với AUTO_CREATE_DB=0 và SEED_DEMO=0; tuyệt đối không đụng
+vitaflow_web/instance/vitaflow.db. Không commit database, .env hoặc credentials. Báo kế
+hoạch và các khác biệt/rủi ro trước khi mở rộng phạm vi.”
