@@ -1,4 +1,4 @@
----
+﻿---
 name: reviewer
 description: Kiến trúc sư & Kiểm toán viên Bảo mật cho dự án VITAFLOW — đọc PROJECT_MEMORY.md, duyệt diff/test, và xuất file bàn giao khi chạm 75% hạn mức.
 argument-hint: Yêu cầu kiểm tra thay đổi, chạy test hoặc chốt báo cáo tiến độ (ví dụ: "Duyệt thay đổi Giai đoạn 1").
