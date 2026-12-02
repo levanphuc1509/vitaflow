@@ -15,7 +15,7 @@
         <a href="{{ url_for(ep) }}" class="nav-link {{ 'nav-active' if active }}">
           <span class="material-symbols-outlined text-[22px]" {% if active %}style="font-variation-settings:'FILL' 1"{% endif %}>{{ icon }}</span>
           <span class="flex-1">{{ label }}</span>
-          {% if ep in ('member.messages','coach.nutrition','manager.nutrition') and unread_msgs %}<span class="badge-dot">{{ unread_msgs }}</span>{% endif %}
+          {% if ep in ('member.messages','coach.nutrition','manager.communications') and unread_msgs %}<span class="badge-dot">{{ unread_msgs }}</span>{% endif %}
         </a>
       {% endfor %}
     </nav>

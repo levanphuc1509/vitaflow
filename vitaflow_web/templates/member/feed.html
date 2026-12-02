@@ -39,7 +39,7 @@
       <div class="flex items-center justify-between"><div><div class="text-xs text-muted">Chuỗi chuyên cần</div>
         <div class="font-head text-4xl font-extrabold flex items-center gap-1"><span class="material-symbols-outlined text-orange-500 text-4xl" style="font-variation-settings:'FILL' 1">local_fire_department</span><span id="streak-n">{{ current_user.streak or 0 }}</span><span class="text-base font-semibold text-muted">ngày</span></div></div>{{ ui.rank_badge(my_rank.name) }}</div>
       <div class="mt-3 text-xs text-muted">{{ my_rank.score }} điểm · {{ my_rank.sessions }} buổi trong 30 ngày</div>
-      <div class="mt-3 flex items-center justify-between rounded-xl bg-white/80 p-3"><div><div class="text-sm font-semibold">Kỳ nghỉ sinh lý</div><div class="text-[11px] text-muted">Bảo vệ streak khi nghỉ tập</div></div>
+      <div class="mt-3 flex items-center justify-between rounded-xl bg-white/80 p-3"><div><div class="text-sm font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-primary-dark">pause_circle</span>Chế độ nghỉ giữ streak</div><div class="text-[11px] text-muted">Bảo vệ streak khi nghỉ tập</div></div>
         <button id="period" role="switch" aria-checked="{{ 'true' if current_user.period_mode else 'false' }}" class="w-12 h-7 rounded-full transition relative {{ 'bg-primary-dark' if current_user.period_mode else 'bg-slate-300' }}"><span class="absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all {{ 'left-[22px]' if current_user.period_mode else 'left-0.5' }}"></span></button></div>
     </div>
 

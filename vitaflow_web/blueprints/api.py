@@ -1,10 +1,9 @@
-"""API JSON dùng chung: chat Messenger, chuyển tiếp lên quản lý, thông báo.
+"""API JSON dùng chung: chat Messenger vận hành, thông báo và thiết bị.
 
 Bảo mật (Object-level Authorization):
   - Mọi endpoint dùng @api_login_required: chưa đăng nhập -> JSON 401 (không redirect), tài khoản bị khoá -> 403.
   - Chat: thread luôn được dựng từ current_user + can_chat()/can_group() + thread_filter();
     người dùng không bao giờ chỉ định được "người gửi" hay đọc thread của người khác.
-  - Escalate: @student_access -> Coach chỉ chuyển tiếp học viên của chính mình.
   - Notification / Device: luôn ràng buộc user_id = current_user.id.
   - Giới hạn tần suất cho các endpoint ghi (chống spam/brute-force).
   - Mọi lỗi abort() trong blueprint này trả JSON để app mobile xử lý thống nhất.
@@ -18,9 +17,8 @@ from werkzeug.exceptions import HTTPException
 
 from api_guard import api_login_required, json_error, json_http_error
 from extensions import db
-from models import DeviceToken, Escalation, Message, Notification, Shift, User, UserBlock
-from security import student_access
-from services import (can_chat, can_group, notify, serialize_message, thread_filter)
+from models import DeviceToken, Message, Notification, Shift, User, UserBlock
+from services import (can_chat, can_group, message_channel_filter, notify, serialize_message, thread_filter)
 from throttle import rate_limit
 from utils import save_image
 
@@ -29,6 +27,12 @@ bp.register_error_handler(HTTPException, json_http_error)
 
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9:_\-\.]{20,400}$")      # FCM / APNs
 _PLATFORMS = {"android", "ios", "web"}
+_OPERATIONS_TOPICS = {
+    "membership": ("Yêu cầu hỗ trợ về gói tập", "Phản hồi hỗ trợ về gói tập"),
+    "schedule": ("Yêu cầu hỗ trợ về lịch ca", "Phản hồi hỗ trợ về lịch ca"),
+    "freeze": ("Yêu cầu hỗ trợ về bảo lưu gói tập", "Phản hồi hỗ trợ về bảo lưu gói tập"),
+    "support": ("Yêu cầu hỗ trợ vận hành", "Phản hồi hỗ trợ vận hành"),
+}
 
 
 def _resolve(args):
@@ -52,7 +56,8 @@ def _resolve(args):
 def chat_messages():
     peer_id, shift_id = _resolve(request.args)
     after = request.args.get("after", 0, type=int)
-    q = Message.query.filter(thread_filter(current_user, peer_id, shift_id), Message.id > after)
+    q = Message.query.filter(thread_filter(current_user, peer_id, shift_id),
+                             message_channel_filter(current_user, peer_id, shift_id), Message.id > after)
     if shift_id:  # chat nhóm: ẩn tin của người mình đã chặn
         blocked = [b.blocked_id for b in UserBlock.query.filter_by(user_id=current_user.id)]
         if blocked:
@@ -71,35 +76,32 @@ def chat_messages():
 @rate_limit("chat_send", config_key="RATE_CHAT_SEND", default=(30, 60))
 def chat_send():
     peer_id, shift_id = _resolve(request.form)
-    body = (request.form.get("body") or "").strip()[:2000]
-    image = save_image(request.files.get("image"))
-    if not body and not image:
-        return json_error(400, "Tin nhắn trống.")
+    operation_thread = bool(shift_id) or current_user.role == "manager"
+    peer = db.session.get(User, peer_id) if peer_id else None
+    operation_thread = operation_thread or bool(peer and peer.role == "manager")
+    topic = request.form.get("topic", "")
+    if operation_thread:
+        if topic not in _OPERATIONS_TOPICS:
+            return json_error(400, "Chọn một chủ đề trao đổi vận hành.")
+        if request.files.get("image") and request.files["image"].filename:
+            return json_error(400, "Trao đổi vận hành không nhận ảnh hoặc tệp đính kèm.")
+        body = _OPERATIONS_TOPICS[topic][1 if current_user.role == "manager" else 0]
+        image = None
+        channel = "operations"
+    else:
+        body = (request.form.get("body") or "").strip()[:2000]
+        image = save_image(request.files.get("image"))
+        if not body and not image:
+            return json_error(400, "Tin nhắn trống.")
+        channel = "private"
     # sender_id luôn là người đang đăng nhập - không nhận từ client
-    m = Message(sender_id=current_user.id, recipient_id=peer_id, shift_id=shift_id, body=body, image_url=image)
+    m = Message(sender_id=current_user.id, recipient_id=peer_id, shift_id=shift_id, body=body,
+                image_url=image, channel=channel, topic=topic if operation_thread else None)
     db.session.add(m)
     if peer_id:
         notify(peer_id, f"{current_user.full_name}: {body[:60] or '[Hình ảnh]'}", icon="chat")
     db.session.commit()
     return jsonify(ok=True, message=serialize_message(m, current_user))
-
-
-@bp.post("/chat/escalate")
-@api_login_required(roles=("coach",))
-@rate_limit("escalate", config_key="RATE_ESCALATE", default=(10, 3600))
-@student_access("member_id", sources=("form",), as_kwarg="member")
-def chat_escalate(member):
-    """Coach chuyển tiếp vấn đề của học viên lên Quản lý.
-    @student_access đảm bảo member.role == 'member' và member.coach_id == current_user.id."""
-    reason = (request.form.get("reason") or "").strip()[:500]
-    if not reason:
-        return json_error(400, "Vui lòng nhập nội dung cần chuyển tiếp.")
-    db.session.add(Escalation(coach_id=current_user.id, member_id=member.id, reason=reason))
-    for mgr in User.query.filter_by(role="manager", active=True).all():
-        notify(mgr.id, f"Coach {current_user.full_name} chuyển tiếp vấn đề của {member.full_name}",
-               "/manager/nutrition", "flag")
-    db.session.commit()
-    return jsonify(ok=True, message="Đã chuyển tiếp lên Quản lý.")
 
 
 # ---------------------------------------------------------------- Thông báo

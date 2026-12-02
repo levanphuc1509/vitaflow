@@ -1,5 +1,4 @@
 """Cổng Quản lý (Manager Portal) - tông Emerald & Champagne Gold."""
-import json
 from datetime import date, datetime, time, timedelta
 
 from flask_login import current_user
@@ -7,13 +6,13 @@ from flask import Blueprint, abort, current_app, flash, jsonify, redirect, reque
 from sqlalchemy import func
 
 from extensions import db
-from models import (Report, Post, PostComment, Booking, Branch, Checkin, Escalation, FreezeRequest, MealLog, Message, Order, Shift, User,
+from models import (Report, Post, PostComment, Booking, Branch, Checkin, FreezeRequest, Message, Order, Shift, User,
                     Voucher)
-from services import (RANK_ORDER, body_summary, checked_in_ids, contacts_for, current_shift, delete_user,
+from services import (RANK_ORDER, body_summary, can_chat, can_group, checked_in_ids, contacts_for, current_shift, delete_user,
                       expiring_members, extend_subscription, grant_voucher, groups_for, notify, rank_info,
-                      ranked_members, shift_state, sub_status, students_of, today_menu)
+                      ranked_members, shift_state, sub_status, students_of)
 from utils import render_template, float_or, int_or, manager_required
-from security import student_access, shift_access, owned_record, escalation_access
+from security import student_access, shift_access, owned_record
 
 bp = Blueprint("manager", __name__, url_prefix="/manager")
 
@@ -59,7 +58,6 @@ def dashboard():
     kpi = {
         "members": len(members), "coaches": len(coaches),
         "expiring": len(expiring_members(members)),
-        "escalations": Escalation.query.filter_by(status="open").count(),
         "orders": Order.query.filter(Order.status.in_(["claimed", "pending"])).count(),
         "reports": Report.query.filter_by(status="open").count(),
         "checkins_today": Checkin.query.filter_by(day=today).count(),
@@ -192,19 +190,23 @@ def members():
 @manager_required
 @student_access("uid", as_kwarg="m")
 def member_card(uid, m):
-    return render_template("partials/member_card.html", m=m, **member_card_ctx(m, viewer="manager"))
+    return render_template("partials/manager_member_card.html", m=m, status=sub_status(m))
 
 
 def member_card_ctx(m, viewer):
     from models import ProgressPhoto
-    s = body_summary(m.id)
+    if viewer == "manager" or (viewer == "coach" and not m.coach_share_consent):
+        return {"summary": None, "rank": rank_info(m), "status": sub_status(m),
+                "photos": {}, "photos_hidden": True, "health_shared": False}
+    s = body_summary(m.id, known_source_only=viewer == "coach")
     show = m.photo_visibility != "only_me" or viewer == "self"
     photos = {}
     if show:
         for kind in ("before", "after"):
             photos[kind] = (ProgressPhoto.query.filter_by(user_id=m.id, kind=kind)
                             .order_by(ProgressPhoto.id.desc()).first())
-    return {"summary": s, "rank": rank_info(m), "status": sub_status(m), "photos": photos, "photos_hidden": not show}
+    return {"summary": s, "rank": rank_info(m), "status": sub_status(m), "photos": photos,
+            "photos_hidden": not show, "health_shared": True}
 
 
 # ------------------------------------------------------------ Ca tập & Giám sát điểm danh
@@ -277,35 +279,19 @@ def shift_delete(sid, s):
     return redirect(url_for("manager.shifts"))
 
 
-# ------------------------------------------------------------ AI Diet & Messenger
-@bp.route("/nutrition")
+# ------------------------------------------------------------ Trao đổi vận hành
+@bp.route("/communications")
 @manager_required
-def nutrition():
+def communications():
     from models import Shift as S
     peer = db.session.get(User, request.args.get("peer", type=int) or 0)
     group = db.session.get(S, request.args.get("shift", type=int) or 0)
-    side = None
-    if peer and peer.role == "member":
-        menu_row = today_menu(peer.id)
-        side = {"menu": menu_row, "menu_data": json.loads(menu_row.menu_data) if menu_row else None,
-                "meals": {m.meal_key: m for m in MealLog.query.filter_by(user_id=peer.id, day=date.today()).all()},
-                "status": sub_status(peer), "rank": rank_info(peer), "body": body_summary(peer.id)}
-    esc = Escalation.query.order_by(Escalation.status.desc(), Escalation.id.desc()).limit(10).all()
-    return render_template("manager/nutrition.html", contacts=contacts_for(current_user), groups=groups_for(current_user),
-                           peer=peer, group=group, side=side, escalations=esc)
-
-
-
-@bp.post("/escalations/<int:eid>/resolve")
-@manager_required
-@escalation_access("eid", as_kwarg="esc")
-def escalation_resolve(eid, esc):
-    e = db.session.get(Escalation, eid) or abort(404)
-    e.status = "resolved"
-    notify(e.coach_id, f"Quản lý đã xử lý vấn đề của {e.member.full_name}", "/coach/nutrition", "task_alt")
-    db.session.commit()
-    flash("Đã đánh dấu xử lý xong.", "success")
-    return redirect(request.referrer or url_for("manager.nutrition"))
+    if peer and not can_chat(current_user, peer):
+        abort(403)
+    if group and not can_group(current_user, group):
+        abort(403)
+    return render_template("manager/communications.html", contacts=contacts_for(current_user), groups=groups_for(current_user),
+                           peer=peer, group=group, operations_chat=True)
 
 
 # ------------------------------------------------------------ Phân hạng, gia hạn, quà tặng
@@ -397,8 +383,7 @@ def reports():
     status = request.args.get("status", "open")
     rows = []
     for r in Report.query.filter_by(status=status).order_by(Report.id.desc()).limit(60):
-        rows.append({"r": r, "post": db.session.get(Post, r.post_id) if r.post_id else None,
-                     "comment": db.session.get(PostComment, r.comment_id) if r.comment_id else None,
+        rows.append({"r": r,
                      "target": db.session.get(User, r.target_user_id) if r.target_user_id else None,
                      "reporter": db.session.get(User, r.reporter_id)})
     return render_template("manager/reports.html", rows=rows, status=status,

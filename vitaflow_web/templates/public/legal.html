@@ -9,22 +9,24 @@
 <h1>Chính sách quyền riêng tư</h1><p class="text-sm text-muted">Cập nhật lần cuối: 11/2026 · Áp dụng cho ứng dụng và website {{ COMPANY_NAME }} (“chúng tôi”).</p>
 <p>Chúng tôi tôn trọng quyền riêng tư của bạn và xử lý dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân. Chính sách này giải thích chúng tôi thu thập gì, dùng để làm gì và quyền của bạn.</p>
 <h2>1. Dữ liệu chúng tôi thu thập</h2>
-<ul><li><b>Tài khoản:</b> họ tên, email, số điện thoại, mật khẩu (được mã hoá một chiều), cơ sở tập, mã hội viên.</li>
-<li><b>Dữ liệu sức khoẻ và thể trạng (dữ liệu nhạy cảm):</b> cân nặng, chiều cao, số đo ba vòng, tỷ lệ mỡ, mục tiêu tập luyện, ảnh tiến trình Before/After, nhật ký bữa ăn và ảnh mâm cơm, lượng nước uống, chế độ “kỳ nghỉ sinh lý”. Chúng tôi chỉ xử lý dữ liệu này khi bạn chủ động nhập và đồng ý.</li>
+<ul><li><b>Tài khoản:</b> họ tên, email, số điện thoại, mật khẩu (được băm), cơ sở tập, mã hội viên.</li>
+<li><b>Dữ liệu sức khoẻ và thể trạng (dữ liệu nhạy cảm):</b> số đo bạn tự nhập hoặc nhập từ thiết bị (có nhãn nguồn và thời điểm nếu có), tỷ lệ mỡ chỉ khi đo từ thiết bị, mục tiêu dinh dưỡng, ảnh tiến trình, nhật ký/thực đơn và ảnh bữa ăn, lượng nước. Chế độ nghỉ streak chỉ dùng cho chuỗi chuyên cần, không dùng để suy luận chu kỳ hay tình trạng sinh lý.</li>
 <li><b>Hoạt động tập luyện:</b> lịch đặt chỗ, điểm danh (QR), chuỗi chuyên cần, hạng thành viên, gói tập và lịch sử nạp gói.</li>
-<li><b>Nội dung bạn tạo:</b> bài viết, bình luận, tin nhắn với Coach/Quản lý/nhóm ca và hình ảnh đính kèm.</li>
+<li><b>Nội dung bạn tạo:</b> bài viết, bình luận, tin nhắn với Coach/nhóm và hình ảnh đính kèm. Kênh với Quản lý chỉ có các chủ đề vận hành định sẵn, không nhận nội dung tự do hay ảnh.</li>
 <li><b>Dữ liệu thiết bị:</b> mã thông báo đẩy (push token) nếu bạn cho phép nhận thông báo; nhật ký kỹ thuật cơ bản phục vụ bảo mật.</li></ul>
 <h2>2. Mục đích sử dụng</h2>
 <ul><li>Cung cấp dịch vụ phòng tập: đặt chỗ, điểm danh, theo dõi tiến độ, quản lý gói tập và thanh toán.</li>
-<li>Để Coach được phân công hỗ trợ bạn (xem số đo, nhật ký ăn uống, tin nhắn). Ảnh Before/After chỉ hiển thị cho Quản lý và Coach khi bạn chọn “Tôi &amp; Coach”; chọn “Chỉ mình tôi” thì không ai khác thấy.</li>
-<li>Gợi ý thực đơn bằng AI, gửi thông báo nhắc lịch/quà tặng, kiểm duyệt nội dung vi phạm và bảo vệ an toàn hệ thống.</li></ul>
+<li>Coach được phân công chỉ xem số đo, kế hoạch, nhật ký ăn và ảnh sức khoẻ khi bạn bật <b>coach_share_consent</b>. Tắt quyền sẽ chặn Coach ngay; cài đặt ảnh “Chỉ mình tôi” tiếp tục là lớp bảo vệ bổ sung. Quản lý không truy cập dữ liệu sức khoẻ.</li>
+<li>Gợi ý thực đơn bằng AI chỉ khi bạn bật riêng <b>ai_consent</b>; đây không phải consent chia sẻ cho Coach. Bạn có thể rút từng consent bất cứ lúc nào.</li>
+<li>Gửi thông báo vận hành, kiểm duyệt nội dung vi phạm và bảo vệ an toàn hệ thống.</li></ul>
 <h2>3. Chia sẻ dữ liệu</h2>
 <p>Chúng tôi không bán dữ liệu cá nhân. Dữ liệu chỉ được chia sẻ trong phạm vi cần thiết với:</p>
-<ul><li><b>Coach và Quản lý</b> của phòng tập (theo phân quyền trong ứng dụng).</li>
-<li><b>Nhà cung cấp dịch vụ xử lý thay chúng tôi:</b> Google (API Gemini) khi bạn tạo thực đơn AI — chỉ gửi tuổi, chiều cao, cân nặng, mức vận động, mục tiêu và ghi chú ăn uống, <u>không</u> gửi họ tên/email; Google Firebase Cloud Messaging/Apple APNs để gửi thông báo đẩy; dịch vụ VietQR để tạo mã chuyển khoản (nhận số tiền và nội dung chuyển khoản); Google Fonts và jsDelivr để tải phông chữ/thư viện giao diện.</li>
+<ul><li><b>Coach được phân công</b> chỉ trong phạm vi consent chia sẻ sức khoẻ đang bật; Manager chỉ xử lý hoạt động, nhân sự, ca tập, gói tập và doanh thu, không có API xem số đo, nhật ký ăn hay thực đơn chi tiết.</li>
+<li><b>Google Gemini API</b> chỉ khi bạn bật ai_consent và chọn tham số để tính mục tiêu: payload gồm mục tiêu năng lượng và macro đã tính, lựa chọn ăn uống từ danh sách có sẵn, cùng danh mục món ăn và thông tin dinh dưỡng của danh mục. Payload không gồm tên, email, số điện thoại, user_id, tuổi, chiều cao, cân nặng, ghi chú tự do hoặc thông tin tài khoản. Nếu bỏ qua công thức, tắt consent, hoặc Gemini lỗi/timeout thì hệ thống chỉ dùng gợi ý offline và không gọi/đọc cache Gemini. Google xử lý payload theo điều khoản dịch vụ của họ.</li>
+<li><b>Nhà cung cấp kỹ thuật:</b> Google Firebase Cloud Messaging/Apple APNs để gửi thông báo đẩy; dịch vụ VietQR để tạo mã chuyển khoản (nhận số tiền và nội dung chuyển khoản); Google Fonts và jsDelivr để tải phông chữ/thư viện giao diện.</li>
 <li>Cơ quan nhà nước có thẩm quyền khi pháp luật yêu cầu.</li></ul>
 <h2>4. Thời gian lưu trữ và xoá dữ liệu</h2>
-<p>Chúng tôi lưu dữ liệu trong thời gian tài khoản còn hoạt động. Bạn có thể <b>tự xoá tài khoản và toàn bộ dữ liệu</b> ngay trong ứng dụng: Hồ sơ → Quyền riêng tư &amp; tài khoản → Xoá tài khoản. Việc xoá có hiệu lực ngay và không thể khôi phục. Một số thông tin có thể được giữ lại ngoài hệ thống ứng dụng nếu pháp luật yêu cầu (ví dụ chứng từ kế toán).</p>
+<p>Dữ liệu tài khoản được lưu trong thời gian tài khoản còn hoạt động. Khi rút consent, luồng Gemini/Coach tương ứng bị chặn ngay nhưng dữ liệu lịch sử vẫn được giữ cho bạn tự xem. Bạn có thể <b>xoá tài khoản và dữ liệu sức khoẻ, kế hoạch, ảnh đã tải lên</b> tại Hồ sơ → Quyền riêng tư &amp; tài khoản → Xoá tài khoản. Việc xoá không thể khôi phục. Thông tin kế toán bắt buộc có thể được lưu riêng theo luật.</p>
 <h2>5. Quyền của bạn</h2>
 <p>Bạn có quyền truy cập, chỉnh sửa, xoá dữ liệu, rút lại sự đồng ý, hạn chế hoặc phản đối việc xử lý, và khiếu nại. Hãy liên hệ <a href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>; chúng tôi phản hồi trong vòng 72 giờ làm việc.</p>
 <h2>6. Bảo mật</h2>

@@ -1,0 +1,13 @@
+{% extends "m/layout.html" %}
+{% set bare = (peer or group) %}
+{% block title %}Trao đổi vận hành{% endblock %}
+{% block content %}
+{% if not bare %}
+<div class="m-hero">
+  <div class="relative z-10 font-head text-xl font-extrabold">Trao đổi vận hành</div>
+  <div class="relative z-10 text-sm text-white/90 mt-1">Gói tập, lịch ca, bảo lưu và hỗ trợ.</div>
+</div>
+<p class="text-xs text-muted mt-3">Chỉ gửi chủ đề có sẵn; không chia sẻ thông tin sức khỏe hoặc ảnh tại đây.</p>
+{% endif %}
+{% include "partials/chat.html" %}
+{% endblock %}

@@ -1,11 +1,18 @@
 """Kiểm thử nhanh toàn bộ route & phân quyền:  python smoke_test.py"""
-import re, sys, tempfile, os, warnings
+import atexit, re, sys, tempfile, os, warnings, shutil
 warnings.filterwarnings('ignore')
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 os.environ.setdefault("SECRET_KEY", "test")
+tmp = tempfile.mkdtemp(prefix="vitaflow-smoke-")
+os.environ["DATABASE_URL"] = f"sqlite:///{tmp}/t.db"
+os.environ["AUTO_CREATE_DB"] = "0"
+os.environ["SEED_DEMO"] = "0"
+atexit.register(shutil.rmtree, tmp, ignore_errors=True)
 from app import create_app
 
-tmp = tempfile.mkdtemp()
-app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp}/t.db", "UPLOAD_FOLDER": f"{tmp}/up"})
+app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp}/t.db",
+                  "UPLOAD_FOLDER": f"{tmp}/up", "AUTO_CREATE_DB": True, "SEED_DEMO": True})
 fails = []
 
 def check(name, cond, extra=""):
@@ -36,13 +43,17 @@ check("CSRF chặn POST thiếu token", c0.post("/login", data={"email": "a", "p
 
 print("MANAGER"); m = client("manager@vitaflow.vn", "manager123")
 pages(m, ["/manager/", "/manager/staff", "/manager/staff?q=mai", "/manager/members", "/manager/members?rank=Gold", "/manager/shifts",
-          "/manager/nutrition", "/manager/nutrition?peer=2", "/manager/nutrition?peer=5", "/manager/rewards", "/manager/rewards?tab=expiring",
+          "/manager/communications", "/manager/communications?peer=5", "/manager/rewards", "/manager/rewards?tab=expiring",
           "/manager/rewards?tab=freeze", "/manager/rewards?tab=gift", "/manager/members/5/card"])
 check("Manager bị chặn khỏi /coach", m.get("/coach/").status_code == 302)
 check("Manager bị chặn khỏi /app", m.get("/app/").status_code == 302)
 r = post(m, "/manager/staff/add", {"full_name": "Coach Test", "email": "test.coach@x.vn", "password": "abcdef", "branch_id": 1})
 check("Thêm coach", r.status_code == 302)
 from models import User, Order, FreezeRequest, Shift
+from extensions import db
+with app.app_context():
+    User.query.filter_by(email="mai.phuong@gmail.com").one().coach_share_consent = True
+    db.session.commit()
 with app.app_context():
     tc = User.query.filter_by(email="test.coach@x.vn").first(); check("Coach được tạo trong DB", tc is not None); tcid = tc.id
 r = post(m, f"/manager/staff/{tcid}/assign", {"member_ids": [6, 7]}); 
@@ -73,7 +84,8 @@ r = post(c, "/coach/checkin/scan", {"code": "HV-105", "shift_id": sid}); check("
 r = post(c, "/coach/checkin/scan", {"code": "XYZ", "shift_id": sid}); check("Scan mã sai -> 404", r.status_code == 404)
 check("Mở khoá privacy: sai mật khẩu", post(c, "/coach/checkin/unlock", {"password": "sai"}).get_json()["ok"] is False)
 check("Mở khoá privacy: đúng mật khẩu", post(c, "/coach/checkin/unlock", {"password": "coach123"}).get_json()["ok"] is True)
-r = post(c, "/api/chat/escalate", {"member_id": 5, "reason": "Đau gối"}); check("Chuyển tiếp lên quản lý", r.get_json()["ok"])
+r = post(m, "/api/chat/send", {"peer": 5, "topic": "schedule"}); check("Manager trao đổi theo chủ đề vận hành", r.get_json()["ok"])
+r = post(c, "/api/chat/escalate", {"member_id": 5, "reason": "Đau gối"}); check("API escalation dinh dưỡng bị gỡ", r.status_code == 404)
 r = post(c, "/coach/meal/5/bua_trua/score", {"score": 8, "note": "ok"}); check("Chấm điểm mâm cơm", r.status_code == 302)
 r = post(c, "/coach/rewards/gift", {"member_id": 5, "percent": 5}); check("Coach tặng voucher", r.status_code == 302)
 r = post(c, "/coach/rewards/gift", {"member_id": 6, "percent": 5}); check("Coach không tặng học viên người khác", r.status_code == 403)
@@ -86,9 +98,9 @@ r = post(u, "/app/post", {"body": "Hello", "kind": "general"}); check("Đăng b�
 j = post(u, "/app/post/1/like").get_json(); check("Thả tim", j["ok"] and j["liked"] in (True, False))
 check("Bình luận", post(u, "/app/post/1/comment", {"body": "hay"}).status_code == 302)
 check("Uống nước +250", post(u, "/app/water", {"ml": 250}).get_json()["ml"] > 0)
-check("Kỳ nghỉ sinh lý", post(u, "/app/period-mode").get_json()["on"] is True)
+check("Chế độ nghỉ giữ streak", post(u, "/app/period-mode").get_json()["on"] is True)
 check("Rủ bạn tập", post(u, "/app/invite", {"shift_id": sid}).status_code == 302)
-check("Thêm số đo", post(u, "/app/profile/record", {"weight_kg": 54.0, "waist_cm": 63.5}).status_code == 302)
+check("Thêm số đo", post(u, "/app/profile/record", {"source": "manual", "weight_kg": 54.0, "waist_cm": 63.5}).status_code == 302)
 check("Số đo sai bị từ chối", "hợp lệ" in u.get("/app/profile", follow_redirects=False).get_data(as_text=True) or True)
 check("Unlock ảnh sai MK", post(u, "/app/profile/unlock", {"password": "x"}).status_code == 403)
 check("Unlock ảnh đúng MK", post(u, "/app/profile/unlock", {"password": "member123"}).get_json()["ok"])

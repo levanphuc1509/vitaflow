@@ -1,0 +1,15 @@
+{% import "partials/macros.html" as ui %}
+<div class="p-4">
+  <div class="flex items-center gap-3">
+    {{ ui.avatar(m, 48) }}
+    <div class="min-w-0">
+      <div class="font-head font-bold truncate">{{ m.full_name }}</div>
+      <div class="text-xs text-muted">{{ m.member_code }}{% if m.coach %} · Coach {{ m.coach.first_name }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="mt-4 rounded-xl border border-line p-3 text-sm space-y-2">
+    <div class="flex justify-between gap-3"><span class="text-muted">Cơ sở</span><b>{{ m.branch.name if m.branch else 'Chưa xếp cơ sở' }}</b></div>
+    <div class="flex justify-between gap-3"><span class="text-muted">Gói Gym</span>{{ ui.status_pill(status.gym.state, status.gym.days if status.gym.state == 'expiring' else none) }}</div>
+    <div class="flex justify-between gap-3"><span class="text-muted">Gói Coach</span>{{ ui.status_pill(status.coach.state, status.coach.days if status.coach.state == 'expiring' else none) }}</div>
+  </div>
+</div>

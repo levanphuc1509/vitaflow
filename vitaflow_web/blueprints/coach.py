@@ -8,11 +8,11 @@ from flask_login import current_user
 from blueprints.manager import member_card_ctx
 from extensions import db
 from models import Checkin, MealLog, Shift, User, Voucher
-from services import (checked_in_ids, contacts_for, current_shift, expiring_members, grant_voucher, groups_for,
-                      notify, parse_member_token, rank_info, ranked_members, register_checkin, shift_state,
-                      shift_token, students_of, sub_status, today_menu, qr_svg, body_summary, unread_count)
+from services import (body_summary, can_chat, checked_in_ids, contacts_for, current_shift, expiring_members,
+                      grant_voucher, groups_for, notify, parse_member_token, qr_svg, rank_info, ranked_members,
+                      register_checkin, shift_state, shift_token, students_of, sub_status, today_menu, unread_count)
 from utils import render_template, coach_required, int_or
-from security import ensure_member_access, shift_access, student_access
+from security import ensure_member_access, ensure_member_health_access, shift_access, student_access
 
 bp = Blueprint("coach", __name__, url_prefix="/coach")
 
@@ -51,7 +51,8 @@ def dashboard():
 def progress():
     ranked = ranked_members(students_of(current_user))
     for r in ranked:
-        r["body"] = body_summary(r["user"].id)
+        r["health_shared"] = r["user"].coach_share_consent
+        r["body"] = body_summary(r["user"].id, known_source_only=True) if r["health_shared"] else None
         r["status"] = sub_status(r["user"])
     return render_template("coach/progress.html", ranked=ranked)
 
@@ -122,15 +123,19 @@ def kiosk_unlock():
 def nutrition():
     peer = db.session.get(User, request.args.get("peer", type=int) or 0)
     group = db.session.get(Shift, request.args.get("shift", type=int) or 0)
+    if peer and not can_chat(current_user, peer):
+        abort(403)
     side = None
     if peer and peer.role == "member":
         _student_or_404(peer.id)
+        ensure_member_health_access(peer)
         if group and not can_group(current_user, group):
             abort(403)
         menu_row = today_menu(peer.id)
         side = {"menu": menu_row, "menu_data": json.loads(menu_row.menu_data) if menu_row else None,
                 "meals": {m.meal_key: m for m in MealLog.query.filter_by(user_id=peer.id, day=date.today()).all()},
-                "status": sub_status(peer), "rank": rank_info(peer), "body": body_summary(peer.id)}
+                "status": sub_status(peer), "rank": rank_info(peer),
+                "body": body_summary(peer.id, known_source_only=True)}
     return render_template("coach/nutrition.html", contacts=contacts_for(current_user), groups=groups_for(current_user),
                            peer=peer, group=group, side=side)
 
@@ -139,6 +144,7 @@ def nutrition():
 @coach_required
 def meal_score(uid, meal_key):
     m = _student_or_404(uid)
+    ensure_member_health_access(m)
     if meal_key not in ("bua_sang", "bua_trua", "bua_toi"):
         abort(404)
     score = int_or(request.form.get("score"), 0)

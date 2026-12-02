@@ -4,7 +4,7 @@
 {% block content %}
 <div class="grid xl:grid-cols-[360px_1fr] gap-6 max-w-6xl mx-auto">
   <div class="space-y-5">
-    <form id="nutri-form" class="card p-5 space-y-3">
+    <form id="nutri-form" class="card p-5 space-y-3" data-ai-consent="{{ 1 if current_user.ai_consent else 0 }}">
       <h3 class="font-head font-bold text-lg flex items-center gap-2"><span class="material-symbols-outlined text-primary">calculate</span>Chỉ số cơ thể</h3>
       <div class="grid grid-cols-3 gap-3">
         <div><label class="lbl">Tuổi</label><input name="age" type="number" min="18" max="100" required class="input" value="{{ prof.age }}"></div>
@@ -12,8 +12,17 @@
         <div><label class="lbl">Nặng (kg)</label><input name="weight" type="number" step="0.1" required class="input" value="{{ prof.weight_kg }}"></div></div>
       <div><label class="lbl">Mức vận động</label><select name="activity" class="input"><option value="nhe" {{ 'selected' if prof.activity_level == 'nhe' }}>Nhẹ (1-3 buổi/tuần)</option><option value="vua" {{ 'selected' if prof.activity_level == 'vua' }}>Vừa (3-5 buổi/tuần)</option><option value="nhieu" {{ 'selected' if prof.activity_level == 'nhieu' }}>Nhiều (6-7 buổi/tuần)</option></select></div>
       <div><label class="lbl">Mục tiêu</label><select name="goal" class="input"><option value="giam_can" {{ 'selected' if prof.fitness_goal == 'giam_can' }}>Giảm mỡ / siết eo</option><option value="tang_co" {{ 'selected' if prof.fitness_goal == 'tang_co' }}>Tăng cơ săn chắc</option><option value="can_bang" {{ 'selected' if prof.fitness_goal == 'can_bang' }}>Giữ dáng cân bằng</option></select></div>
-      <div><label class="lbl">Ghi chú (dị ứng, món không ăn…)</label><textarea name="notes" rows="2" maxlength="1000" class="input">{{ prof.notes }}</textarea></div>
-      <button class="btn btn-primary w-full" id="btn-gen"><span class="material-symbols-outlined text-[18px]">auto_awesome</span><span>{{ 'Tạo lại thực đơn' if menu else 'Tạo thực đơn AI' }}</span></button>
+      <div><label class="lbl">Tham số công thức (tuỳ chọn)</label><select name="formula_parameter" id="formula-parameter" class="input">
+        <option value="skip" {{ 'selected' if not prof.formula_parameter }}>Bỏ qua — không tính BMR/TDEE/macro</option>
+        <option value="plus_5" {{ 'selected' if prof.formula_parameter == 'plus_5' }}>Tham số nam trong công thức (+5)</option>
+        <option value="minus_161" {{ 'selected' if prof.formula_parameter == 'minus_161' }}>Tham số nữ trong công thức (−161)</option>
+      </select><p class="text-xs text-muted mt-1">Công thức Mifflin–St Jeor dùng hằng số khác nhau theo giới tính sinh học trong công thức gốc. VitaFlow không suy đoán giới tính hay tình trạng sức khỏe; chỉ chọn nếu bạn thấy phù hợp. Có thể bỏ qua.</p></div>
+      <fieldset><legend class="lbl">Lựa chọn ăn uống (không xác nhận dị ứng)</legend>
+        {% for key, option in dietary_options.items() %}<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="dietary" value="{{ key }}" {{ 'checked' if key in dietary_preferences }}> {{ option.label }}</label>{% endfor %}
+        <p class="text-xs text-muted mt-1">Danh mục không có thành phần chi tiết đầy đủ; hãy tự kiểm tra nguyên liệu nếu có dị ứng.</p>
+      </fieldset>
+      <p class="text-xs text-muted">Gemini: {{ 'được phép theo consent của bạn' if current_user.ai_consent else 'đang tắt; hệ thống chỉ dùng gợi ý offline' }}. Bạn có thể đổi consent trong Hồ sơ.</p>
+      <button class="btn btn-primary w-full" id="btn-gen"><span class="material-symbols-outlined text-[18px]">auto_awesome</span><span>{{ 'Tạo lại gợi ý' if menu else 'Tạo gợi ý thực đơn' }}</span></button>
     </form>
     <div id="stats-box" class="grid grid-cols-2 gap-3 {{ '' if stats else 'hidden' }}">
       {% for key, label in (('bmr','BMR (kcal)'),('tdee','TDEE (kcal)'),('calo_muc_tieu','Mục tiêu (kcal)')) %}<div class="card p-4"><div class="text-xs text-muted">{{ label }}</div><div class="font-head text-2xl font-extrabold" data-stat="{{ key }}">{{ stats[key]|round|int if stats else '' }}</div></div>{% endfor %}
@@ -31,12 +40,12 @@
     </div>
   </div>
 </div>
-{% call ui.modal('m-photo', 'Chụp ảnh gửi Coach') %}
+{% call ui.modal('m-photo', 'Ảnh bữa ăn') %}
   <form method="post" action="{{ url_for('member.nutrition_photo') }}" enctype="multipart/form-data" class="space-y-3">{{ ui.csrf() }}
     <div><label class="lbl">Bữa ăn</label><select name="meal" id="photo-meal" class="input"><option value="bua_sang">Bữa sáng</option><option value="bua_trua">Bữa trưa</option><option value="bua_toi">Bữa tối</option></select></div>
     <div><label class="lbl">Ảnh mâm cơm</label><input type="file" name="image" accept="image/*" capture="environment" required class="input"></div>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="share"> Đăng lên Bảng tin cộng đồng</label>
-    <button class="btn btn-primary w-full">{{ 'Gửi cho Coach' if current_user.coach else 'Lưu ảnh' }}</button></form>
+    <button class="btn btn-primary w-full">{{ 'Gửi cho Coach' if current_user.coach and current_user.coach_share_consent else 'Lưu riêng tư' }}</button></form>
 {% endcall %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/nutrition.js') }}"></script>{% endblock %}

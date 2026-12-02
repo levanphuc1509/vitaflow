@@ -1,4 +1,4 @@
-{# Messenger dùng chung. Biến: contacts, groups, peer, group, can_escalate #}
+{# Messenger dùng chung. Cuộc trò chuyện với Manager/nhóm ca chỉ hỗ trợ yêu cầu vận hành có cấu trúc. #}
 {% import "partials/macros.html" as ui %}
 <div class="card overflow-hidden grid lg:grid-cols-[300px_1fr] h-[calc(100vh-10rem)] min-h-[520px]">
   <div class="border-r border-line flex flex-col min-h-0 {{ 'hidden lg:flex' if peer or group }}">
@@ -32,15 +32,25 @@
           <div class="text-xs text-muted">{{ ROLE_LABEL[peer.role] }}{{ ' · ' ~ peer.member_code if peer.member_code }}</div></div>
         {% else %}<span class="w-10 h-10 rounded-full bg-soft text-primary-dark grid place-items-center"><span class="material-symbols-outlined">groups</span></span>
           <div><div class="font-semibold">Nhóm {{ group.name }} · {{ group.branch.name }}</div><div class="text-xs text-muted">{{ group.title or 'Nhóm chat của ca tập' }}</div></div>{% endif %}
-        {% if can_escalate and peer and peer.role == 'member' %}
-          <button class="btn btn-ghost btn-sm ml-auto" data-modal-open="m-escalate"><span class="material-symbols-outlined text-[18px]">flag</span><span class="hidden sm:inline">Chuyển tiếp lên Quản lý</span></button>{% endif %}
       </div>
       <div id="chat" data-peer="{{ peer.id if peer }}" data-shift="{{ group.id if group }}" class="flex-1 min-h-0 flex flex-col">
         <div id="chat-list" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
         <form id="chat-form" class="p-3 border-t border-line flex items-center gap-2" enctype="multipart/form-data">
-          <label class="icon-btn cursor-pointer" title="Gửi ảnh"><span class="material-symbols-outlined">image</span><input type="file" name="image" accept="image/*" class="hidden"></label>
-          <input name="body" class="input flex-1" placeholder="Nhập tin nhắn…" autocomplete="off" maxlength="2000">
-          <button class="btn btn-primary" aria-label="Gửi"><span class="material-symbols-outlined text-[20px]">send</span></button>
+          {% if current_user.role == 'manager' or group or (peer and peer.role == 'manager') %}
+            <label class="sr-only" for="chat-topic">Chủ đề hỗ trợ vận hành</label>
+            <select id="chat-topic" name="topic" class="input flex-1" required>
+              <option value="">Chọn chủ đề vận hành</option>
+              <option value="membership">Gói tập / thanh toán</option>
+              <option value="schedule">Lịch ca tập</option>
+              <option value="freeze">Bảo lưu gói tập</option>
+              <option value="support">Hỗ trợ vận hành</option>
+            </select>
+            <button class="btn btn-primary" aria-label="Gửi yêu cầu vận hành"><span class="material-symbols-outlined text-[20px]">send</span></button>
+          {% else %}
+            <label class="icon-btn cursor-pointer" title="Gửi ảnh"><span class="material-symbols-outlined">image</span><input type="file" name="image" accept="image/*" class="hidden"></label>
+            <input name="body" class="input flex-1" placeholder="Nhập tin nhắn…" autocomplete="off" maxlength="2000">
+            <button class="btn btn-primary" aria-label="Gửi"><span class="material-symbols-outlined text-[20px]">send</span></button>
+          {% endif %}
         </form>
         <div id="chat-file-name" class="px-4 pb-2 text-xs text-muted empty:hidden"></div>
       </div>
@@ -49,12 +59,4 @@
     {% endif %}
   </div>
 </div>
-{% if can_escalate and peer and peer.role == 'member' %}
-  {% call ui.modal('m-escalate', 'Chuyển tiếp lên Quản lý') %}
-    <form id="escalate-form"><input type="hidden" name="member_id" value="{{ peer.id }}">
-      <label class="lbl">Vấn đề cần Quản lý hỗ trợ ({{ peer.full_name }})</label>
-      <textarea name="reason" class="input" rows="4" maxlength="500" required placeholder="VD: Học viên đau gối, cần đổi gói phục hồi…"></textarea>
-      <button class="btn btn-primary w-full mt-4"><span class="material-symbols-outlined text-[18px]">flag</span>Gửi cho Quản lý</button></form>
-  {% endcall %}
-{% endif %}
 <script src="{{ url_for('static', filename='js/chat.js') }}"></script>

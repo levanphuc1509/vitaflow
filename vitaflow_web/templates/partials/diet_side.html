@@ -1,15 +1,15 @@
-{# Panel dinh dưỡng của hội viên (Manager xem, Coach xem + chấm điểm). Biến: peer, side, scoring #}
+{# Panel dinh dưỡng dành cho Coach; chỉ render sau khi consent được kiểm tra ở route. #}
 {% import "partials/macros.html" as ui %}
 <div class="flex items-center gap-3">{{ ui.avatar(peer, 44) }}<div><div class="font-semibold">{{ peer.full_name }}</div>
   <div class="flex gap-1.5 mt-1">{{ ui.rank_badge(side.rank.name) }}{{ ui.status_pill(side.status.gym.state) }}</div></div></div>
 
-<h4 class="mt-5 font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-primary">restaurant_menu</span>Thực đơn AI hôm nay</h4>
+<h4 class="mt-5 font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-primary">restaurant_menu</span>Gợi ý thực đơn hôm nay</h4>
 {% if side.menu_data %}
+  <p class="text-xs text-muted mt-1">{{ 'Gợi ý từ Gemini' if side.menu.source == 'ai' else 'Gợi ý offline' }} · calo là ước tính, không phải chỉ định y tế.</p>
   <div class="mt-2 space-y-2">
     {% for k, label in MEAL_LABELS.items() %}<div class="text-sm"><b>{{ label }}:</b>
       {% for i in side.menu_data.get(k, []) %}<span class="block text-muted">• {{ i.ten_mon }} · {{ i.calo|round|int }} kcal</span>{% endfor %}</div>{% endfor %}
   </div>
-  <p class="text-xs text-muted mt-2"><b>Bài tập:</b> {{ side.menu.workout }}</p>
 {% else %}<p class="text-sm text-muted mt-2">Hội viên chưa tạo thực đơn hôm nay.</p>{% endif %}
 
 <h4 class="mt-5 font-head font-bold">Nhật ký bữa ăn</h4>
@@ -29,4 +29,6 @@
     </div>
   {% endfor %}
 </div>
-<div class="mt-4 text-xs text-muted">Số đo gần nhất: {{ side.body.last.weight_kg if side.body.last else '–' }}kg · eo {{ side.body.last.waist_cm if side.body.last else '–' }}cm</div>
+<div class="mt-4 text-xs text-muted">Số đo gần nhất: {{ side.body.last.weight_kg if side.body.last else '–' }}kg · eo {{ side.body.last.waist_cm if side.body.last else '–' }}cm
+  {% if side.body.last %}· {{ {'manual':'Tự nhập','device':'Thiết bị'}.get(side.body.last.source, 'Nguồn chưa rõ') }} · {{ side.body.last.measured_at.strftime('%d/%m/%Y %H:%M') if side.body.last.measured_at else 'Thời điểm chưa rõ' }}{% endif %}
+</div>

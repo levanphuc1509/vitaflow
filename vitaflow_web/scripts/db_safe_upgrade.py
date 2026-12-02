@@ -8,12 +8,15 @@ Chạy (PowerShell, từ thư mục vitaflow_web):
 Cần: tồn tại hàm create_app() trong app.py (đổi import bên dưới nếu tên khác).
 """
 import sqlite3
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+os.environ["AUTO_CREATE_DB"] = "0"
+os.environ["SEED_DEMO"] = "0"
 
 from flask_migrate import upgrade          # noqa: E402
 from sqlalchemy.engine import make_url      # noqa: E402
@@ -35,7 +38,7 @@ def backup_sqlite(db_path: Path) -> Path:
 
 
 def main() -> int:
-    app = create_app()
+    app = create_app({"AUTO_CREATE_DB": False, "SEED_DEMO": False})
     with app.app_context():
         url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
         backup = None

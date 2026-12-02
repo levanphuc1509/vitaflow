@@ -45,10 +45,12 @@ class User(UserMixin, db.Model):
     streak = db.Column(db.Integer, default=0)
     best_streak = db.Column(db.Integer, default=0)
     last_checkin_day = db.Column(db.Date)
-    period_mode = db.Column(db.Boolean, default=False)         # kỳ nghỉ sinh lý
+    period_mode = db.Column(db.Boolean, default=False)         # chế độ nghỉ giữ streak
     gym_expires = db.Column(db.Date)
     coach_expires = db.Column(db.Date)
     photo_visibility = db.Column(db.String(10), default="me_coach")  # me_coach | only_me
+    ai_consent = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    coach_share_consent = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     avatar_url = db.Column(db.String(300))
     bonus_points = db.Column(db.Integer, default=0)
 
@@ -184,6 +186,8 @@ class BodyRecord(db.Model):
     hip_cm = db.Column(db.Float)
     bust_cm = db.Column(db.Float)
     body_fat = db.Column(db.Float)
+    source = db.Column(db.String(10))
+    measured_at = db.Column(db.DateTime)
     note = db.Column(db.String(200))
 
 
@@ -261,6 +265,8 @@ class HealthProfile(db.Model):
     protein_g = db.Column(db.Integer)
     carb_g = db.Column(db.Integer)
     fat_g = db.Column(db.Integer)
+    formula_parameter = db.Column(db.String(12))
+    dietary_preferences = db.Column(db.String(200), nullable=False, default="[]", server_default="[]")
     user = db.relationship("User", backref=db.backref("health_profile", uselist=False))
 
 
@@ -284,6 +290,8 @@ class Message(db.Model):
     shift_id = db.Column(db.Integer, db.ForeignKey("shift.id"), index=True)      # nhóm chat theo ca
     body = db.Column(db.String(2000))
     image_url = db.Column(db.String(300))
+    channel = db.Column(db.String(20))
+    topic = db.Column(db.String(30))
     created_at = db.Column(db.DateTime, default=datetime.now, index=True)
     read_at = db.Column(db.DateTime)
     sender = db.relationship("User", foreign_keys=[sender_id])

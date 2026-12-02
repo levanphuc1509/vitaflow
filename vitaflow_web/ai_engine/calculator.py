@@ -1,6 +1,6 @@
-"""calculator.py - Tính BMR, TDEE và chia tỷ lệ Macro (Protein / Carb / Fat).
+"""Tính BMR, TDEE và chia tỷ lệ Macro (Protein / Carb / Fat).
 
-Công thức BMR: Mifflin-St Jeor (độ chính xác tốt cho người trưởng thành).
+Công thức BMR: Mifflin-St Jeor với tham số do người dùng tự chọn.
 Năng lượng: 1g Protein = 4 kcal, 1g Carb = 4 kcal, 1g Fat = 9 kcal.
 """
 
@@ -33,11 +33,12 @@ TI_LE_MACRO = {
 }
 
 KCAL_PER_GAM = {"protein": 4, "carb": 4, "fat": 9}
+FORMULA_PARAMETERS = {"plus_5": 5, "minus_161": -161}
 
 
-def _kiem_tra_dau_vao(tuoi, gioi_tinh, can_nang, chieu_cao):
-    if gioi_tinh not in ("nam", "nu"):
-        raise ValueError("gioi_tinh phải là 'nam' hoặc 'nu'")
+def _kiem_tra_dau_vao(tuoi, tham_so_cong_thuc, can_nang, chieu_cao):
+    if tham_so_cong_thuc not in FORMULA_PARAMETERS:
+        raise ValueError("Chọn một tham số công thức hợp lệ.")
     if not (18 <= tuoi <= 100):
         raise ValueError("tuoi phải nằm trong khoảng 18-100 (công thức dành cho người trưởng thành)")
     if not (20 <= can_nang <= 300):
@@ -46,16 +47,15 @@ def _kiem_tra_dau_vao(tuoi, gioi_tinh, can_nang, chieu_cao):
         raise ValueError("chieu_cao (cm) phải nằm trong khoảng 100-250")
 
 
-def tinh_bmr(tuoi, gioi_tinh, can_nang, chieu_cao):
+def tinh_bmr(tuoi, tham_so_cong_thuc, can_nang, chieu_cao):
     """BMR (kcal/ngày) theo Mifflin-St Jeor.
 
-    Nam: 10*kg + 6.25*cm - 5*tuoi + 5
-    Nữ : 10*kg + 6.25*cm - 5*tuoi - 161
+    Tham số +5: 10*kg + 6.25*cm - 5*tuổi + 5
+    Tham số -161: 10*kg + 6.25*cm - 5*tuổi - 161
     """
-    _kiem_tra_dau_vao(tuoi, gioi_tinh, can_nang, chieu_cao)
+    _kiem_tra_dau_vao(tuoi, tham_so_cong_thuc, can_nang, chieu_cao)
     bmr = 10 * can_nang + 6.25 * chieu_cao - 5 * tuoi
-    bmr += 5 if gioi_tinh == "nam" else -161
-    return round(bmr, 1)
+    return round(bmr + FORMULA_PARAMETERS[tham_so_cong_thuc], 1)
 
 
 def tinh_tdee(bmr, he_so_van_dong):
@@ -96,10 +96,10 @@ def chia_macro(calo, ti_le="can_bang"):
     }
 
 
-def tinh_tat_ca(tuoi, gioi_tinh, can_nang, chieu_cao, he_so_van_dong,
+def tinh_tat_ca(tuoi, tham_so_cong_thuc, can_nang, chieu_cao, he_so_van_dong,
                 muc_tieu="giu_can", ti_le="can_bang"):
     """Chạy toàn bộ quy trình, trả về dict kết quả."""
-    bmr = tinh_bmr(tuoi, gioi_tinh, can_nang, chieu_cao)
+    bmr = tinh_bmr(tuoi, tham_so_cong_thuc, can_nang, chieu_cao)
     tdee = tinh_tdee(bmr, he_so_van_dong)
     calo = tinh_calo_muc_tieu(tdee, muc_tieu)
     return {
@@ -111,8 +111,7 @@ def tinh_tat_ca(tuoi, gioi_tinh, can_nang, chieu_cao, he_so_van_dong,
 
 
 if __name__ == "__main__":
-    # Ví dụ: nam, 25 tuổi, 70kg, 175cm, tập vừa, muốn giảm cân
-    kq = tinh_tat_ca(25, "nam", 70, 175, "vua",
+    kq = tinh_tat_ca(25, "plus_5", 70, 175, "vua",
                      muc_tieu="giam_can", ti_le="giam_can")
     print(f"BMR           : {kq['bmr']} kcal")
     print(f"TDEE          : {kq['tdee']} kcal")

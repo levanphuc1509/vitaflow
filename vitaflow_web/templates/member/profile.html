@@ -16,11 +16,20 @@
   </div>
 
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    {% for lbl, v, u, d, icon in (('Cân nặng', last.weight_kg if last else none, 'kg', summary.d_weight, 'monitor_weight'), ('Vòng eo', last.waist_cm if last else none, 'cm', summary.d_waist, 'straighten'), ('Vòng mông', last.hip_cm if last else none, 'cm', (last.hip_cm - first.hip_cm)|round(1) if last and first and last.hip_cm and first.hip_cm else none, 'favorite'), ('Tỷ lệ mỡ', last.body_fat if last else none, '%', (last.body_fat - first.body_fat)|round(1) if last and first and last.body_fat and first.body_fat else none, 'percent')) %}
+    {% for lbl, v, u, d, icon in (('Cân nặng', last.weight_kg if last else none, 'kg', summary.d_weight, 'monitor_weight'), ('Vòng eo', last.waist_cm if last else none, 'cm', summary.d_waist, 'straighten'), ('Vòng mông', last.hip_cm if last else none, 'cm', (last.hip_cm - first.hip_cm)|round(1) if last and first and last.hip_cm and first.hip_cm else none, 'favorite'), ('Tỷ lệ mỡ (thiết bị)', last.body_fat if last and last.source == 'device' else none, '%', (last.body_fat - first.body_fat)|round(1) if last and first and last.source == 'device' and first.source == 'device' and last.body_fat and first.body_fat else none, 'percent')) %}
       <div class="card p-5"><div class="flex items-center justify-between text-sm text-muted">{{ lbl }}<span class="material-symbols-outlined text-primary">{{ icon }}</span></div>
         <div class="mt-1 font-head text-3xl font-extrabold">{{ v if v is not none else '–' }}<span class="text-sm font-semibold text-muted"> {{ u if v is not none }}</span></div>
         {% if d is not none %}<span class="pill mt-1 {{ 'bg-emerald-100 text-emerald-700' if d <= 0 else 'bg-rose-100 text-rose-700' }}">{{ '%+.1f'|format(d) }}{{ u }} từ đầu</span>{% endif %}</div>{% endfor %}
   </div>
+
+  {% if ratios.whr or ratios.whtr %}
+  <details class="card p-5"><summary class="font-head font-bold text-lg cursor-pointer">Xem chỉ số tham khảo WHR / WHtR</summary>
+    <div class="mt-3 flex flex-wrap gap-4 text-sm">
+      {% if ratios.whr %}<span>WHR (eo/mông): <b>{{ ratios.whr }}</b></span>{% endif %}
+      {% if ratios.whtr %}<span>WHtR (eo/chiều cao): <b>{{ ratios.whtr }}</b></span>{% endif %}
+    </div><p class="text-xs text-muted mt-2">Tính từ số đo gần nhất có nguồn đã biết; chỉ để tham khảo, không phải kết quả y tế hay chẩn đoán.</p>
+  </div>
+  {% endif %}
 
   <div class="card p-6"><div class="flex items-center justify-between flex-wrap gap-2"><h3 class="font-head font-bold text-lg">Biểu đồ tiến trình</h3><span class="text-xs text-muted">Cân nặng (kg) &amp; vòng eo (cm)</span></div>
     {% if chart.labels|length > 1 %}<div class="mt-4 h-72"><canvas id="chart"></canvas></div>{% else %}{{ ui.empty('show_chart', 'Cập nhật ít nhất 2 lần số đo để xem biểu đồ.') }}{% endif %}</div>
@@ -28,7 +37,7 @@
   <div class="card p-6">
     <div class="flex items-center justify-between flex-wrap gap-3">
       <div><h3 class="font-head font-bold text-lg flex items-center gap-2"><span class="material-symbols-outlined text-primary">lock</span>Kho ảnh Before / After riêng tư</h3>
-        <p class="text-sm text-muted">Ảnh được che mờ cho tới khi bạn nhập mật khẩu. Quản lý chỉ thấy khi bạn chọn chia sẻ cho Coach.</p></div>
+        <p class="text-sm text-muted">Ảnh được che mờ cho tới khi bạn nhập mật khẩu. Coach phụ trách chỉ xem được khi bạn bật chia sẻ sức khỏe và chọn chế độ ảnh phù hợp.</p></div>
       <div class="flex items-center gap-2">
         <select id="vis" class="input !w-auto !py-1.5 text-sm"><option value="me_coach" {{ 'selected' if current_user.photo_visibility == 'me_coach' }}>🔒 Tôi &amp; Coach</option><option value="only_me" {{ 'selected' if current_user.photo_visibility == 'only_me' }}>🙈 Chỉ mình tôi</option></select>
         {% if unlocked %}<button class="btn btn-outline btn-sm" id="btn-lock"><span class="material-symbols-outlined text-[18px]">lock</span>Khoá lại</button>{% else %}<button class="btn btn-primary btn-sm" data-modal-open="m-unlock"><span class="material-symbols-outlined text-[18px]">lock_open</span>Mở khoá</button>{% endif %}</div>
@@ -46,12 +55,24 @@
   </div>
 
   <div class="card p-6"><h3 class="font-head font-bold text-lg">Nhật ký số đo</h3>
-    <div class="mt-3 overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-muted border-b border-line"><th class="py-2">Ngày</th><th>Cân nặng</th><th>Vòng eo</th><th>Vòng mông</th><th>Mỡ %</th><th>Ghi chú</th></tr></thead>
-      <tbody class="divide-y divide-line">{% for r in recs[:12] %}<tr><td class="py-2.5">{{ r.day.strftime('%d/%m/%Y') }}{% if loop.first %} <span class="pill bg-soft text-primary-dark">Mới nhất</span>{% endif %}</td><td>{{ r.weight_kg or '–' }} kg</td><td>{{ r.waist_cm or '–' }} cm</td><td>{{ r.hip_cm or '–' }} cm</td><td>{{ r.body_fat or '–' }}</td><td class="text-muted">{{ r.note or '' }}</td></tr>
-      {% else %}<tr><td colspan="6">{{ ui.empty('table_chart', 'Chưa có số đo nào.') }}</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="mt-3 overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-muted border-b border-line"><th class="py-2">Ngày đo</th><th>Nguồn</th><th>Thời điểm</th><th>Cân nặng</th><th>Vòng eo</th><th>Vòng mông</th><th>Mỡ % (thiết bị)</th><th>Ghi chú</th></tr></thead>
+      <tbody class="divide-y divide-line">{% for r in recs[:12] %}<tr><td class="py-2.5">{{ r.day.strftime('%d/%m/%Y') }}{% if loop.first %} <span class="pill bg-soft text-primary-dark">Mới nhất</span>{% endif %}</td><td>{{ {'manual':'Tự nhập','device':'Thiết bị'}.get(r.source, 'Chưa rõ') }}</td><td>{{ r.measured_at.strftime('%d/%m/%Y %H:%M') if r.measured_at else 'Chưa rõ' }}</td><td>{{ r.weight_kg or '–' }} kg</td><td>{{ r.waist_cm or '–' }} cm</td><td>{{ r.hip_cm or '–' }} cm</td><td>{{ r.body_fat if r.source == 'device' and r.body_fat is not none else '–' }}</td><td class="text-muted">{{ r.note or '' }}</td></tr>
+      {% else %}<tr><td colspan="8">{{ ui.empty('table_chart', 'Chưa có số đo nào.') }}</td></tr>{% endfor %}</tbody></table></div></div>
 </div>
 
 <div class="max-w-6xl mx-auto mt-6"><div class="card p-6 space-y-4"><h3 class="font-head font-bold text-lg flex items-center gap-2"><span class="material-symbols-outlined text-primary">shield_person</span>Quyền riêng tư &amp; tài khoản</h3>
+  <div class="grid md:grid-cols-2 gap-3">
+    <form method="post" action="{{ url_for('member.profile_consent') }}" class="rounded-xl border border-line p-4">{{ ui.csrf() }}
+      <input type="hidden" name="consent" value="ai_consent"><input type="hidden" name="enabled" value="{{ 0 if current_user.ai_consent else 1 }}">
+      <div class="font-semibold">AI thực đơn (Gemini)</div><p class="text-xs text-muted mt-1">Chỉ khi bật mới gửi mục tiêu năng lượng, macro, lựa chọn ăn uống có sẵn và danh mục món. Không gửi tên, liên hệ hay tài khoản. Khi tắt, chỉ dùng gợi ý offline.</p>
+      <button class="btn {{ 'btn-outline' if current_user.ai_consent else 'btn-primary' }} btn-sm mt-3">{{ 'Tắt AI consent' if current_user.ai_consent else 'Bật AI consent' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('member.profile_consent') }}" class="rounded-xl border border-line p-4">{{ ui.csrf() }}
+      <input type="hidden" name="consent" value="coach_share_consent"><input type="hidden" name="enabled" value="{{ 0 if current_user.coach_share_consent else 1 }}">
+      <div class="font-semibold">Chia sẻ với Coach phụ trách</div><p class="text-xs text-muted mt-1">Cho phép Coach được phân công xem số đo, thực đơn, nhật ký ăn và ảnh sức khỏe. Cài đặt riêng tư ảnh vẫn là lớp kiểm soát bổ sung.</p>
+      <button class="btn {{ 'btn-outline' if current_user.coach_share_consent else 'btn-primary' }} btn-sm mt-3">{{ 'Rút quyền chia sẻ' if current_user.coach_share_consent else 'Cho phép chia sẻ' }}</button>
+    </form>
+  </div>
   <div class="flex flex-wrap gap-2 text-sm">
     <a class="btn btn-outline btn-sm" href="{{ url_for('public.privacy') }}">Chính sách quyền riêng tư</a>
     <a class="btn btn-outline btn-sm" href="{{ url_for('public.terms') }}">Điều khoản sử dụng</a>
@@ -71,12 +92,14 @@
 {% endcall %}
 {% call ui.modal('m-record', 'Cập nhật số đo hôm nay') %}
   <form method="post" action="{{ url_for('member.profile_record') }}" class="grid grid-cols-2 gap-3">{{ ui.csrf() }}
+    <div class="col-span-2"><label class="lbl">Nguồn số đo</label><select name="source" id="record-source" class="input" required><option value="manual">Tự nhập</option><option value="device">Thiết bị đo</option></select></div>
+    <div class="col-span-2"><label class="lbl">Thời điểm đo (tuỳ chọn)</label><input name="measured_at" type="datetime-local" class="input"></div>
     <div><label class="lbl">Cân nặng (kg) *</label><input name="weight_kg" type="number" step="0.1" required class="input" value="{{ last.weight_kg if last }}"></div>
     <div><label class="lbl">Vòng eo (cm)</label><input name="waist_cm" type="number" step="0.1" class="input" value="{{ last.waist_cm if last }}"></div>
     <div><label class="lbl">Vòng mông (cm)</label><input name="hip_cm" type="number" step="0.1" class="input" value="{{ last.hip_cm if last }}"></div>
     <div><label class="lbl">Vòng ngực (cm)</label><input name="bust_cm" type="number" step="0.1" class="input" value="{{ last.bust_cm if last }}"></div>
     <div><label class="lbl">Chiều cao (cm)</label><input name="height_cm" type="number" step="0.1" class="input" value="{{ last.height_cm if last }}"></div>
-    <div><label class="lbl">Tỷ lệ mỡ (%)</label><input name="body_fat" type="number" step="0.1" class="input" value="{{ last.body_fat if last }}"></div>
+    <div id="body-fat-field" class="hidden"><label class="lbl">Tỷ lệ mỡ (%) — chỉ số thiết bị</label><input name="body_fat" type="number" step="0.1" class="input" value="{{ last.body_fat if last and last.source == 'device' }}"></div>
     <div class="col-span-2"><label class="lbl">Ghi chú</label><input name="note" class="input" maxlength="200"></div>
     <button class="btn btn-primary col-span-2">Lưu số đo</button></form>
 {% endcall %}

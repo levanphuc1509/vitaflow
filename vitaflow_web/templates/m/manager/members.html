@@ -1,9 +1,9 @@
 {% extends "m/layout.html" %}
-{% block title %}Hồ sơ Body{% endblock %}
+{% block title %}Hội viên{% endblock %}
 {% block content %}
 <div class="m-hero"><div class="relative z-10 text-xs font-semibold uppercase tracking-wider text-white/80">Chỉ số toàn sàn</div>
   <div class="relative z-10 font-head text-4xl font-extrabold mt-1">{{ total }}<span class="text-lg font-semibold text-white/80"> hội viên</span></div>
-  <div class="relative z-10 text-sm text-white/85">Chạm vào hội viên để xem hồ sơ Body &amp; ảnh Before/After</div></div>
+  <div class="relative z-10 text-sm text-white/85">Chạm để xem thông tin gói tập và vận hành</div></div>
 <form method="get" class="mt-3 space-y-2">
   <div class="relative"><span class="material-symbols-outlined absolute left-3.5 top-2.5 text-muted text-[20px]">search</span><input name="q" value="{{ q }}" class="input pl-11 !rounded-full" placeholder="Tên, mã hội viên, email…"></div>
   <div class="flex gap-2"><select name="coach" class="input !py-2" onchange="this.form.submit()"><option value="">Mọi Coach</option>{% for c in coaches %}<option value="{{ c.id }}" {{ 'selected' if coach_f == c.id }}>{{ c.full_name }}</option>{% endfor %}</select>

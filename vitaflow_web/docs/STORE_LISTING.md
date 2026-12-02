@@ -28,7 +28,7 @@ Quản lý toàn bộ hành trình tập luyện tại phòng tập boutique c�
 • **Coach 1:1** – nhắn tin trực tiếp với huấn luyện viên và nhóm ca tập.
 • **Thực đơn AI từ món ăn gia đình Việt** – tính BMR/TDEE, gợi ý 3 bữa, đổi món tương đương, gửi ảnh mâm cơm để Coach chấm điểm.
 • **Nhật ký Body** – theo dõi cân nặng, số đo ba vòng, ảnh Before/After được khoá riêng tư.
-• **Cộng đồng** – chia sẻ khoảnh khắc, rủ bạn tập cùng, chế độ “kỳ nghỉ sinh lý” bảo vệ chuỗi streak.
+• **Cộng đồng** – chia sẻ khoảnh khắc, rủ bạn tập cùng, chế độ nghỉ bảo vệ chuỗi streak.
 • **Hạng thành viên & quà tặng** – tích điểm chuyên cần, nhận voucher từ Coach và phòng tập.
 • **Gói tập & nạp gói nhanh** – theo dõi thời hạn, gia hạn bằng mã VietQR, ngày tập được cộng dồn.
 

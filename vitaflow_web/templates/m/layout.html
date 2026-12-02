@@ -35,7 +35,7 @@
     <a href="{{ url_for(eps[0]) }}" class="{{ 'on' if request.endpoint in eps }} {{ 'center' if center }}">
       {% if center %}<span class="fab"><span class="material-symbols-outlined text-[28px]">{{ icon }}</span></span>{% else %}<span class="material-symbols-outlined text-[24px]">{{ icon }}</span>{% endif %}
       <span>{{ label }}</span>
-      {% if eps[0] in ('coach.nutrition', 'manager.nutrition') and unread_msgs %}<span class="badge-dot absolute top-0 right-[20%]">{{ unread_msgs }}</span>{% endif %}
+      {% if eps[0] in ('coach.nutrition', 'manager.communications') and unread_msgs %}<span class="badge-dot absolute top-0 right-[20%]">{{ unread_msgs }}</span>{% endif %}
     </a>
   {% endfor %}
 </nav>

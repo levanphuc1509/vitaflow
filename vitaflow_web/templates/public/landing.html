@@ -19,28 +19,31 @@
     <p class="mt-4 text-muted text-lg max-w-xl">Phòng tập boutique kết hợp phục hồi sinh lý nữ, Coach 1:1, thực đơn AI từ món ăn gia đình Việt và cộng đồng chị em đồng hành mỗi ngày.</p>
     <div class="mt-7 flex flex-wrap gap-3"><a href="{{ url_for('auth.register') }}" class="btn btn-primary py-3 px-6">Đăng ký tư vấn ngay <span class="material-symbols-outlined text-[18px]">arrow_forward</span></a>
       <a href="#goi" class="btn btn-outline py-3 px-6">Xem các gói tập</a></div>
-    <div class="mt-8 grid grid-cols-3 gap-4 max-w-md">
-      {% for v, l in (('98%', 'Hài lòng'), ('12.500+', 'Buổi tập/tháng'), (branches|length, 'Cơ sở')) %}<div><div class="font-head text-2xl font-extrabold">{{ v }}</div><div class="text-xs text-muted">{{ l }}</div></div>{% endfor %}
+    <div class="mt-8 grid grid-cols-2 gap-4 max-w-md">
+      <div><div class="font-head text-2xl font-extrabold">{{ branches|length }}</div><div class="text-xs text-muted">Cơ sở hoạt động</div></div>
+      <div><div class="font-head text-2xl font-extrabold">18+</div><div class="text-xs text-muted">Độ tuổi tham gia</div></div>
     </div>
   </div>
   <div class="relative"><div class="aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl bg-soft"><img src="{{ url_for('static', filename='img/hero-gym.webp') }}" alt="Phòng tập {{ COMPANY_NAME }}" class="w-full h-full object-cover"></div>
-    <div class="absolute -bottom-5 -left-3 card p-4 flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-soft text-primary grid place-items-center"><span class="material-symbols-outlined">trending_down</span></span><div><div class="text-xs text-muted">Độ ổn định siết eo</div><div class="font-head font-bold">94.8% đạt mục tiêu</div></div></div></div>
+    <div class="absolute -bottom-5 -left-3 card p-4 flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-soft text-primary grid place-items-center"><span class="material-symbols-outlined">trending_up</span></span><div><div class="text-xs text-muted">Lộ trình riêng</div><div class="font-head font-bold">Tiến độ theo lựa chọn của bạn</div></div></div></div>
 </section>
 
 <section id="ketqua" class="bg-white border-y border-line"><div class="max-w-6xl mx-auto px-5 py-14">
-  <h2 class="font-head text-3xl font-extrabold text-center">Hành trình “độ body” không đói &amp; không mệt mỏi</h2>
+  <h2 class="font-head text-3xl font-extrabold text-center">Theo dõi tiến trình riêng tư, theo lựa chọn của bạn</h2>
   <div class="mt-8 grid md:grid-cols-3 gap-5">
-    {% for s in stories %}<div class="card p-6"><div class="flex items-center gap-3"><span class="avatar w-12 h-12 bg-soft text-primary-dark">{{ s.user.initials }}</span><div><div class="font-bold">{{ s.user.full_name }}</div><div class="text-xs text-muted">{{ s.user.goal or 'Siết eo S-Line' }}</div></div></div>
-      <div class="mt-5 grid grid-cols-2 gap-3 text-center"><div class="rounded-xl bg-soft/60 py-3"><div class="font-head text-xl font-extrabold">{{ s.d_weight }}kg</div><div class="text-xs text-muted">Cân nặng</div></div><div class="rounded-xl bg-soft/60 py-3"><div class="font-head text-xl font-extrabold">{{ s.d_waist }}cm</div><div class="text-xs text-muted">Vòng eo</div></div></div></div>{% endfor %}
+    {% for title, body, icon in (('Tự ghi nhận', 'Thành viên chủ động nhập số đo và xem lịch sử của mình.', 'edit_note'), ('Chia sẻ có kiểm soát', 'Chỉ Coach phụ trách được xem dữ liệu khi thành viên bật quyền chia sẻ.', 'shield_person'), ('Tham khảo, không chẩn đoán', 'Các chỉ số và gợi ý không thay thế tư vấn y tế.', 'info')) %}
+      <div class="card p-6"><span class="material-symbols-outlined text-primary text-3xl">{{ icon }}</span><h3 class="font-head font-bold mt-3">{{ title }}</h3><p class="text-sm text-muted mt-2">{{ body }}</p></div>
+    {% endfor %}
   </div></div></section>
 
 <section id="ai" class="max-w-6xl mx-auto px-5 py-14 grid md:grid-cols-2 gap-10 items-center">
   <div><span class="pill bg-soft text-primary-dark px-3 py-1">Đột phá công nghệ dinh dưỡng</span>
     <h2 class="mt-3 font-head text-3xl font-extrabold">{{ COMPANY_NAME }} AI Nutrition: thực đơn từ mâm cơm nhà</h2>
-    <ul class="mt-5 space-y-3 text-muted">{% for t in ('Nhận diện hơn 90 món ăn truyền thống Việt', 'Tính BMR/TDEE và macro theo mục tiêu của riêng bạn', 'Coach chấm điểm mâm cơm, tư vấn 1:1 mỗi ngày', 'Không cắt tinh bột cực đoan, không nhịn ăn') %}
+    <ul class="mt-5 space-y-3 text-muted">{% for t in ('Gợi ý món ăn từ danh mục thực phẩm của hệ thống', 'Chỉ tính BMR/TDEE khi bạn tự chọn tham số công thức', 'Gemini chỉ được gọi khi bạn bật AI consent; có gợi ý offline khi tắt hoặc lỗi', 'Gợi ý tham khảo, không chẩn đoán hay thay thế tư vấn chuyên môn') %}
       <li class="flex gap-2"><span class="material-symbols-outlined text-primary">check_circle</span>{{ t }}</li>{% endfor %}</ul></div>
-  <div class="card p-6"><div class="grid grid-cols-3 gap-3 text-center">{% for k, v in (('BMR', '1.320'), ('TDEE', '2.046'), ('Mục tiêu', '1.640')) %}<div class="rounded-xl bg-soft/60 py-4"><div class="text-xs text-muted">{{ k }}</div><div class="font-head text-xl font-extrabold">{{ v }}</div><div class="text-[10px] text-muted">kcal</div></div>{% endfor %}</div>
-    <div class="mt-4 text-sm text-muted">Ví dụ kết quả tính cho nữ 30 tuổi, 56kg, 160cm, mục tiêu giảm mỡ.</div></div>
+  <div class="card p-6"><div class="rounded-2xl bg-soft/60 p-5"><div class="font-head text-xl font-bold">Bạn kiểm soát dữ liệu</div>
+    <div class="mt-2 text-sm text-muted">AI consent và quyền chia sẻ với Coach là hai lựa chọn độc lập. Có thể bỏ qua tham số công thức hoặc rút consent bất cứ lúc nào.</div></div>
+    <a class="btn btn-outline mt-4" href="{{ url_for('public.privacy') }}">Đọc chính sách quyền riêng tư</a></div>
 </section>
 
 <section id="goi" class="bg-white border-y border-line"><div class="max-w-6xl mx-auto px-5 py-14">

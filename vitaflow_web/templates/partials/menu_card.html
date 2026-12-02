@@ -24,7 +24,7 @@
       <div class="mt-3 flex flex-wrap gap-2">
         {% if log and log.followed_ai %}<span class="btn btn-ghost btn-sm cursor-default"><span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' 1">check_circle</span>Đã ăn chuẩn theo AI</span>
         {% else %}<button type="button" class="btn btn-primary btn-sm" data-followed data-meal="{{ key }}"><span class="material-symbols-outlined text-[18px]">task_alt</span>Đã ăn chuẩn theo AI</button>{% endif %}
-        <button type="button" class="btn btn-outline btn-sm" data-modal-open="m-photo" data-meal="{{ key }}" data-photo-meal="{{ key }}"><span class="material-symbols-outlined text-[18px]">photo_camera</span>Chụp ảnh gửi Coach</button>
+        <button type="button" class="btn btn-outline btn-sm" data-modal-open="m-photo" data-meal="{{ key }}" data-photo-meal="{{ key }}"><span class="material-symbols-outlined text-[18px]">photo_camera</span>{{ 'Chụp ảnh gửi Coach' if current_user.coach and current_user.coach_share_consent else 'Lưu ảnh riêng tư' }}</button>
         {% if log and log.photo_url %}<a href="{{ log.photo_url }}" target="_blank" class="avatar" style="width:32px;height:32px"><img src="{{ log.photo_url }}" class="w-full h-full object-cover" alt=""></a>{% endif %}
       </div>{% endif %}
     </div>
@@ -33,6 +33,5 @@
     <span>Tổng thực đơn ≈ <b>{{ total.v|round|int }} kcal</b>{% if stats %} / mục tiêu {{ stats.calo_muc_tieu|round|int }} kcal{% endif %}</span>
     {% if menu_row %}<span class="text-xs text-muted">{{ 'Tạo bởi Gemini AI' if menu_row.source == 'ai' else 'Thực đơn gợi ý (chế độ offline)' }}</span>{% endif %}
   </div>
-  {% if menu_row and menu_row.workout %}<div class="rounded-2xl border border-line p-4 flex items-center gap-3 text-sm"><span class="material-symbols-outlined text-primary">fitness_center</span><span><b>Bài tập hôm nay:</b> {{ menu_row.workout }}</span></div>{% endif %}
   <p class="text-xs text-muted text-center">* Gợi ý tham khảo, không thay thế tư vấn y tế chuyên ngành.</p>
 </div>

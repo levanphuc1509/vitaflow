@@ -3,7 +3,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from flask import Flask, g, request
+from flask import Flask, abort, g, request, send_from_directory, url_for
 from flask_login import current_user
 
 from config import BASE_DIR, Config
@@ -15,9 +15,9 @@ import throttle  # noqa
 NAV = {
     "manager": [("manager.dashboard", "Tổng quan", "grid_view"),
                 ("manager.staff", "Nhân sự & Cơ sở", "badge"),
-                ("manager.members", "Tiến độ & Hồ sơ Body", "monitoring"),
+                ("manager.members", "Hội viên & Gói tập", "groups"),
                 ("manager.shifts", "Ca tập & Điểm danh", "event_available"),
-                ("manager.nutrition", "AI Diet & Messenger", "forum"),
+                ("manager.communications", "Trao đổi vận hành", "forum"),
                 ("manager.rewards", "Phân hạng & Gia hạn", "workspace_premium"),
                 ("manager.reports", "Kiểm duyệt nội dung", "shield")],
     "coach": [("coach.dashboard", "Tổng quan", "grid_view"),
@@ -38,9 +38,9 @@ NAV = {
 NAV_MOBILE = {  # (endpoint khớp, nhãn, icon, nút giữa nổi bật)
     "manager": [(("manager.dashboard",), "Tổng Quan", "grid_view", False),
                 (("manager.staff",), "Nhân Sự", "badge", False),
-                (("manager.members",), "Hồ Sơ Body", "monitoring", False),
+                (("manager.members",), "Hội Viên", "groups", False),
                 (("manager.shifts",), "Ca Tập", "event_available", False),
-                (("manager.nutrition", "manager.rewards"), "Chat & Quà", "forum", False)],
+                (("manager.communications", "manager.rewards"), "Chat & Quà", "forum", False)],
     "coach": [(("coach.dashboard",), "Tổng Quan", "grid_view", False),
               (("coach.progress",), "Học Viên", "groups", False),
               (("coach.checkin",), "Quét QR", "qr_code_scanner", True),
@@ -102,6 +102,49 @@ def create_app(config=None):
         except (TypeError, ValueError):
             return None
 
+    @app.get("/static/uploads/<path:filename>")
+    def uploaded_media(filename):
+        if not current_user.is_authenticated:
+            abort(403)
+        from models import MealLog, Post, ProgressPhoto
+        from security import can_access_message
+
+        media_url = url_for("static", filename=f"uploads/{filename}")
+        progress_photos = ProgressPhoto.query.filter_by(url=media_url).all()
+        meal_logs = MealLog.query.filter_by(photo_url=media_url).all()
+        messages = Message.query.filter_by(image_url=media_url).all()
+        posts = Post.query.filter_by(image_url=media_url).all()
+        avatars = User.query.filter_by(avatar_url=media_url).count()
+        has_health_reference = bool(progress_photos or meal_logs)
+
+        for photo in progress_photos:
+            owner = db.session.get(User, photo.user_id)
+            if owner and current_user.role == "member" and owner.id == current_user.id:
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+            if (owner and current_user.role == "coach" and owner.coach_id == current_user.id
+                    and owner.coach_share_consent and owner.photo_visibility != "only_me"):
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+        for meal in meal_logs:
+            owner = db.session.get(User, meal.user_id)
+            if owner and current_user.role == "member" and owner.id == current_user.id:
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+            if owner and current_user.role == "coach" and owner.coach_id == current_user.id \
+                    and owner.coach_share_consent:
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+        for message in messages:
+            if can_access_message(current_user, message):
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+        if current_user.role == "manager" and (has_health_reference or posts):
+            abort(403)
+        if current_user.role == "member" and posts:
+            return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+        if avatars and not has_health_reference and not posts:
+            return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+        abort(404)
+
     app.before_request(apply_view_param)
     app.before_request(check_csrf)
     app.add_template_filter(vnd, "vnd")
@@ -119,9 +162,19 @@ def create_app(config=None):
             me = current_user
             ctx["nav_items"] = NAV.get(me.role, [])
             ctx["unread_msgs"] = services.unread_count(me)
-            notes = Notification.query.filter_by(user_id=me.id).order_by(Notification.id.desc()).limit(8).all()
+            notes_query = Notification.query.filter_by(user_id=me.id)
+            if me.role == "manager":
+                notes_query = notes_query.filter(
+                    (Notification.url.is_(None)) | (Notification.url != "/manager/nutrition")
+                )
+            notes = notes_query.order_by(Notification.id.desc()).limit(8).all()
             ctx["notes"] = notes
-            ctx["notes_unread"] = Notification.query.filter_by(user_id=me.id, read=False).count()
+            notes_unread_query = Notification.query.filter_by(user_id=me.id, read=False)
+            if me.role == "manager":
+                notes_unread_query = notes_unread_query.filter(
+                    (Notification.url.is_(None)) | (Notification.url != "/manager/nutrition")
+                )
+            ctx["notes_unread"] = notes_unread_query.count()
             ctx["branches"] = Branch.query.order_by(Branch.id).all()
             if ctx["is_mobile"]:
                 ctx["nav_mobile"] = NAV_MOBILE.get(me.role, [])
@@ -155,11 +208,11 @@ def create_app(config=None):
         return resp
 
     with app.app_context():
-        _init_db()
-        # Dữ liệu demo (tài khoản mật khẩu công khai) CHỈ nạp ở môi trường phát triển hoặc khi SEED_DEMO=1
-        if app.config["APP_ENV"] != "production" or os.getenv("SEED_DEMO") == "1":
-            from seed import seed_demo
-            seed_demo()
+        if app.config.get("AUTO_CREATE_DB", True):
+            _init_db()
+            if app.config.get("SEED_DEMO", app.config["APP_ENV"] != "production"):
+                from seed import seed_demo
+                seed_demo()
     return app
 
 

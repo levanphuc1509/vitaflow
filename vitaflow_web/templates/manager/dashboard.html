@@ -12,13 +12,12 @@
   <div class="card px-4 py-3 flex items-center gap-3 min-w-[190px]" id="weather" data-lat="{{ branch.lat }}" data-lng="{{ branch.lng }}"><span class="text-xs text-muted">Đang tải thời tiết…</span></div>
 </div>
 
-<div class="grid grid-cols-2 xl:grid-cols-7 gap-4">
+<div class="grid grid-cols-2 xl:grid-cols-6 gap-4">
   {{ ui.stat('groups', 'Hội viên', kpi.members) }}
   {{ ui.stat('badge', 'Coach', kpi.coaches) }}
   {{ ui.stat('how_to_reg', 'Check-in hôm nay', kpi.checkins_today) }}
   {{ ui.stat('hourglass_top', 'Sắp/đã hết hạn', kpi.expiring) }}
   <a href="{{ url_for('manager.rewards', tab='orders') }}">{{ ui.stat('payments', 'Đơn chờ duyệt', kpi.orders) }}</a>
-  <a href="{{ url_for('manager.nutrition') }}">{{ ui.stat('flag', 'Vấn đề chuyển tiếp', kpi.escalations) }}</a>
   <a href="{{ url_for('manager.reports') }}">{{ ui.stat('shield', 'Báo cáo vi phạm', kpi.reports) }}</a>
 </div>
 

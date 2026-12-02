@@ -3,6 +3,7 @@ import json
 import random
 import re
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from flask import current_app
 from sqlalchemy import and_, func, or_
@@ -30,8 +31,10 @@ def body_records(user_id):
     return BodyRecord.query.filter_by(user_id=user_id).order_by(BodyRecord.day, BodyRecord.id).all()
 
 
-def body_summary(user_id):
+def body_summary(user_id, known_source_only=False):
     recs = body_records(user_id)
+    if known_source_only:
+        recs = [record for record in recs if record.source in ("manual", "device")]
     if not recs:
         return {"first": None, "last": None, "d_weight": 0, "d_waist": 0, "count": 0}
     first, last = recs[0], recs[-1]
@@ -42,11 +45,10 @@ def body_summary(user_id):
 
 # ------------------------------------------------------------------ hạng
 def rank_info(user):
-    """Điểm = chuyên cần 30 ngày + streak + thưởng + kết quả giảm cân. Trả dict hạng."""
+    """Điểm vận hành = chuyên cần 30 ngày + streak + thưởng."""
     since = date.today() - timedelta(days=30)
     sessions = Checkin.query.filter(Checkin.user_id == user.id, Checkin.day >= since).count()
-    lost = max(0, -body_summary(user.id)["d_weight"])
-    score = int(sessions * 10 + (user.streak or 0) * 8 + (user.bonus_points or 0) + min(lost, 10) * 15)
+    score = int(sessions * 10 + (user.streak or 0) * 8 + (user.bonus_points or 0))
     name = "Bronze"
     for rname, threshold in current_app.config["RANK_THRESHOLDS"]:
         if score >= threshold:
@@ -162,8 +164,12 @@ def can_chat(me, peer):
     if me.role == "manager":
         return peer.role in ("coach", "member")
     if me.role == "coach":
-        return peer.role == "manager" or (peer.role == "member" and peer.coach_id == me.id)
-    return peer.role == "manager" or (peer.role == "coach" and me.coach_id == peer.id)
+        return peer.role == "manager" or (
+            peer.role == "member" and peer.coach_id == me.id and peer.coach_share_consent
+        )
+    return peer.role == "manager" or (
+        peer.role == "coach" and me.coach_id == peer.id and me.coach_share_consent
+    )
 
 
 def can_group(me, shift):
@@ -182,10 +188,33 @@ def thread_filter(me, peer_id=None, shift_id=None):
                and_(Message.sender_id == peer_id, Message.recipient_id == me.id))
 
 
+def message_channel_filter(me, peer_id=None, shift_id=None):
+    if me.role == "manager":
+        return and_(Message.channel == "operations", Message.image_url.is_(None))
+    if shift_id:
+        if me.role == "coach":
+            shared_members = db.session.query(User.id).filter(
+                User.role == "member",
+                User.coach_id == me.id,
+                User.coach_share_consent.is_(True),
+            )
+            return or_(Message.image_url.is_(None), Message.sender_id.in_(shared_members))
+        return True
+    peer = db.session.get(User, peer_id) if peer_id else None
+    if peer and peer.role == "manager":
+        return Message.channel == "operations"
+    return or_(Message.channel == "private", Message.channel.is_(None))
+
+
 def unread_count(me, from_id=None):
     q = Message.query.filter(Message.recipient_id == me.id, Message.read_at.is_(None))
+    if me.role == "manager":
+        q = q.filter(Message.channel == "operations", Message.image_url.is_(None))
     if from_id:
         q = q.filter(Message.sender_id == from_id)
+        sender = db.session.get(User, from_id)
+        if sender and sender.role == "manager":
+            q = q.filter(Message.channel == "operations")
     return q.count()
 
 
@@ -194,12 +223,15 @@ def contacts_for(me):
     if me.role == "manager":
         users = User.query.filter(User.role.in_(["coach", "member"]), User.active.is_(True)).all()
     elif me.role == "coach":
-        users = students_of(me) + User.query.filter_by(role="manager").all()
+        users = [u for u in students_of(me) if u.coach_share_consent] + User.query.filter_by(role="manager").all()
     else:
-        users = User.query.filter_by(role="manager").all() + ([me.coach] if me.coach and me.coach.active else [])
+        users = User.query.filter_by(role="manager").all() + (
+            [me.coach] if me.coach and me.coach.active and me.coach_share_consent else []
+        )
     out = []
     for u in users:
-        last = (Message.query.filter(thread_filter(me, u.id)).order_by(Message.id.desc()).first())
+        last = (Message.query.filter(thread_filter(me, u.id), message_channel_filter(me, u.id))
+                .order_by(Message.id.desc()).first())
         out.append({"user": u, "last": last, "unread": unread_count(me, u.id)})
     out.sort(key=lambda c: (c["last"].created_at if c["last"] else datetime.min), reverse=True)
     return out
@@ -224,6 +256,28 @@ def serialize_message(m, me):
 # ------------------------------------------------------------------ dữ liệu xoá user
 def delete_user(u):
     uid = u.id
+    upload_root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    media_urls = set(
+        value for (value,) in db.session.query(ProgressPhoto.url).filter_by(user_id=uid)
+        if value
+    )
+    media_urls.update(value for (value,) in db.session.query(MealLog.photo_url).filter_by(user_id=uid) if value)
+    media_urls.update(value for (value,) in db.session.query(Post.image_url).filter_by(user_id=uid) if value)
+    media_urls.update(value for (value,) in db.session.query(Message.image_url).filter(
+        or_(Message.sender_id == uid, Message.recipient_id == uid)
+    ) if value)
+    if u.avatar_url:
+        media_urls.add(u.avatar_url)
+    for media_url in media_urls:
+        marker = "/static/uploads/"
+        if not media_url.startswith(marker):
+            continue
+        filename = media_url[len(marker):]
+        if not filename or Path(filename).name != filename:
+            continue
+        path = (upload_root / filename).resolve()
+        if upload_root in path.parents and path.is_file():
+            path.unlink()
     for s in User.query.filter_by(coach_id=uid).all():
         s.coach_id = None
     Voucher.query.filter_by(granted_by_id=uid).update({"granted_by_id": None})
@@ -260,18 +314,19 @@ def transfer_code(user, plan):
 # ------------------------------------------------------------------ dinh dưỡng
 GOAL_TO_CAL = {"giam_can": "giam_can", "tang_co": "tang_can", "can_bang": "giu_can"}
 ACTIVITY = {"nhe": 1.375, "vua": 1.55, "nhieu": 1.725}
-WORKOUTS = {
-    "giam_can": "Cardio nhẹ 25' + Pilates Reformer 30' + giãn cơ 10'",
-    "tang_co": "Glutes & Core 35' + tạ nhẹ toàn thân 25' + giãn cơ 10'",
-    "can_bang": "Yoga/Pilates 40' + đi bộ nhanh 15'",
-}
 
 
-def nutrition_stats(age, weight, height, activity, goal):
+def nutrition_stats(age, weight, height, activity, goal, formula_parameter=None):
+    if formula_parameter is None:
+        return None
     from ai_engine import calculator
-    return calculator.tinh_tat_ca(tuoi=age, gioi_tinh="nu", can_nang=weight, chieu_cao=height,
+    result = calculator.tinh_tat_ca(tuoi=age, tham_so_cong_thuc=formula_parameter,
+                                  can_nang=weight, chieu_cao=height,
                                   he_so_van_dong=ACTIVITY.get(activity, 1.55),
                                   muc_tieu=GOAL_TO_CAL.get(goal, "giu_can"), ti_le=goal)
+    if not 1200 <= result["calo_muc_tieu"] <= 4500:
+        raise ValueError("Mục tiêu năng lượng nằm ngoài giới hạn an toàn của công thức.")
+    return result
 
 
 def _grams(name):
@@ -279,39 +334,55 @@ def _grams(name):
     return int(m.group(1)) if m else 100
 
 
-def offline_menu(stats, seed):
+def offline_menu(stats, seed, dietary_preferences=()):
     """Thực đơn dự phòng (không cần API): chọn món theo nhóm thực phẩm, co giãn khẩu phần."""
     from ai_engine import rag
+    from ai_engine.dietary import DIETARY_OPTIONS
+
     foods = rag.get_food_catalog()
+    preferences = dietary_preferences
+    allowed_categories = None
+    if "vegetarian" in preferences:
+        allowed_categories = DIETARY_OPTIONS["vegetarian"]["categories"]
     by_cat = {}
     for f in foods:
+        if allowed_categories is not None and f["TheLoai"] not in allowed_categories:
+            continue
         by_cat.setdefault(f["TheLoai"], []).append(f)
     rnd = random.Random(seed)
     plan = {"bua_sang": (0.28, ["Món nước", "Trái cây"]),
             "bua_trua": (0.40, ["Tinh bột", "Mặn", "Rau củ"]),
             "bua_toi": (0.32, ["Tinh bột", "Hải sản", "Rau củ"])}
-    target = stats["calo_muc_tieu"]
+    if allowed_categories is not None:
+        plan = {"bua_sang": (0.28, ["Chay", "Tinh bột", "Trái cây"]),
+                "bua_trua": (0.40, ["Tinh bột", "Chay", "Rau củ"]),
+                "bua_toi": (0.32, ["Tinh bột", "Chay", "Rau củ"])}
+    target = stats["calo_muc_tieu"] if stats else None
     menu = {}
     for key, (share, cats) in plan.items():
         picks = [rnd.choice(by_cat[c]) for c in cats if by_cat.get(c)]
         base = sum(float(p["Calo"]) for p in picks) or 1
-        k = max(0.6, min(1.5, target * share / base))
+        k = max(0.6, min(1.5, target * share / base)) if target else 1.0
         menu[key] = [{"ten_mon": p["TenMon"], "dinh_luong_g": round(_grams(p["TenMon"]) * k),
                       "calo": round(float(p["Calo"]) * k)} for p in picks]
     return menu
 
 
-def generate_menu(stats, notes, seed, fresh=False):
+def generate_menu(stats, dietary_preferences, seed, fresh=False, allow_ai=False):
     """Gọi Gemini nếu có key; lỗi/không có key thì dùng thực đơn offline. Trả (menu, meta)."""
     import os
-    if (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip():
+    from ai_engine.dietary import normalize_preferences
+
+    preferences = normalize_preferences(dietary_preferences)
+    if allow_ai and stats and (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip():
         try:
             from ai_engine import llm, rag
             ctx, allowed = rag.get_prompt_catalog()
-            return llm.generate_menu(stats, ctx, notes, allowed_food_names=allowed, fresh=fresh, return_meta=True)
+            return llm.generate_menu(stats, ctx, preferences, allowed_food_names=allowed, fresh=fresh, return_meta=True)
         except Exception as exc:  # noqa: BLE001
             current_app.logger.warning("Gemini lỗi, dùng thực đơn offline: %s", exc)
-    return offline_menu(stats, seed), {"cached": False, "model": "offline", "seconds": 0.0}
+    menu = offline_menu(stats, seed, preferences)
+    return menu, {"cached": False, "model": "offline", "seconds": 0.0}
 
 
 def similar_food(name, calo):

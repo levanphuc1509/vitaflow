@@ -47,14 +47,14 @@ static/           css/app.css (theme theo vai trò) · css/mobile.css · js/*.js
 
 ## Phân quyền
 `@manager_required`, `@coach_required`, `@member_required` (trong `utils.py`) chặn theo `role`; vào nhầm cổng sẽ được đưa về trang của mình.
-Coach chỉ thao tác trên học viên được phân công (kiểm tra ở server, không chỉ ẩn nút). Chat chỉ cho các cặp hợp lệ (Quản lý↔mọi người, Coach↔học viên của mình, Hội viên↔Coach của mình/Quản lý + nhóm ca). Mọi POST có CSRF token.
+Quản lý chỉ xem dữ liệu vận hành; không đọc số đo, thực đơn, nhật ký ăn hay ảnh sức khỏe. Coach chỉ xem dữ liệu sức khỏe của học viên được phân công khi hội viên bật `coach_share_consent`; hội viên có thể rút quyền ngay. `ai_consent` là lựa chọn riêng để gửi payload ẩn danh gồm mục tiêu năng lượng, macro, lựa chọn ăn uống và danh mục món ăn tới Gemini. Không có consent, không chọn tham số công thức hoặc khi AI lỗi thì dùng gợi ý offline. Mọi POST có CSRF token.
 
 ## Luồng nghiệp vụ chính
 - **Điểm danh:** Coach hiển thị QR ca (tự đổi mỗi 60 giây, ký bằng `itsdangerous`) → hội viên quét bằng camera điện thoại; hoặc Coach quét QR cá nhân của hội viên (camera) / nhập mã `HV-102`. Gói hết hạn sẽ bị từ chối và hiện ở danh sách cảnh báo. *Privacy Mode* che mọi thông tin, chỉ còn QR; thoát cần nhập lại mật khẩu Coach.
-- **Streak & hạng:** điểm = 10/buổi (30 ngày) + 8/ngày streak + điểm “ăn chuẩn AI” + giảm cân. Diamond ≥ 400, Gold ≥ 250, Silver ≥ 120, còn lại Bronze (chỉnh ở `config.py`). Bật “kỳ nghỉ sinh lý” thì streak không bị ngắt khi nghỉ.
+- **Streak & hạng:** điểm = 10/buổi (30 ngày) + 8/ngày streak + điểm “ăn chuẩn AI”. Diamond ≥ 400, Gold ≥ 250, Silver ≥ 120, còn lại Bronze (chỉnh ở `config.py`). Bật “chế độ nghỉ giữ streak” thì streak không bị ngắt khi nghỉ.
 - **Nạp gói:** chọn gói/cơ sở/ca/Coach/voucher → mã VietQR + nội dung `VF HV102 G3T` → “Tôi đã chuyển khoản” → Quản lý xác nhận → **cộng dồn** ngày vào hạn hiện tại, gán Coach, đánh dấu voucher đã dùng.
 - **Bảo lưu thẻ:** hội viên xin → Quản lý duyệt → hạn gói được cộng bù.
-- **AI dinh dưỡng:** tính BMR/TDEE/macro → Gemini chọn món từ catalog món Việt. **Không có API key vẫn chạy** bằng thực đơn gợi ý offline.
+- **AI dinh dưỡng:** tham số công thức BMR/TDEE do hội viên tự chọn; có thể bỏ qua. WHR/WHtR (nếu được hiển thị) chỉ là chỉ số tham khảo. Gemini chỉ được gọi khi có `ai_consent`; không có API key vẫn chạy bằng thực đơn gợi ý offline.
 
 ## Cấu hình `.env`
 `SECRET_KEY`, `GEMINI_API_KEY` (tuỳ chọn), `BANK_ID`/`BANK_ACCOUNT`/`BANK_ACCOUNT_NAME` (QR chuyển khoản), `DATABASE_URL` (mặc định `instance/vitaflow.db`). Không đổi hoặc reset database hiện có. Dùng database tạm riêng cho mọi test.

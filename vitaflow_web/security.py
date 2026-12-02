@@ -2,11 +2,10 @@
 
 Object-level RBAC (phân quyền ở tầng dữ liệu) cho VitaFlow.
 
-Quy tắc (theo CONTEXT.md):
-  - Manager : thấy/thao tác tất cả. (Tuỳ chọn: bật config MANAGER_BRANCH_SCOPED=True
-              để giới hạn Manager theo chi nhánh của họ - mặc định TẮT.)
-  - Coach   : chỉ thao tác học viên có member.coach_id == coach.id và ca tập mình được gán.
-  - Member  : chỉ xem/thao tác dữ liệu của chính mình.
+Quy tắc:
+  - Manager: chỉ dữ liệu vận hành; không đọc dữ liệu sức khỏe.
+  - Coach: học viên được phân công; dữ liệu sức khỏe cần consent chia sẻ đang bật.
+  - Member: chỉ xem và thao tác dữ liệu của chính mình.
 
 Cách dùng nhanh:
     @bp.route("/students/<int:uid>/card")
@@ -101,7 +100,7 @@ def _extract_id(param: str, sources: Iterable[str]) -> Optional[int]:
 
 # ---------------------------------------------------------------- Chính sách truy cập
 def can_access_member(current_user, target: User) -> bool:
-    """Coach chỉ học viên của mình; Member chỉ chính mình; Manager tất cả."""
+    """Quyền truy cập hồ sơ vận hành; không cấp quyền xem dữ liệu sức khỏe."""
     role = _role()
     if role == ROLE_MANAGER:
         return True
@@ -110,6 +109,20 @@ def can_access_member(current_user, target: User) -> bool:
     if role == ROLE_MEMBER:
         return target.id == current_user.id
     return False
+
+
+def can_access_member_health(current_user, target: User) -> bool:
+    role = _role()
+    if role == ROLE_MEMBER:
+        return target.id == current_user.id
+    if role == ROLE_COACH:
+        return target.role == ROLE_MEMBER and target.coach_id == current_user.id and target.coach_share_consent
+    return False
+
+
+def ensure_member_health_access(target: User) -> None:
+    if not can_access_member_health(current_user, target):
+        _deny(403, f"Health data for User#{getattr(target, 'id', None)} is not shared")
 
 
 def can_access_shift(current_user, shift) -> bool:
@@ -144,23 +157,25 @@ def can_access_message(current_user, msg) -> bool:
     """Tin nhắn: người gửi hoặc người nhận (1-1), hoặc thành viên nhóm ca."""
     role = _role()
     if role == ROLE_MANAGER:
-        return True
+        return msg.channel == "operations" and not msg.image_url
+    if role == ROLE_COACH:
+        member_id = msg.sender_id if msg.recipient_id == current_user.id else msg.recipient_id
+        member = db.session.get(User, member_id) if member_id else None
+        if member and member.role == ROLE_MEMBER and (
+            member.coach_id != current_user.id or not member.coach_share_consent
+        ):
+            return False
+        if msg.shift_id and msg.image_url:
+            sender = db.session.get(User, msg.sender_id)
+            if sender and sender.role == ROLE_MEMBER and (
+                sender.coach_id != current_user.id or not sender.coach_share_consent
+            ):
+                return False
     if msg.sender_id == current_user.id or msg.recipient_id == current_user.id:
         return True
     if role == ROLE_COACH and msg.shift_id:
         return current_user in (msg.shift.coaches if msg.shift else [])
     return False
-
-
-def can_access_escalation(current_user, esc) -> bool:
-    """Escalation: Coach của học viên, hoặc Manager."""
-    role = _role()
-    if role == ROLE_MANAGER:
-        return True
-    if role == ROLE_COACH:
-        return esc.coach_id == current_user.id
-    return False
-    return None
 
 
 # ---------------------------------------------------------------- Decorator object_access
@@ -218,11 +233,6 @@ def owned_record(model, param: str = "id", *, owner_field: str = "user_id",
 def message_access(param: str = "id", **kw):
     from models import Message
     return object_access(Message, param, policy=can_access_message, **kw)
-
-
-def escalation_access(param: str = "eid", **kw):
-    from models import Escalation
-    return object_access(Escalation, param, policy=can_access_escalation, **kw)
 
 
 # ---------------------------------------------------------------- Dùng trong thân hàm

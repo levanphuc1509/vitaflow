@@ -13,6 +13,8 @@ BASE_DIR = Path(__file__).resolve().parent
 
 class Config:
     APP_ENV = os.getenv("APP_ENV", "development")          # production -> bật các ràng buộc an toàn
+    AUTO_CREATE_DB = os.getenv("AUTO_CREATE_DB", "1") == "1"
+    SEED_DEMO = os.getenv("SEED_DEMO", "1" if APP_ENV != "production" else "0") == "1"
     DEFAULT_SECRET = "dev-only-doi-secret-key-truoc-khi-deploy"
     SECRET_KEY = os.getenv("SECRET_KEY", DEFAULT_SECRET)
     SESSION_COOKIE_SECURE = os.getenv("APP_ENV") == "production"

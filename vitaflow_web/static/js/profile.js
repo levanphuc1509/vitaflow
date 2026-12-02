@@ -14,3 +14,15 @@ document.getElementById('vis').onchange = async function () { const j = await Vi
 const uf = document.getElementById('unlock-form');
 if (uf) uf.onsubmit = async (e) => { e.preventDefault(); const j = await VitaFlow.post('/app/profile/unlock', { password: document.getElementById('unlock-pass').value }); j.ok ? location.reload() : document.getElementById('unlock-err').classList.remove('hidden'); };
 const bl = document.getElementById('btn-lock'); if (bl) bl.onclick = async () => { await VitaFlow.post('/app/profile/unlock', { lock: 1 }); location.reload(); };
+const recordSource = document.getElementById('record-source'), bodyFatField = document.getElementById('body-fat-field');
+if (recordSource && bodyFatField) {
+  const bodyFatInput = bodyFatField.querySelector('input');
+  const updateBodyFatField = () => {
+    const enabled = recordSource.value === 'device';
+    bodyFatField.classList.toggle('hidden', !enabled);
+    bodyFatInput.disabled = !enabled;
+    if (!enabled) bodyFatInput.value = '';
+  };
+  recordSource.addEventListener('change', updateBodyFatField);
+  updateBodyFatField();
+}

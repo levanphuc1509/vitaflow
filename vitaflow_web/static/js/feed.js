@@ -1,4 +1,4 @@
-/* Bảng tin: thả tim, nước uống, kỳ nghỉ sinh lý (dùng chung PC & mobile) */
+/* Bảng tin: thả tim, nước uống, chế độ nghỉ giữ streak (dùng chung PC & mobile) */
 document.querySelectorAll('[data-like]').forEach(b => b.onclick = async () => {
   const j = await VitaFlow.post('/app/post/' + b.dataset.like + '/like'); if (!j.ok) return;
   b.classList.toggle('text-rose-600', j.liked); b.classList.toggle('text-muted', !j.liked);
@@ -10,7 +10,7 @@ document.getElementById('period').onclick = async function () {
   const j = await VitaFlow.post('/app/period-mode'); if (!j.ok) return;
   this.className = 'w-12 h-7 rounded-full transition relative ' + (j.on ? 'bg-primary-dark' : 'bg-slate-300');
   this.firstElementChild.className = 'absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all ' + (j.on ? 'left-[22px]' : 'left-0.5');
-  VitaFlow.toast(j.on ? 'Đã bật kỳ nghỉ sinh lý. Streak của bạn được bảo vệ 💗' : 'Đã tắt chế độ kỳ nghỉ sinh lý.'); };
+  VitaFlow.toast(j.on ? 'Đã bật chế độ nghỉ giữ streak. Streak của bạn được bảo vệ 💗' : 'Đã tắt chế độ nghỉ giữ streak.'); };
 
 // An toàn nội dung: báo cáo bài viết/bình luận và chặn người dùng
 document.addEventListener('click', async (e) => {

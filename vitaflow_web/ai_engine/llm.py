@@ -18,6 +18,8 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from ai_engine.dietary import DIETARY_OPTIONS, normalize_preferences
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -220,23 +222,26 @@ def _validate_menu(data: dict[str, Any], allowed_food_names: set[str] | frozense
     return clean
 
 
-def _build_prompt(user_stats: dict[str, Any], food_context: str, notes: str) -> str:
+def _build_prompt(user_stats: dict[str, Any], food_context: str, dietary_preferences: list[str] | tuple[str, ...]) -> str:
     """Phần CỐ ĐỊNH (quy tắc + danh mục) đặt trước, phần theo từng người đặt sau cùng.
 
     Gemini tự động cache tiền tố prompt giống nhau (implicit caching) nên cách sắp xếp này
     giúp các lượt sau nhanh và rẻ hơn.
     """
+    preferences = normalize_preferences(dietary_preferences)
+    preference_labels = [DIETARY_OPTIONS[key]["label"] for key in preferences]
     macro = user_stats["macro"]
     return f"""Bạn là trợ lý gợi ý thực đơn tham khảo bằng tiếng Việt.
 Hãy tạo thực đơn cho MỘT NGÀY gồm đúng 3 bữa: sáng, trưa, tối.
 
 QUY TẮC BẮT BUỘC:
 1. Chỉ chọn món trong DANH MỤC THỰC PHẨM và chép NGUYÊN VĂN tên món, GỒM CẢ phần khẩu phần trong ngoặc (ví dụ \"Phở bò (1 tô)\", không viết \"Phở bò\"). Không tự tạo món mới.
-2. Không chọn món vi phạm dị ứng hoặc yêu cầu kiêng ăn. Nếu ghi chú mơ hồ, hãy ưu tiên loại trừ an toàn.
+2. Chỉ áp dụng các lựa chọn ăn uống được liệt kê. Danh mục không có dữ liệu dị ứng đầy đủ; không khẳng định món ăn an toàn cho dị ứng.
 3. Cả ba bữa đều phải có ít nhất một món; ưu tiên đa dạng nhóm tinh bột, đạm, rau củ và trái cây.
 4. Phân bổ năng lượng hợp lý giữa ba bữa; tổng calo nên gần mục tiêu nhưng không được khẳng định chính xác tuyệt đối.
 5. `dinh_luong_g` là khối lượng ước tính theo gram; `calo` là năng lượng ước tính cho phần ăn đó.
 6. Đây là gợi ý tham khảo, không phải tư vấn y tế. Không đề xuất nhịn ăn hoặc chế độ cực đoan.
+7. Không chẩn đoán hoặc đưa ra kết luận y tế; dữ liệu món ăn có thể thiếu thành phần chi tiết.
 
 DANH MỤC THỰC PHẨM (giá trị dinh dưỡng theo khẩu phần ghi trong tên món):
 {food_context}
@@ -251,7 +256,7 @@ Chỉ trả về JSON hợp lệ, không Markdown, không giải thích, đúng 
 THÔNG SỐ MỤC TIÊU CỦA NGƯỜI DÙNG (ước tính):
 - Năng lượng mục tiêu: {user_stats['calo_muc_tieu']} kcal/ngày.
 - Protein: {macro['protein_g']} g/ngày. Carb: {macro['carb_g']} g/ngày. Fat: {macro['fat_g']} g/ngày.
-- Dị ứng, kiêng ăn hoặc sở thích: {notes or 'Không có ghi chú.'}
+- Tùy chọn ăn uống: {', '.join(preference_labels) if preference_labels else 'Không có lựa chọn bổ sung.'}
 """
 
 
@@ -364,6 +369,11 @@ def _cache_put(key: str, value: dict[str, Any]) -> None:
             _cache.popitem(last=False)
 
 
+def clear_cache() -> None:
+    with _cache_lock:
+        _cache.clear()
+
+
 def warm_up() -> bool:
     """Nạp trước SDK + tạo client lúc khởi động để lượt đầu không phải chờ import (~1-2 giây)."""
     try:
@@ -376,7 +386,7 @@ def warm_up() -> bool:
 def generate_menu(
     user_stats: dict[str, Any],
     food_context: str,
-    notes: str = "",
+    dietary_preferences: list[str] | tuple[str, ...] = (),
     allowed_food_names: set[str] | frozenset[str] | None = None,
     *,
     fresh: bool = False,
@@ -390,7 +400,7 @@ def generate_menu(
     if not str(food_context or "").strip():
         raise GeminiResponseError("Danh mục thực phẩm gửi cho Gemini đang rỗng.")
 
-    prompt = _build_prompt(user_stats, food_context, notes)
+    prompt = _build_prompt(user_stats, food_context, dietary_preferences)
     key = _cache_key(prompt)
     if not fresh:
         hit = _cache_get(key)

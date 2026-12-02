@@ -1,7 +1,7 @@
 {% extends "m/layout.html" %}
 {% block title %}Duyệt gói & quà{% endblock %}
 {% block content %}
-<div class="seg"><a href="{{ url_for('manager.nutrition') }}">AI Dinh Dưỡng</a><a href="{{ url_for('manager.rewards') }}" class="on">Duyệt Gói &amp; Quà</a></div>
+<div class="seg"><a href="{{ url_for('manager.communications') }}">Trao đổi</a><a href="{{ url_for('manager.rewards') }}" class="on">Duyệt Gói &amp; Quà</a></div>
 <div class="grid grid-cols-4 gap-2 mt-3 text-center">{% for r in ('Diamond','Gold','Silver','Bronze') %}<div class="card py-2.5"><div class="font-head text-xl font-extrabold">{{ counts[r] }}</div><div class="text-[10px] text-muted">{{ r }}</div></div>{% endfor %}</div>
 <div class="chips mt-3">{% for key, label in (('orders','Nạp gói'),('expiring','Sắp hết hạn'),('freeze','Bảo lưu'),('gift','Gửi quà')) %}<a href="{{ url_for('manager.rewards', tab=key) }}" class="chip {{ 'on' if tab == key }}">{{ label }}</a>{% endfor %}</div>
 
@@ -33,7 +33,7 @@
 
 {% elif tab == 'freeze' %}
   {% for r in freezes %}
-  <div class="card p-4"><div class="flex items-center gap-3">{{ ui.avatar(r.user, 44) }}<div class="min-w-0 flex-1"><div class="font-semibold truncate">{{ r.user.full_name }} · {{ r.days }} ngày</div><div class="text-xs text-muted">{{ r.reason or 'Không ghi lý do' }} · {{ r.created_at|time_ago }}</div></div></div>
+  <div class="card p-4"><div class="flex items-center gap-3">{{ ui.avatar(r.user, 44) }}<div class="min-w-0 flex-1"><div class="font-semibold truncate">{{ r.user.full_name }} · {{ r.days }} ngày</div><div class="text-xs text-muted">{{ r.created_at|time_ago }}</div></div></div>
     {% if r.status == 'pending' %}<div class="mt-3 grid grid-cols-2 gap-2">
       <form method="post" action="{{ url_for('manager.freeze_action', fid=r.id, action='approve') }}">{{ ui.csrf() }}<button class="btn btn-primary w-full">Duyệt</button></form>
       <form method="post" action="{{ url_for('manager.freeze_action', fid=r.id, action='reject') }}">{{ ui.csrf() }}<button class="btn btn-danger w-full">Từ chối</button></form></div>

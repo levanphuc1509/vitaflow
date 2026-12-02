@@ -12,13 +12,14 @@ from flask_login import current_user, logout_user
 from extensions import db
 from models import (Report, UserBlock, Booking, BodyRecord, Branch, Checkin, FreezeRequest, HealthProfile, MealLog, MenuHistory,
                     Order, Plan, Post, PostComment, PostLike, ProgressPhoto, Shift, User, Voucher, WaterLog)
-from services import (delete_user, MEAL_LABELS, RANK_ORDER, WORKOUTS, body_records, body_summary, contacts_for, current_shift, can_chat, can_group,
+from services import (delete_user, MEAL_LABELS, RANK_ORDER, body_records, body_summary, contacts_for, current_shift, can_chat, can_group,
                       extend_subscription, generate_menu, groups_for, member_token, notify, nutrition_stats,
                       parse_shift_token, qr_svg, rank_info, ranked_members, register_checkin, shifts_today, similar_food,
                       sub_status, today_menu, transfer_code, water_today)
 from utils import float_or, int_or, is_mobile, member_required, render_template, save_image
 from throttle import clear, key_for, locked_for, register
 from security import owned_record, resolve_member_target, scope_to_user
+from ai_engine.dietary import DIETARY_OPTIONS, normalize_preferences
 
 bp = Blueprint("member", __name__, url_prefix="/app")
 
@@ -150,25 +151,73 @@ def profile():
     photos = {k: ProgressPhoto.query.filter_by(user_id=me.id, kind=k).order_by(ProgressPhoto.id.desc()).first()
               for k in ("before", "after")}
     blocked_users = [db.session.get(User, b.blocked_id) for b in UserBlock.query.filter_by(user_id=me.id)]
+    last = body_summary(me.id)["last"]
+    ratios = {
+        "whr": round(last.waist_cm / last.hip_cm, 3)
+        if last and last.source in ("manual", "device") and last.waist_cm and last.hip_cm else None,
+        "whtr": round(last.waist_cm / (last.height_cm or (me.health_profile.height_cm if me.health_profile else None)), 3)
+        if last and last.source in ("manual", "device") and last.waist_cm
+        and (last.height_cm or (me.health_profile.height_cm if me.health_profile else None)) else None,
+    }
     return render_template("member/profile.html", blocked_users=[u for u in blocked_users if u], recs=list(reversed(recs)), chart=chart, summary=body_summary(me.id),
                            rank=rank_info(me), photos=photos, unlocked=_photos_unlocked(), status=sub_status(me),
-                           total_checkins=Checkin.query.filter_by(user_id=me.id).count())
+                           total_checkins=Checkin.query.filter_by(user_id=me.id).count(), ratios=ratios)
 
 
 @bp.post("/profile/record")
 @member_required
 def profile_record():
     f = request.form
-    w, waist = float_or(f.get("weight_kg")), float_or(f.get("waist_cm"))
-    if w is None or not 25 <= w <= 300 or (waist is not None and not 40 <= waist <= 200):
+    source = f.get("source")
+    w, waist, hip = float_or(f.get("weight_kg")), float_or(f.get("waist_cm")), float_or(f.get("hip_cm"))
+    bust, height = float_or(f.get("bust_cm")), float_or(f.get("height_cm"))
+    body_fat = float_or(f.get("body_fat"))
+    measured_at_raw = f.get("measured_at", "").strip()
+    try:
+        measured_at = datetime.fromisoformat(measured_at_raw) if measured_at_raw else datetime.now()
+    except ValueError:
+        measured_at = None
+    valid_optional = (
+        (waist is None or 40 <= waist <= 200)
+        and (hip is None or 40 <= hip <= 200)
+        and (bust is None or 50 <= bust <= 200)
+        and (height is None or 100 <= height <= 250)
+    )
+    if source not in ("manual", "device") or w is None or not 25 <= w <= 300 or not valid_optional:
         flash("Vui lòng nhập cân nặng (25-300kg) và vòng eo hợp lệ.", "error")
         return redirect(url_for("member.profile"))
+    if measured_at is None or measured_at.tzinfo is not None or measured_at > datetime.now() + timedelta(minutes=5):
+        flash("Thời điểm đo không hợp lệ.", "error")
+        return redirect(url_for("member.profile"))
+    if source != "device" and body_fat is not None:
+        flash("Chỉ nhập tỷ lệ mỡ khi nguồn là thiết bị đo.", "error")
+        return redirect(url_for("member.profile"))
+    if body_fat is not None and not 0 < body_fat <= 100:
+        flash("Tỷ lệ mỡ từ thiết bị phải lớn hơn 0 và không quá 100%.", "error")
+        return redirect(url_for("member.profile"))
     db.session.add(BodyRecord(user_id=current_user.id, day=date.today(), weight_kg=w, waist_cm=waist,
-                              hip_cm=float_or(f.get("hip_cm")), bust_cm=float_or(f.get("bust_cm")),
-                              height_cm=float_or(f.get("height_cm")), body_fat=float_or(f.get("body_fat")),
+                              hip_cm=hip, bust_cm=bust, height_cm=height, body_fat=body_fat,
+                              source=source, measured_at=measured_at,
                               note=f.get("note", "").strip()[:200]))
     db.session.commit()
     flash("Đã cập nhật số đo mới. Cố lên nhé! 💗", "success")
+    return redirect(url_for("member.profile"))
+
+
+@bp.post("/profile/consent")
+@member_required
+def profile_consent():
+    consent = request.form.get("consent")
+    enabled_value = request.form.get("enabled")
+    if consent not in ("ai_consent", "coach_share_consent") or enabled_value not in ("0", "1"):
+        abort(400)
+    enabled = enabled_value == "1"
+    setattr(current_user, consent, enabled)
+    if consent == "ai_consent" and not enabled:
+        from ai_engine.llm import clear_cache
+        clear_cache()
+    db.session.commit()
+    flash("Đã cập nhật lựa chọn quyền riêng tư.", "success")
     return redirect(url_for("member.profile"))
 
 
@@ -294,7 +343,7 @@ def absent(bid, b):
     if b.shift.coaches and current_user.coach_id:
         notify(current_user.coach_id, f"{current_user.full_name} báo vắng {b.shift.name} ngày {b.day:%d/%m}", None, "event_busy")
     db.session.commit()
-    flash("Đã báo vắng. Streak vẫn được giữ nếu bạn đang trong kỳ nghỉ sinh lý.", "success")
+    flash("Đã báo vắng. Chế độ nghỉ giữ streak sẽ bảo vệ chuỗi ngày tập của bạn.", "success")
     return _back(b.day)
 
 
@@ -343,10 +392,15 @@ def nutrition():
         prof = HealthProfile(age=30, height_cm=(last.height_cm if last and last.height_cm else 160),
                              weight_kg=(last.weight_kg if last else 55), activity_level="vua", fitness_goal="giam_can")
     stats = None
-    if prof.bmr:
+    if prof.formula_parameter and prof.bmr:
         stats = {"bmr": prof.bmr, "tdee": prof.tdee, "calo_muc_tieu": prof.target_calories,
                  "macro": {"protein_g": prof.protein_g, "carb_g": prof.carb_g, "fat_g": prof.fat_g}}
+    try:
+        dietary_preferences = normalize_preferences(json.loads(prof.dietary_preferences or "[]"))
+    except (ValueError, TypeError):
+        dietary_preferences = ()
     return render_template("member/nutrition.html", prof=prof, stats=stats, water=water_today(me.id),
+                           dietary_preferences=dietary_preferences, dietary_options=DIETARY_OPTIONS,
                            goal=current_app.config["WATER_GOAL_ML"], **_menu_ctx(me))
 
 
@@ -356,27 +410,63 @@ def nutrition_generate():
     f, me = request.form, current_user
     age, weight, height = int_or(f.get("age")), float_or(f.get("weight")), float_or(f.get("height"))
     activity, goal = f.get("activity", "vua"), f.get("goal", "giam_can")
-    if not (age and 18 <= age <= 100 and weight and 25 <= weight <= 300 and height and 100 <= height <= 250) \
-            or activity not in ("nhe", "vua", "nhieu") or goal not in ("giam_can", "tang_co", "can_bang"):
-        return jsonify(ok=False, error="Vui lòng kiểm tra lại tuổi (≥18), cân nặng và chiều cao."), 400
-    notes = f.get("notes", "").strip()[:1000]
+    formula_parameter = f.get("formula_parameter") or None
+    if formula_parameter == "skip":
+        formula_parameter = None
+    if formula_parameter not in (None, "plus_5", "minus_161"):
+        return jsonify(ok=False, error="Tham số công thức không hợp lệ."), 400
+    if f.get("notes", "").strip():
+        return jsonify(ok=False, error="Vui lòng chọn giới hạn ăn uống từ danh sách; không nhận ghi chú tự do."), 400
     try:
-        stats = nutrition_stats(age, weight, height, activity, goal)
+        dietary_preferences = normalize_preferences(f.getlist("dietary"))
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    if activity not in ("nhe", "vua", "nhieu") or goal not in ("giam_can", "tang_co", "can_bang"):
+        return jsonify(ok=False, error="Vui lòng kiểm tra lại tuổi (≥18), cân nặng và chiều cao."), 400
+    if formula_parameter and not (
+        age and 18 <= age <= 100 and weight and 25 <= weight <= 300 and height and 100 <= height <= 250
+    ):
+        return jsonify(ok=False, error="Cần tuổi (18-100), cân nặng (25-300kg) và chiều cao (100-250cm) để tính theo công thức."), 400
+    if not formula_parameter and (
+        (age is not None and not 18 <= age <= 100)
+        or (weight is not None and not 25 <= weight <= 300)
+        or (height is not None and not 100 <= height <= 250)
+    ):
+        return jsonify(ok=False, error="Thông tin tuổi, cân nặng hoặc chiều cao nằm ngoài giới hạn hợp lệ."), 400
+    try:
+        stats = nutrition_stats(age, weight, height, activity, goal, formula_parameter)
+    except ValueError as exc:
+        return jsonify(ok=False, error=str(exc)), 400
+    try:
         seed = f"{me.id}-{date.today()}-{_time.time() if f.get('fresh') else ''}"
-        menu, meta = generate_menu(stats, notes, seed=seed, fresh=bool(f.get("fresh")))
+        menu, meta = generate_menu(stats, dietary_preferences, seed=seed, fresh=bool(f.get("fresh")),
+                                   allow_ai=bool(me.ai_consent))
     except Exception as exc:  # noqa: BLE001
         current_app.logger.exception("Lỗi tạo thực đơn")
         return jsonify(ok=False, error=getattr(exc, "user_message", "Không tạo được thực đơn lúc này, thử lại nhé.")), 502
     prof = me.health_profile or HealthProfile(user_id=me.id)
-    prof.age, prof.weight_kg, prof.height_cm, prof.activity_level, prof.fitness_goal, prof.notes = \
-        age, weight, height, activity, goal, notes
-    prof.bmr, prof.tdee, prof.target_calories = stats["bmr"], stats["tdee"], stats["calo_muc_tieu"]
-    prof.protein_g, prof.carb_g, prof.fat_g = (stats["macro"][k] for k in ("protein_g", "carb_g", "fat_g"))
+    if age is not None:
+        prof.age = age
+    if weight is not None:
+        prof.weight_kg = weight
+    if height is not None:
+        prof.height_cm = height
+    prof.activity_level, prof.fitness_goal = activity, goal
+    prof.formula_parameter = formula_parameter
+    prof.dietary_preferences = json.dumps(dietary_preferences)
+    if stats:
+        prof.bmr, prof.tdee, prof.target_calories = stats["bmr"], stats["tdee"], stats["calo_muc_tieu"]
+        prof.protein_g, prof.carb_g, prof.fat_g = (stats["macro"][k] for k in ("protein_g", "carb_g", "fat_g"))
+    else:
+        prof.bmr = prof.tdee = prof.target_calories = None
+        prof.protein_g = prof.carb_g = prof.fat_g = None
     db.session.add(prof)
     MenuHistory.query.filter_by(user_id=me.id, day=date.today()).delete()
+    total_calo = (stats["calo_muc_tieu"] if stats else
+                  sum(item["calo"] for meal in menu.values() for item in meal))
     db.session.add(MenuHistory(user_id=me.id, title=f"Thực đơn ngày {date.today():%d/%m/%Y}",
-                               total_calo=round(stats["calo_muc_tieu"]), menu_data=json.dumps(menu, ensure_ascii=False),
-                               source="offline" if meta.get("model") == "offline" else "ai", workout=WORKOUTS[goal]))
+                               total_calo=round(total_calo), menu_data=json.dumps(menu, ensure_ascii=False),
+                               source="offline" if meta.get("model") == "offline" else "ai"))
     db.session.commit()
     return jsonify(ok=True, stats=stats, html=render_template("partials/menu_card.html", **_menu_ctx(me), stats=stats,
                                                               editable=True))
@@ -436,8 +526,9 @@ def nutrition_photo():
         log = MealLog(user_id=current_user.id, day=date.today(), meal_key=meal)
         db.session.add(log)
     log.photo_url = url
-    if current_user.coach_id:
+    if current_user.coach_id and current_user.coach_share_consent:
         db.session.add(Message(sender_id=current_user.id, recipient_id=current_user.coach_id, image_url=url,
+                               channel="private",
                                body=f"Em gửi Coach mâm cơm {MEAL_LABELS[meal].lower()} hôm nay ạ 🍚"))
         notify(current_user.coach_id, f"{current_user.full_name} gửi ảnh {MEAL_LABELS[meal].lower()} để chấm điểm",
                f"/coach/nutrition?peer={current_user.id}", "photo_camera")
@@ -479,6 +570,10 @@ def messages():
     groups = groups_for(current_user)
     peer = db.session.get(User, request.args.get("peer", type=int) or 0)
     group = db.session.get(Shift, request.args.get("shift", type=int) or 0)
+    if peer and not can_chat(current_user, peer):
+        abort(403)
+    if group and not can_group(current_user, group):
+        abort(403)
     if not peer and not group and contacts and not is_mobile():
         peer = next((c["user"] for c in contacts if c["user"].id == current_user.coach_id), contacts[0]["user"])
     return render_template("member/messages.html", contacts=contacts, groups=groups, peer=peer, group=group)

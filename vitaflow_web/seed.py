@@ -5,7 +5,7 @@ import sys
 from datetime import date, datetime, time, timedelta
 
 from extensions import db
-from models import (Booking, BodyRecord, Branch, Checkin, Escalation, FreezeRequest, HealthProfile, MealLog,
+from models import (Booking, BodyRecord, Branch, Checkin, FreezeRequest, HealthProfile, MealLog,
                     Message, MenuHistory, Notification, Order, Plan, Post, PostComment, PostLike, Shift, User,
                     Voucher, WaterLog)
 
@@ -113,8 +113,7 @@ def seed_demo():
             db.session.add(BodyRecord(user_id=m.id, day=today - timedelta(days=7 * (7 - wk)),
                                       weight_kg=round(w0 - (w0 - MEMBERS[i][2]) * f, 1), height_cm=h,
                                       waist_cm=round(waist0 - 9 * f, 1), hip_cm=round(95 - 2 * f + rnd.uniform(-.5, .5), 1),
-                                      bust_cm=round(86 + rnd.uniform(-.5, .5), 1),
-                                      body_fat=round(27.5 - 5.5 * f, 1)))
+                                      bust_cm=round(86 + rnd.uniform(-.5, .5), 1)))
         db.session.add(HealthProfile(user_id=m.id, age=rnd.randint(25, 42), height_cm=h, weight_kg=MEMBERS[i][2],
                                      activity_level="vua", fitness_goal="giam_can"))
 
@@ -160,9 +159,6 @@ def seed_demo():
         Message(sender_id=mgr.id, recipient_id=members[0].id, body="Chào chị Phương, VitaFlow gửi chị voucher Diamond tháng này nhé!", created_at=datetime.now() - timedelta(days=1), read_at=datetime.now()),
         Message(sender_id=members[1].id, shift_id=ca3.id, body="Chiều nay mình tập Ca 3 nha cả nhà 💕", created_at=datetime.now() - timedelta(hours=2)),
     ])
-    db.session.add(Escalation(coach_id=coaches[0].id, member_id=members[3].id, status="open",
-                              reason="Học viên báo đau gối sau buổi deadlift, đề nghị Quản lý tư vấn đổi gói phục hồi."))
-
     # Voucher, đơn, bảo lưu, bữa ăn, nước
     db.session.add_all([
         Voucher(owner_id=members[0].id, granted_by_id=mgr.id, title="Quà Diamond tháng 10", percent=10,
@@ -182,7 +178,6 @@ def seed_demo():
     db.session.add(MealLog(user_id=members[0].id, meal_key="bua_sang", followed_ai=True, score=9, coach_note="Tốt lắm!"))
     db.session.add(WaterLog(user_id=members[0].id, ml=1250))
     db.session.add(Notification(user_id=members[0].id, text="Bạn nhận được voucher giảm 10% từ Quản lý", url="/app/rewards", icon="redeem"))
-    db.session.add(Notification(user_id=mgr.id, text="Coach Mai Anh chuyển tiếp 1 vấn đề cần xử lý", url="/manager/nutrition", icon="flag"))
     db.session.commit()
 
 

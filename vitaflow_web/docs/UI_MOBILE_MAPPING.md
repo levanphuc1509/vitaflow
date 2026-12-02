@@ -8,7 +8,7 @@ Cùng một route phục vụ cả PC lẫn mobile; `utils.render_template` tự
 | `qu_n_l_02_nh_n_s_c_s_di_ng` | `m/manager/staff.html` | `/manager/staff` |
 | `qu_n_l_03_h_s_body_ti_n_di_ng` | `m/manager/members.html` (+ popup `partials/member_card.html`) | `/manager/members` |
 | `qu_n_l_04_ca_t_p_gi_m_s_t_di_ng` | `m/manager/shifts.html` | `/manager/shifts` |
-| `qu_n_l_05_chat_dinh_d_ng_duy_t_qu_di_ng` | `m/manager/nutrition.html` + `m/manager/rewards.html` (tab “Chat & Quà”) | `/manager/nutrition`, `/manager/rewards` |
+| Trao đổi vận hành & quà | `m/manager/communications.html` + `m/manager/rewards.html` (tab “Chat & Quà”) | `/manager/communications`, `/manager/rewards` |
 | `coach_01` … `coach_05` | `m/coach/dashboard · progress · checkin · nutrition · rewards` | `/coach/…` |
 | `h_i_vi_n_01_b_ng_tin…` | `m/member/feed.html` | `/app/` |
 | `h_i_vi_n_02_l_ch_ca…` | `m/member/schedule.html` | `/app/schedule` |
@@ -29,6 +29,8 @@ Cùng một route phục vụ cả PC lẫn mobile; `utils.render_template` tự
 
 ## Dùng chung giữa hai giao diện (bảo đảm chức năng giống nhau)
 Toàn bộ route, API, phân quyền, CSRF; các file JS `static/js/{app,chat,feed,nutrition,profile,shop,checkin}.js`; các partial `menu_card`, `diet_side`, `member_card`.
+
+Quản lý chỉ trao đổi theo chủ đề vận hành định sẵn. Dữ liệu sức khỏe chỉ hiển thị cho hội viên và Coach được phân công khi hội viên bật consent chia sẻ.
 
 ## Chi tiết trong thiết kế KHÔNG có ở backend nên chưa làm (để tránh “bịa” chức năng)
 Đăng nhập Google, đặt lịch InBody, “Thẩm định AI Vision” chấm ảnh tự động, tin nhắn thoại, bản tin “Thử thách tháng”, doanh thu/công suất theo tiền ở dashboard Quản lý, xuất báo cáo PDF.

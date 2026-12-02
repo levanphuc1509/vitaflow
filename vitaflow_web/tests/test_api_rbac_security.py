@@ -11,7 +11,9 @@ Giả định: login bằng cách ghi trực tiếp session Flask-Login (không 
 """
 import os
 import tempfile
-from datetime import time
+import time as time_module
+from datetime import date, time
+from pathlib import Path
 
 import pytest
 
@@ -23,13 +25,18 @@ def make_app():
     fd, path = tempfile.mkstemp(suffix="_test.db")
     os.close(fd)
     os.environ["DATABASE_URL"] = "sqlite:///" + path.replace("\\", "/")
+    os.environ["AUTO_CREATE_DB"] = "0"
+    os.environ["SEED_DEMO"] = "0"
     from app import create_app
     app = create_app()
-    app.config.update(TESTING=True, SESSION_PROTECTION=None)
+    upload_path = tempfile.mkdtemp(prefix="vitaflow-test-uploads-")
+    app.config.update(TESTING=True, SESSION_PROTECTION=None, UPLOAD_FOLDER=upload_path,
+                      AUTO_CREATE_DB=False, SEED_DEMO=False)
     if "_test.db" not in str(app.config.get("SQLALCHEMY_DATABASE_URI", "")):
         pytest.exit("DỪNG: app không dùng DB tạm. Sửa make_app() để trỏ DB test, tránh ghi vào DB thật.", 2)
     app.login_manager.session_protection = None
     app._test_db_path = path
+    app._test_upload_path = upload_path
     return app
 
 
@@ -44,6 +51,9 @@ def app():
         os.remove(app._test_db_path)
     except OSError:
         pass
+    for path in Path(app._test_upload_path).iterdir():
+        path.unlink()
+    os.rmdir(app._test_upload_path)
 
 
 @pytest.fixture(scope="module")
@@ -65,7 +75,8 @@ def ids(app):
         mgr = mk("manager", "mgr@t.vn", "Manager", branch_id=br.id)
         ca = mk("coach", "ca@t.vn", "Coach A", branch_id=br.id)
         cb = mk("coach", "cb@t.vn", "Coach B", branch_id=br.id)
-        ma = mk("member", "ma@t.vn", "Member A", branch_id=br.id, member_code="HV-901", coach_id=ca.id)
+        ma = mk("member", "ma@t.vn", "Member A", branch_id=br.id, member_code="HV-901",
+                coach_id=ca.id, coach_share_consent=True)
         mb = mk("member", "mb@t.vn", "Member B", branch_id=br.id, member_code="HV-902", coach_id=cb.id)
         mx = mk("member", "mx@t.vn", "Member Locked", branch_id=br.id, member_code="HV-903", coach_id=ca.id)
         mx.active = False
@@ -117,7 +128,7 @@ def assert_denied(resp, must_not_contain=None):
 def test_anonymous_gets_json_401_not_redirect(app):
     c = anon(app)
     for method, url in [("get", "/api/chat/messages?peer=1"), ("post", "/api/chat/send"),
-                        ("post", "/api/chat/escalate"), ("post", "/api/notifications/read"),
+                        ("post", "/api/notifications/read"),
                         ("post", "/api/device/register"), ("post", "/api/device/unregister")]:
         r = getattr(c, method)(url)
         assert r.status_code == 401, (url, r.status_code)
@@ -130,27 +141,12 @@ def test_locked_account_with_live_session_is_rejected(app, ids):
 
 
 # ----------------------------------------------------------------------------- 2. Coach A -> học viên của Coach B
-def test_coach_cannot_escalate_other_coachs_member(app, ids):
+def test_escalation_api_is_removed(app, ids):
     from models import Escalation
-    r = login(app, ids["cb"]).post("/api/chat/escalate", data={"member_id": ids["ma"], "reason": "x"})
-    assert r.status_code == 403
+    r = login(app, ids["ca"]).post("/api/chat/escalate", data={"member_id": ids["ma"], "reason": "x"})
+    assert r.status_code == 404
     with app.app_context():
         assert Escalation.query.filter_by(member_id=ids["ma"]).count() == 0
-
-
-def test_coach_can_escalate_own_member(app, ids):
-    from models import Escalation
-    r = login(app, ids["ca"]).post("/api/chat/escalate", data={"member_id": ids["ma"], "reason": "Cần hỗ trợ"})
-    assert r.status_code == 200 and r.get_json()["ok"] is True
-    with app.app_context():
-        assert Escalation.query.filter_by(member_id=ids["ma"], coach_id=ids["ca"]).count() == 1
-
-
-def test_coach_cannot_escalate_non_member_or_unknown(app, ids):
-    c = login(app, ids["ca"])
-    assert c.post("/api/chat/escalate", data={"member_id": ids["mgr"], "reason": "x"}).status_code in (403, 404)
-    assert c.post("/api/chat/escalate", data={"member_id": 999999, "reason": "x"}).status_code in (403, 404)
-    assert c.post("/api/chat/escalate", data={"reason": "x"}).status_code in (403, 404)
 
 
 def test_coach_cannot_read_other_coachs_member_chat(app, ids):
@@ -178,12 +174,12 @@ def test_chat_unknown_peer_or_shift_is_403(app, ids):
 # ----------------------------------------------------------------------------- 3. Member / Manager chéo vai trò
 def test_member_cannot_call_coach_only_endpoint(app, ids):
     r = login(app, ids["ma"]).post("/api/chat/escalate", data={"member_id": ids["ma"], "reason": "x"})
-    assert r.status_code == 403 and r.get_json()["ok"] is False
+    assert r.status_code == 404
 
 
 def test_manager_cannot_call_coach_only_endpoint(app, ids):
     r = login(app, ids["mgr"]).post("/api/chat/escalate", data={"member_id": ids["ma"], "reason": "x"})
-    assert r.status_code == 403
+    assert r.status_code == 404
 
 
 def test_member_cannot_enter_manager_or_coach_portal(app, ids):
@@ -269,3 +265,262 @@ def test_login_throttle_locks_after_5_failures_per_email_and_ip(app):
 def test_post_without_csrf_token_is_rejected(app):
     c = app.test_client()
     assert c.post("/api/chat/send", data={"peer": 1, "body": "x"}).status_code == 400
+
+
+def test_manager_cannot_read_health_records_or_private_chat(app, ids):
+    from extensions import db
+    from models import BodyRecord, HealthProfile, MealLog, MenuHistory, Message, Post, Report
+    with app.app_context():
+        db.session.add(BodyRecord(user_id=ids["ma"], day=date.today(),
+                                  weight_kg=123.4, waist_cm=91.2, source="manual"))
+        db.session.add(HealthProfile(user_id=ids["ma"], age=36, notes="SECRET_DIET_NOTES"))
+        db.session.add(MenuHistory(user_id=ids["ma"], title="menu", menu_data="SECRET_MENU_CONTENT"))
+        db.session.add(MealLog(user_id=ids["ma"], meal_key="bua_trua"))
+        db.session.add(Message(sender_id=ids["ma"], recipient_id=ids["ca"],
+                              body="SECRET_PRIVATE_HEALTH_CHAT", channel="private"))
+        db.session.add(Message(sender_id=ids["ma"], recipient_id=ids["mgr"],
+                              body="Yêu cầu hỗ trợ về lịch ca", channel="operations", topic="schedule"))
+        db.session.add(Message(sender_id=ids["ma"], recipient_id=ids["mgr"],
+                              body="hidden attachment", image_url="/static/uploads/hidden.png",
+                              channel="operations", topic="schedule"))
+        post = Post(user_id=ids["ma"], kind="meal", body="SECRET_MEAL_POST")
+        db.session.add(post)
+        db.session.flush()
+        db.session.add(Report(reporter_id=ids["cb"], target_user_id=ids["ma"],
+                              post_id=post.id, reason="SECRET_REPORT_REASON"))
+        db.session.commit()
+
+    manager = login(app, ids["mgr"])
+    card = manager.get(f"/manager/members/{ids['ma']}/card")
+    assert card.status_code == 200
+    for secret in ("123.4", "91.2", "SECRET_DIET_NOTES", "SECRET_MENU_CONTENT"):
+        assert secret not in card.get_data(as_text=True)
+    assert manager.get("/manager/nutrition").status_code == 404
+
+    report_page = manager.get("/manager/reports").get_data(as_text=True)
+    assert "SECRET_MEAL_POST" not in report_page
+    assert "SECRET_REPORT_REASON" not in report_page
+
+    messages = manager.get(f"/api/chat/messages?peer={ids['ma']}").get_json()["messages"]
+    content = " ".join(message["body"] for message in messages)
+    assert "Yêu cầu hỗ trợ về lịch ca" in content
+    assert "SECRET_PRIVATE_HEALTH_CHAT" not in content
+    assert "hidden attachment" not in content
+    assert all(message["image"] is None for message in messages)
+
+
+def test_manager_chat_accepts_only_structured_operations_topics(app, ids):
+    from extensions import db
+    from models import Message
+    manager = login(app, ids["mgr"])
+    denied = manager.post("/api/chat/send", data={"peer": ids["ma"], "body": "HEALTH_DETAIL"})
+    assert denied.status_code == 400
+    accepted = manager.post("/api/chat/send", data={
+        "peer": ids["ma"], "topic": "schedule", "body": "HEALTH_DETAIL",
+    })
+    assert accepted.status_code == 200
+    assert "HEALTH_DETAIL" not in accepted.get_data(as_text=True)
+    with app.app_context():
+        message = Message.query.filter_by(sender_id=ids["mgr"]).order_by(Message.id.desc()).first()
+        assert message.channel == "operations"
+        assert message.topic == "schedule"
+        assert message.body == "Phản hồi hỗ trợ về lịch ca"
+
+
+def test_coach_health_visibility_stops_immediately_when_consent_is_revoked(app, ids):
+    from extensions import db
+    from models import BodyRecord, MenuHistory, Message, User
+    with app.app_context():
+        db.session.add(BodyRecord(user_id=ids["ma"], weight_kg=73.2, waist_cm=82.1, source="manual"))
+        db.session.add(MenuHistory(
+            user_id=ids["ma"], title="menu",
+            menu_data='{"bua_sang":[{"ten_mon":"MEMBER_MENU_SECRET","dinh_luong_g":100,"calo":100}]}',
+        ))
+        db.session.add(Message(sender_id=ids["ma"], shift_id=ids["shift"],
+                              body="member group photo", image_url="/static/uploads/group-photo.png"))
+        db.session.commit()
+
+    coach = login(app, ids["ca"])
+    card = coach.get(f"/coach/students/{ids['ma']}/card").get_data(as_text=True)
+    assert "73.2" in card
+    nutrition = coach.get(f"/coach/nutrition?peer={ids['ma']}")
+    assert nutrition.status_code == 200
+    assert "MEMBER_MENU_SECRET" in nutrition.get_data(as_text=True)
+    group_messages = coach.get(f"/api/chat/messages?shift={ids['shift']}").get_json()["messages"]
+    assert any(message["image"] == "/static/uploads/group-photo.png" for message in group_messages)
+
+    with app.app_context():
+        member = db.session.get(User, ids["ma"])
+        member.coach_share_consent = False
+        db.session.commit()
+
+    assert coach.get(f"/coach/nutrition?peer={ids['ma']}").status_code == 403
+    group_messages = coach.get(f"/api/chat/messages?shift={ids['shift']}").get_json()["messages"]
+    assert all(message["image"] != "/static/uploads/group-photo.png" for message in group_messages)
+    card_after_revoke = coach.get(f"/coach/students/{ids['ma']}/card").get_data(as_text=True)
+    assert "73.2" not in card_after_revoke
+    assert "MEMBER_MENU_SECRET" not in card_after_revoke
+
+    with app.app_context():
+        db.session.get(User, ids["ma"]).coach_share_consent = True
+        db.session.commit()
+
+
+def test_uploads_require_health_consent_and_manager_never_gets_health_images(app, ids):
+    from extensions import db
+    from models import ProgressPhoto, User
+    filename = "health-photo-test.png"
+    path = Path(app.config["UPLOAD_FOLDER"]) / filename
+    path.write_bytes(b"test-image")
+    with app.app_context():
+        db.session.add(ProgressPhoto(user_id=ids["ma"], kind="before",
+                                     url=f"/static/uploads/{filename}"))
+        db.session.commit()
+
+    assert login(app, ids["ma"]).get(f"/static/uploads/{filename}").status_code == 200
+    assert login(app, ids["ca"]).get(f"/static/uploads/{filename}").status_code == 200
+    assert login(app, ids["mgr"]).get(f"/static/uploads/{filename}").status_code == 403
+
+    with app.app_context():
+        member = db.session.get(User, ids["ma"])
+        member.coach_share_consent = False
+        db.session.commit()
+    assert login(app, ids["ca"]).get(f"/static/uploads/{filename}").status_code in (403, 404)
+
+    with app.app_context():
+        member = db.session.get(User, ids["ma"])
+        member.coach_share_consent = True
+        member.photo_visibility = "only_me"
+        db.session.commit()
+    assert login(app, ids["ca"]).get(f"/static/uploads/{filename}").status_code in (403, 404)
+
+    with app.app_context():
+        member = db.session.get(User, ids["ma"])
+        member.photo_visibility = "me_coach"
+        db.session.commit()
+
+
+def test_member_body_fat_requires_device_source(app, ids):
+    from extensions import db
+    from models import BodyRecord
+    member = login(app, ids["ma"])
+    denied = member.post("/app/profile/record", data={
+        "source": "manual", "weight_kg": "72", "body_fat": "18.5",
+    })
+    assert denied.status_code == 302
+    with app.app_context():
+        assert BodyRecord.query.filter_by(user_id=ids["ma"], body_fat=18.5).count() == 0
+
+    accepted = member.post("/app/profile/record", data={
+        "source": "device", "weight_kg": "72", "body_fat": "18.5",
+    })
+    assert accepted.status_code == 302
+    with app.app_context():
+        record = BodyRecord.query.filter_by(user_id=ids["ma"], body_fat=18.5).one()
+        assert record.source == "device"
+        assert record.measured_at is not None
+
+
+def test_skipping_formula_uses_offline_menu_and_does_not_reuse_targets(app, ids, monkeypatch):
+    from extensions import db
+    from models import HealthProfile, MenuHistory
+    import ai_engine.llm as llm
+    calls = []
+    monkeypatch.setattr(llm, "generate_menu", lambda *args, **kwargs: calls.append(args))
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    with app.app_context():
+        profile = HealthProfile.query.filter_by(user_id=ids["ma"]).first()
+        if not profile:
+            profile = HealthProfile(user_id=ids["ma"])
+            db.session.add(profile)
+        profile.age, profile.height_cm, profile.weight_kg = 30, 160, 55
+        profile.bmr, profile.tdee, profile.target_calories = 1500, 2200, 1800
+        profile.protein_g, profile.carb_g, profile.fat_g = 100, 200, 60
+        profile.formula_parameter = "plus_5"
+        profile.notes = "LEGACY_FREE_TEXT_MUST_BE_PRESERVED"
+        db.session.commit()
+
+    response = login(app, ids["ma"]).post("/app/nutrition/generate", data={
+        "age": 30, "height": 160, "weight": 55, "activity": "vua",
+        "goal": "giam_can", "formula_parameter": "skip", "dietary": "vegetarian",
+    })
+    assert response.status_code == 200
+    assert response.get_json()["stats"] is None
+    assert calls == []
+    with app.app_context():
+        profile = HealthProfile.query.filter_by(user_id=ids["ma"]).one()
+        assert profile.formula_parameter is None
+        assert profile.bmr is None and profile.tdee is None and profile.target_calories is None
+        assert profile.protein_g is None and profile.carb_g is None and profile.fat_g is None
+        assert profile.notes == "LEGACY_FREE_TEXT_MUST_BE_PRESERVED"
+        assert profile.dietary_preferences == '["vegetarian"]'
+        assert MenuHistory.query.filter_by(user_id=ids["ma"]).order_by(MenuHistory.id.desc()).first().source == "offline"
+
+
+def test_ai_prompt_contains_only_allowlisted_aggregate_inputs(monkeypatch):
+    from ai_engine import dietary, llm, rag
+    from services import generate_menu
+    captured = {}
+    stats = {"bmr": 1455, "tdee": 2255, "calo_muc_tieu": 1804,
+             "macro": {"protein_g": 135, "carb_g": 180, "fat_g": 60}}
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(rag, "get_prompt_catalog", lambda: ("ALLOWED_CATALOG", {"Rice"}))
+    monkeypatch.setattr(llm, "generate_menu", lambda user_stats, food_context, dietary_preferences,
+                        **kwargs: captured.update(stats=user_stats, context=food_context,
+                                                  preferences=dietary_preferences) or (
+                            {"bua_sang": [{"ten_mon": "Rice", "dinh_luong_g": 100, "calo": 100}],
+                             "bua_trua": [{"ten_mon": "Rice", "dinh_luong_g": 100, "calo": 100}],
+                             "bua_toi": [{"ten_mon": "Rice", "dinh_luong_g": 100, "calo": 100}]},
+                            {"model": "test", "cached": False, "seconds": 0.1}))
+    menu, meta = generate_menu(stats, ["vegetarian"], "anon-seed", allow_ai=True)
+    assert meta["model"] == "test"
+    prompt = llm._build_prompt(captured["stats"], captured["context"], captured["preferences"])
+    assert "1804" in prompt and "135" in prompt and "ALLOWED_CATALOG" in prompt
+    for private_value in ("user_id", "full_name", "email", "anon-seed", "ma@t.vn"):
+        assert private_value not in prompt
+    assert "Rice" in str(menu)
+    with pytest.raises(ValueError):
+        dietary.normalize_preferences(["allergy_free"])
+
+
+def test_revoking_ai_consent_clears_cached_ai_output(app, ids):
+    from extensions import db
+    from models import User
+    from ai_engine import llm
+    llm._cache["consent-test"] = (time_module.monotonic(), {"cached": True})
+    member = login(app, ids["ma"])
+    response = member.post("/app/profile/consent", data={"consent": "ai_consent", "enabled": "0"})
+    assert response.status_code == 302
+    assert "consent-test" not in llm._cache
+    with app.app_context():
+        assert db.session.get(User, ids["ma"]).ai_consent is False
+
+
+def test_calculator_requires_explicit_formula_parameter():
+    from ai_engine.calculator import tinh_bmr
+    assert tinh_bmr(30, "plus_5", 60, 160) == 1455
+    assert tinh_bmr(30, "minus_161", 60, 160) == 1289
+    with pytest.raises(ValueError):
+        tinh_bmr(30, None, 60, 160)
+
+
+def test_account_deletion_removes_owned_health_uploads(app, ids):
+    from extensions import db
+    from models import ProgressPhoto, User
+    from services import delete_user
+    filename = "delete-account-health-test.png"
+    path = Path(app.config["UPLOAD_FOLDER"]) / filename
+    path.write_bytes(b"test-image")
+    with app.app_context():
+        user = User(full_name="Delete Me", email="delete-me@t.vn", role="member",
+                    active=True, coach_id=ids["ca"])
+        user.set_password(PWD)
+        db.session.add(user)
+        db.session.flush()
+        uid = user.id
+        db.session.add(ProgressPhoto(user_id=uid, kind="before",
+                                     url=f"/static/uploads/{filename}"))
+        db.session.commit()
+        delete_user(user)
+        assert db.session.get(User, uid) is None
+    assert not path.exists()
