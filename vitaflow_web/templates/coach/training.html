@@ -1,0 +1,113 @@
+{% extends "layout.html" %}
+{% block title %}Tập luyện AI - Coach{% endblock %}
+{% block page_title %}Tập luyện AI & Học viên{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto">
+  <div class="grid xl:grid-cols-[1fr_400px] gap-5">
+
+    <!-- Left: danh sách học viên (contact) -->
+    <div>
+      {% if contacts %}
+      <div class="card p-4 space-y-3">
+        <h3 class="font-head font-bold text-lg">Chọn học viên</h3>
+        {% for c in contacts %}
+        <a href="{{ url_for('coach.training', peer=c['user'].id) }}" class="btn btn-ghost btn-sm w-full text-left {{ 'btn-primary' if peer and peer.id == c['user'].id else '' }}">
+          {{ c['user'].full_name }}{% if c['unread'] %} <span class="pill bg-emerald-100 text-emerald-700 text-[10px]">{{ c['unread'] }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-sm text-muted text-center py-6">Không có học viên nào để xem.</p>
+      {% endif %}
+    </div>
+
+    <!-- Right: chi tiết kế hoạch tập của học viên được chọn -->
+    <div class="space-y-5">
+      {% if peer and peer.role == "member" and side %}
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-head font-bold text-lg">{{ peer.full_name }} - Kế hoạch tập</h3>
+          <span class="text-xs text-muted">{{ side['status']['gym']['state'] }}</span>
+        </div>
+
+        <form method="post" action="{{ url_for('coach.training_generate_for_student', uid=peer.id) }}" class="card p-4 space-y-3 mt-4" data-ai-consent="{{ 1 if peer.ai_consent else 0 }}">
+          <h4 class="font-head font-bold text-sm flex items-center gap-2"><span class="material-symbols-outlined text-primary">add_circle</span>Tạo kế hoạch tập mới cho học viên</h4>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="lbl">Loại tập</label>
+              <select name="session_type" class="input">
+                <option value="strength">Tăng cường</option>
+                <option value="cardio">Thể lực tim mạch</option>
+                <option value="mobility">Duỗi co</option>
+              </select>
+            </div>
+            <div>
+              <label class="lbl">Thời lượng (phút)</label>
+              <input name="duration_minutes" type="number" min="15" max="180" value="45" class="input">
+            </div>
+          </div>
+          <div>
+            <label class="lbl">Vùng tập trung (tuỳ chọn)</label>
+            <select name="focus_area" class="input">
+              <option value="">Toàn thân</option>
+              <option value="upper_body">Thân trên</option>
+              <option value="lower_body">Thân dưới</option>
+              <option value="core">Lõi</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="lbl">Dụng cụ (phân cách bằng dấu phẩy)</label>
+              <input name="equipment" type="text" class="input">
+            </div>
+            <div>
+              <label class="lbl">Địa điểm</label>
+              <input name="location" type="text" class="input">
+            </div>
+          </div>
+          <div>
+            <label class="lbl">Ghi chú chấn thương / bệnh lý</label>
+            <textarea name="notes" rows="2" class="input" placeholder="vd: tránh nhảy, đau vai..."></textarea>
+          </div>
+          <p class="text-xs text-muted">Gemini: {{ 'được phép' if peer.ai_consent else 'đang tắt; chỉ dùng gợi ý offline' }}.</p>
+          <button class="btn btn-primary w-full"><span class="material-symbols-outlined text-[18px]">auto_awesome</span>Tạo kế hoạch tập</button>
+        </form>
+
+        {% if side['sessions'] %}
+        <div class="card p-4 mt-4">
+          <h4 class="font-head font-bold text-sm mb-3">Lịch sử tập hôm nay</h4>
+          <div class="space-y-2">
+            {% for ts in side['sessions'] %}
+            <div class="card p-3 border border-line">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-semibold text-sm">{{ ts.session_type }}</span>
+                <span class="text-xs text-muted">{{ ts.created_at.strftime('%H:%M') }}</span>
+                <span class="pill bg-soft text-primary-dark">{{ ts.duration_minutes }} phút</span>
+              </div>
+              {% if ts.focus_area %}<div class="text-xs text-muted">Vùng tập: {{ ts.focus_area }}</div>{% endif %}
+              {% if ts.equipment %}<div class="text-xs text-muted">Dụng cụ: {{ ts.equipment }}</div>{% endif %}
+              {% if ts.notes %}<div class="text-xs text-muted">Ghi chú: {{ ts.notes }}</div>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <div class="card p-6 text-center text-muted mt-4">
+          <span class="material-symbols-outlined text-[32px] block mx-auto text-line mb-2">fitness_center</span>
+          <p>Học viên chưa có kế hoạch tập nào hôm nay.</p>
+        </div>
+        {% endif %}
+
+      {% elif peer %}
+      <div class="card p-6 text-center text-muted">
+        <p>Bạn không có quyền xem dữ liệu tập của học viên này (cần consent chia sẻ).</p>
+      </div>
+      {% else %}
+      <div class="card p-6 text-center text-muted">
+        <p>Chọn một học viên từ danh sách bên trái để xem kế hoạch tập.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

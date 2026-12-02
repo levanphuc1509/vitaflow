@@ -13,7 +13,7 @@ from extensions import db
 from models import (Report, UserBlock, Booking, BodyRecord, Branch, Checkin, FreezeRequest, HealthProfile, MealLog, MenuHistory,
                     Order, Plan, Post, PostComment, PostLike, ProgressPhoto, Shift, User, Voucher, WaterLog)
 from services import (delete_user, MEAL_LABELS, RANK_ORDER, body_records, body_summary, contacts_for, current_shift, can_chat, can_group,
-                      extend_subscription, generate_menu, groups_for, member_token, notify, nutrition_stats,
+                      extend_subscription, generate_menu, generate_training_plan, groups_for, member_token, notify, nutrition_stats,
                       parse_shift_token, qr_svg, rank_info, ranked_members, register_checkin, shifts_today, similar_food,
                       sub_status, today_menu, transfer_code, water_today)
 from utils import float_or, int_or, is_mobile, member_required, render_template, save_image
@@ -539,6 +539,70 @@ def nutrition_photo():
     flash("Đã gửi ảnh cho Coach!" if current_user.coach_id else "Đã lưu ảnh bữa ăn.", "success")
     return redirect(url_for("member.nutrition"))
 
+
+
+# ======================================================================= Tập luyện AI (luồng độc lập, không nhồi vào thực đơn)
+@bp.route("/training")
+@member_required
+def training():
+    """Xem ke hoach tap luyen hom nay (luong tap, rieng biet khoi dinh duong)."""
+    me = current_user
+    from models import TrainingSession
+    today = date.today()
+    sessions = TrainingSession.query.filter_by(user_id=me.id, day=today).order_by(TrainingSession.id.desc()).all()
+    return render_template("member/training.html", sessions=sessions, status=sub_status(me),
+                           ai_consent=bool(me.ai_consent))
+
+
+@bp.post("/training/generate")
+@member_required
+def training_generate():
+    """Tao ke hoach tap luyen moi (luong tap, doc lap khoi thuc don).
+    Ton tai ai_consent: neu False -> bat buoc dung offline fallback.
+    Luon tao phien ban moi, khong xoa lich su cu.
+    """
+    f, me = request.form, current_user
+    session_type = f.get("session_type", "strength")
+    focus_area = f.get("focus_area", "") or None
+    duration_minutes = int_or(f.get("duration_minutes"), 45) or 45
+    equipment = f.get("equipment", "") or None
+    location = f.get("location", "") or None
+    notes = f.get("notes", "") or None
+    allow_ai = bool(me.ai_consent)
+
+    try:
+        plan, meta = generate_training_plan(
+            user_id=me.id,
+            session_type=session_type,
+            focus_area=focus_area,
+            duration_minutes=duration_minutes,
+            equipment=equipment,
+            location=location,
+            notes=notes,
+            allow_ai=allow_ai,
+        )
+    except Exception as exc:
+        current_app.logger.exception("Loi tao ke hoach tap")
+        return jsonify(ok=False, error=getattr(exc, "user_message", "Khong tao duoc ke hoach tap luc nay.")), 502
+
+    from models import TrainingSession
+    ts = TrainingSession(
+        user_id=me.id,
+        day=date.today(),
+        session_type=plan.get("session_type", session_type),
+        focus_area=plan.get("focus_area"),
+        duration_minutes=plan.get("duration_minutes", duration_minutes),
+        equipment=equipment,
+        location=location,
+        notes=notes,
+    )
+    db.session.add(ts)
+    db.session.commit()
+
+    return jsonify(ok=True, plan=plan, meta=meta, session_id=ts.id)
+
+
+# ======================================================================= QR ca nhan & diem danh qua QR ca
 
 # ======================================================================= QR cá nhân & điểm danh qua QR ca
 @bp.route("/qr")

@@ -347,3 +347,21 @@ class UserBlock(db.Model):
     blocked_id = db.Column(db.Integer, nullable=False, index=True)   # người bị chặn
     created_at = db.Column(db.DateTime, default=datetime.now)
     __table_args__ = (db.UniqueConstraint("user_id", "blocked_id"),)
+
+
+class TrainingSession(db.Model):
+    """Lich su cac buoi tap luyen (luong tap, doc lap khoi thuc don).
+    Luon tao ban ghi moi, khong xoa/ghi de ban ghi cu cung ngay.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), index=True, nullable=False)
+    day = db.Column(db.Date, default=date.today, nullable=False, index=True)
+    session_type = db.Column(db.String(50), nullable=False)  # strength | cardio | mobility
+    focus_area = db.Column(db.String(200), nullable=True)    # full_body | upper_body | lower_body | core
+    duration_minutes = db.Column(db.Integer, nullable=True)
+    equipment = db.Column(db.String(200), nullable=True)     # comma-separated
+    location = db.Column(db.String(200), nullable=True)      # gym | home | outdoors
+    notes = db.Column(db.Text, nullable=True)                # chan thuong / benh ly
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+    user = db.relationship("User")

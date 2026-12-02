@@ -2,15 +2,16 @@
 import json
 from datetime import date, datetime
 
-from flask import Blueprint, abort, flash, jsonify, redirect, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, request, url_for
 from flask_login import current_user
 
 from blueprints.manager import member_card_ctx
 from extensions import db
 from models import Checkin, MealLog, Shift, User, Voucher
 from services import (body_summary, can_chat, checked_in_ids, contacts_for, current_shift, expiring_members,
-                      grant_voucher, groups_for, notify, parse_member_token, qr_svg, rank_info, ranked_members,
-                      register_checkin, shift_state, shift_token, students_of, sub_status, today_menu, unread_count)
+                      generate_training_plan, grant_voucher, groups_for, notify, parse_member_token, qr_svg,
+                      rank_info, ranked_members, register_checkin, shift_state, shift_token, students_of,
+                      sub_status, today_menu, unread_count)
 from utils import render_template, coach_required, int_or
 from security import ensure_member_access, ensure_member_health_access, shift_access, student_access
 
@@ -161,6 +162,76 @@ def meal_score(uid, meal_key):
         flash(f"Đã chấm {score}/10 cho {m.full_name}.", "success")
     return redirect(url_for("coach.nutrition", peer=m.id))
 
+
+
+# ---------------------------------------------------------- Tap luyen AI & Coach (luong doc lap)
+@bp.route("/training")
+@coach_required
+def training():
+    """Xem ke hoach tap cua hoc vien (theo RBAC + consent)."""
+    peer = db.session.get(User, request.args.get("peer", type=int) or 0)
+    if peer and not can_chat(current_user, peer):
+        abort(403)
+    side = None
+    if peer and peer.role == "member":
+        _student_or_404(peer.id)
+        from models import TrainingSession
+        today = date.today()
+        sessions = TrainingSession.query.filter_by(user_id=peer.id, day=today).order_by(TrainingSession.id.desc()).all()
+        side = {"sessions": sessions, "status": sub_status(peer), "rank": rank_info(peer)}
+    return render_template("coach/training.html", contacts=contacts_for(current_user), groups=groups_for(current_user),
+                           peer=peer, group=None, side=side)
+
+
+@bp.post("/training/<int:uid>/generate")
+@coach_required
+def training_generate_for_student(uid):
+    """Coach tao ke hoach tap cho hoc vien (theo RBAC + consent)."""
+    m = _student_or_404(uid)
+    ensure_member_health_access(m)
+    f = request.form
+    session_type = f.get("session_type", "strength")
+    focus_area = f.get("focus_area", "") or None
+    duration_minutes = int_or(f.get("duration_minutes"), 45) or 45
+    equipment = f.get("equipment", "") or None
+    location = f.get("location", "") or None
+    notes = f.get("notes", "") or None
+    allow_ai = bool(m.ai_consent)
+
+    try:
+        plan, meta = generate_training_plan(
+            user_id=m.id,
+            session_type=session_type,
+            focus_area=focus_area,
+            duration_minutes=duration_minutes,
+            equipment=equipment,
+            location=location,
+            notes=notes,
+            allow_ai=allow_ai,
+        )
+    except Exception as exc:
+        current_app.logger.exception("Loi tao ke hoach tap cho hoc vien")
+        flash("Khong tao duoc ke hoach tap luc nay.", "error")
+        return redirect(url_for("coach.training", peer=m.id))
+
+    from models import TrainingSession
+    ts = TrainingSession(
+        user_id=m.id,
+        day=date.today(),
+        session_type=plan.get("session_type", session_type),
+        focus_area=plan.get("focus_area"),
+        duration_minutes=plan.get("duration_minutes", duration_minutes),
+        equipment=equipment,
+        location=location,
+        notes=notes,
+    )
+    db.session.add(ts)
+    db.session.commit()
+    flash(f"Da tao ke hoach tap cho {m.full_name}.", "success")
+    return redirect(url_for("coach.training", peer=m.id))
+
+
+# ---------------------------------------------------------- Phan hang & Gifting
 
 # ---------------------------------------------------------- Phân hạng & Gifting
 @bp.route("/rewards")

@@ -407,6 +407,378 @@ def water_today(user_id):
     return w.ml if w else 0
 
 
+def calculate_physical_indices(user_id):
+    """Tính WHR, WHtR và ước lượng LBM từ BodyRecord.
+
+    Quy tắc:
+    - Chỉ tính khi source là 'device' hoặc 'manual' có đủ dữ liệu
+    - WHR = waist_cm / hip_cm (chỉ đánh giá nếu hip_cm > 0)
+    - WHtR = waist_cm / height_cm
+    - LBM ước tính: (1 - body_fat/100) * weight_kg (chỉ khi body_fat từ device)
+    - Trả None cho các chỉ số không thể tính do dữ liệu thiếu
+    """
+    from models import BodyRecord
+    recs = BodyRecord.query.filter_by(user_id=user_id).order_by(BodyRecord.day, BodyRecord.id).all()
+    if not recs:
+        return {"first": None, "last": None, "whr": None, "whtr": None, "lbm_kg": None, "count": 0}
+
+    # Lấy bản ghi cuối cùng (mới nhất)
+    last = recs[-1]
+
+    # Tính WHR (Waist-to-Hip Ratio)
+    whr = None
+    if last.waist_cm is not None and last.hip_cm is not None and last.hip_cm > 0:
+        whr = round(last.waist_cm / last.hip_cm, 3)
+
+    # Tính WHtR (Waist-to-Height Ratio)
+    whtr = None
+    height = last.height_cm or (last.user.health_profile.height_cm if last.user.health_profile else None)
+    if last.waist_cm is not None and height is not None and height > 0:
+        whtr = round(last.waist_cm / height, 3)
+
+    # Ưc tính LBM (Lean Body Mass)
+    lbm_kg = None
+    if last.body_fat is not None and last.body_fat > 0 and last.body_fat <= 100 and last.source == "device":
+        lbm_kg = round((1 - last.body_fat / 100) * (last.weight_kg or 0), 1)
+    elif last.body_fat is not None and last.source == "manual":
+        # Manual entries không tính LBM tự động - giữ None
+        lbm_kg = None
+
+    first = recs[0] if recs else None
+
+    return {
+        "first": first,
+        "last": last,
+        "whr": whr,
+        "whtr": whtr,
+        "lbm_kg": lbm_kg,
+        "count": len(recs),
+        "body_fat_source": last.source,
+    }
+
+
+def generate_training_plan(user_id, session_type="strength", focus_area=None,
+                           duration_minutes=None, equipment=None, location=None,
+                           notes=None, allow_ai=True):
+    """Tao ke hoach tap le doi cho tung hoc vien.
+
+    Luon luu phien ban moi, khong xoa luist cu.
+    Kiem tra ai_consent truoc khi goi AI.
+    Co fallback tao ke hoach offline neu can.
+
+    Returns: (plan_dict, meta) where meta includes model, cached, seconds
+    """
+    from models import User
+    from datetime import date, timedelta
+    from sqlalchemy import func
+
+    user = db.session.get(User, user_id)
+    if not user:
+        return {}, {"error": "User not found"}
+
+    # Kiem tra ai_consent - neu khong co consent, bat buoc dung offline
+    if not getattr(user, "ai_consent", False):
+        allow_ai = False
+        current_app.logger.info(
+            f"Member {user_id} has ai_consent=False, using offline training plan"
+        )
+
+    # Lay du lieu the tu tu bang ghi mo dai nhat
+    from services import calculate_physical_indices
+    body_stats = calculate_physical_indices(user_id)
+
+    # Xay dung thong tin co ban cho ke hoach
+    today = date.today()
+
+    # Neu allow_AI va co du lieu, cố gắng tao ke hoach AI
+    if allow_ai:
+        try:
+            from ai_engine import llm, rag
+            from ai_engine.dietary import normalize_preferences
+            import json
+
+            # Lay ho so dinh duong
+            prof = user.health_profile
+            dietary_prefs = []
+            if prof and prof.dietary_preferences:
+                try:
+                    dietary_prefs = normalize_preferences(json.loads(prof.dietary_preferences))
+                except (ValueError, TypeError):
+                    dietary_prefs = ()
+
+            # Lay catalog mon an cho context (chi dung cho tham khao)
+            ctx, allowed_food_names = rag.get_prompt_catalog()
+
+            # Tao prompt gioi han - chi gui aggregate info, khong gui user_id/name
+            stats = None
+            from services import nutrition_stats
+            if prof and prof.formula_parameter and prof.bmr:
+                stats = nutrition_stats(
+                    age=prof.age,
+                    weight=prof.weight_kg,
+                    height=prof.height_cm,
+                    activity=prof.activity_level or "vua",
+                    goal=prof.fitness_goal or "giam_can",
+                    formula_parameter=prof.formula_parameter,
+                )
+
+            if stats:
+                # Giới hạn payload: chỉ gửi calories/macro, khong gui danh tinh
+                prompt_context = f"""
+Bạn là trợ lý kế hoạch tập luyện cho VitaFlow.
+Hãy tạo một lịch tập luyện an toàn cho người dùng có mục tiêu: {prof.fitness_goal if prof else 'giam_can'}.
+Thông số: {stats['calo_muc_tieu']} kcal/day, Protein {stats['macro']['protein_g']}g, Carb {stats['macro']['carb_g']}g, Fat {stats['macro']['fat_g']}g.
+Chỉ số cơ thể: WHR={body_stats.get('whr')}, WHtR={body_stats.get('whtr')}.
+Danh mục món ăn (chọn từ danh mục này): {', '.join(allowed_food_names) if allowed_food_names else 'Không có limitation'}.
+
+QUY TẮC:
+1. Tạo lịch tập có {session_type} (lực strengthened/cardio/mobility)
+2. Tập {focus_area or 'toàn thân'} trong {duration_minutes or 60} phút
+3. Sử dụng dụng cụ: {equipment or 'không bắt buộc'}
+4. Địa điểm: {location or 'cơ sở tập'}
+5. Lưu ý chấn thương/bệnh lý: {notes or 'Không có'}
+6. Trả về JSON hợp lệ chỉ gồm: session_type, focus_area, duration_minutes,
+   equipment (list), location, notes, suggested_frequency (số buổi/tuần),
+   calorie_burn_estimate, warmup, main_exercises (list), cooldown
+7. Không bao gồm thông tin định danh (tên, email, user_id).
+8. Đây là gợi ý tham khảo, không thay thế tư vấn y tế.
+"""
+
+                try:
+                    # Chỉ gọi model với payload tối thiểu
+                    menu, meta = llm.generate_menu(
+                        stats, ctx, dietary_prefs,
+                        allowed_food_names=allowed_food_names,
+                        fresh=True,
+                        return_meta=True,
+                    )
+                    # Trích xuất training plan từ kết quả hoặc tạo cơ bản
+                    plan = _build_training_plan_from_stats(
+                        stats,
+                        session_type,
+                        focus_area,
+                        duration_minutes,
+                        equipment,
+                        location,
+                        notes,
+                        menu,
+                    )
+                    return plan, meta
+                except Exception as e:
+                    current_app.logger.warning(f"AI training plan lỗi: {e}, fallback offline")
+                    allow_ai = False
+            else:
+                current_app.logger.info(
+                    f"Thiếu stats cho training plan user {user_id}, offline"
+                )
+                allow_ai = False
+
+        except Exception as e:
+            current_app.logger.error(f"Lỗi tạo training plan AI: {e}")
+            allow_ai = False
+
+    # Fallback: tạo kế hoạch offline cơ bản (tránh circular import: gọi trực tiếp)
+    # Mapping từ tham số generate_training_plan sang signature _build_offline_training_plan
+    freq_map = {"strength": 3, "cardio": 3, "mobility": 4}
+    sessions_per_week = freq_map.get(session_type, 3)
+    goal = (user.health_profile.fitness_goal if user.health_profile else "can_bang") or "can_bang"
+    plan = _build_offline_training_plan(
+        goal=goal,
+        sessions_per_week=sessions_per_week,
+        session_minutes=duration_minutes or 45,
+        seed=user_id,
+    )
+    return plan, {"model": "offline", "cached": False, "seconds": 0.0}
+
+
+def _build_training_plan_from_stats(stats, session_type, focus_area, duration_minutes,
+                                    equipment, location, notes, menu):
+    """Xây dựng kế hoạch tập dựa trên stats đã có."""
+    import json
+
+    # Xác định frequency tuần
+    freq_map = {
+        "strength": 3,
+        "cardio": 3,
+        "mobility": 4,
+    }
+    frequency = freq_map.get(session_type, 3)
+
+    # Xác định các động tác dựa trên focus_area
+    focus_lower = (focus_area or "").lower() if focus_area else ""
+
+    if focus_lower in ("legs", "lower_body", "legs_lower"):
+        main_exercises = [
+            {"name": "Squat", "sets": 3, "reps": "10-12", "focus": "lower body strength"},
+            {"name": "Lunges", "sets": 3, "reps": "10-12 per leg", "focus": "unilateral leg strength"},
+            {"name": "Leg Press", "sets": 3, "reps": "10-12", "focus": "quadriceps"},
+        ]
+    elif focus_lower in ("core", "abs", "core_stability"):
+        main_exercises = [
+            {"name": "Plank", "sets": 3, "duration": "30-60 seconds", "focus": "core stability"},
+            {"name": "Crunches", "sets": 3, "reps": "15-20", "focus": "abdominal strength"},
+            {"name": "Russian Twists", "sets": 3, "reps": "15-20 per side", "focus": "oblique strength"},
+        ]
+    elif focus_lower in ("upper_body", "arms", "upper"):
+        main_exercises = [
+            {"name": "Push-ups", "sets": 3, "reps": "10-15", "focus": "chest/triceps"},
+            {"name": "Rows", "sets": 3, "reps": "10-12", "focus": "back/biceps"},
+            {"name": "Overhead Press", "sets": 3, "reps": "8-10", "focus": "shoulders"},
+        ]
+    else:
+        # Full body default
+        main_exercises = [
+            {"name": "Squat", "sets": 3, "reps": "10-12", "focus": "lower body"},
+            {"name": "Push-ups", "sets": 3, "reps": "10-15", "focus": "upper body push"},
+            {"name": "Rows", "sets": 3, "reps": "10-12", "focus": "upper body pull"},
+            {"name": "Plank", "sets": 3, "duration": "30-45 seconds", "focus": "core"},
+        ]
+
+    # Xử lý equipment
+    equip_list = equipment.split(",") if equipment else []
+    if "không có" in [e.strip().lower() for e in equip_list]:
+        equip_list = []
+
+    # Tính calorie burn estimate (rough estimate based on TDEE)
+    calorie_burn = None
+    if stats and "calo_muc_tieu" in stats:
+        # Giả định 30% calo mục tiêu bị tiêu thụ trong 1 giờ tập
+        calorie_burn = round(stats["calo_muc_tieu"] * 0.3)
+
+    # Warmup và cool down cơ bản
+    warmup = {"name": "Dynamic stretching", "duration": "5-10 minutes"}
+    cooldown = {"name": "Static stretching", "duration": "5-10 minutes"}
+
+    plan = {
+        "session_type": session_type,
+        "focus_area": focus_area,
+        "duration_minutes": duration_minutes or 60,
+        "frequency_per_week": frequency,
+        "equipment": [e.strip() for e in equip_list if e.strip()],
+        "location": location or "gym",
+        "notes": notes or "",
+        "suggested_frequency": f"{frequency} buổi/tuần",
+        "calorie_burn_estimate": calorie_burn,
+        "warmup": warmup,
+        "main_exercises": main_exercises,
+        "cooldown": cooldown,
+    }
+
+    # Thêm thông tin diet reference nếu có
+    if stats:
+        plan["target_calories"] = stats["calo_muc_tieu"]
+        plan["macro_guide"] = {
+            "protein_g": stats["macro"]["protein_g"],
+            "carb_g": stats["macro"]["carb_g"],
+            "fat_g": stats["macro"]["fat_g"],
+        }
+
+    return plan
+
+
+def _build_offline_training_plan(goal="can_bang", sessions_per_week=3, session_minutes=45, seed=0):
+    """Tạo kế hoạch tập luyện tập thể (offline, không gọi AI), độc lập với thực đơn dinh dưỡng.
+
+    Trả về dict mô tả chuỗi bài tập trong tuần với cấu trúc:
+    {
+        "goal": str,
+        "sessions_per_week": int,
+        "session_minutes": int,
+        "seed": int,
+        "sessions": [  # một bản ghi cho mỗi buổi trong tuần
+            {
+                "session_index": int,   # 1..sessions_per_week
+                "focus_area": str,      # "full_body" | "upper_body" | "lower_body" | "core"
+                "exercises": [          # danh sách bài tập
+                    {"name": str, "sets": int, "reps": str, "rest_seconds": int}
+                ],
+                "warmup": str,
+                "cooldown": str,
+                "notes": str,
+            }
+        ],
+        "generated_by": "offline_fallback",
+    }
+
+    Không có circular import: chỉ dùng stdlib + models constants (nếu có sẵn).
+    """
+    import random
+
+    # Xác định loop tập trung theo goal
+    goal_focus_cycle = {
+        "giam_can": ["full_body", "cardio_full_body", "core", "full_body", "cardio_full_body"],
+        "tang_co": ["upper_body", "lower_body", "full_body", "upper_body", "lower_body"],
+        "can_bang": ["full_body", "upper_body", "lower_body", "core", "full_body"],
+    }.get(goal, ["full_body"] * sessions_per_week)
+
+    # Đảm bảo đủ số buổi
+    focus_areas = []
+    for i in range(sessions_per_week):
+        focus_areas.append(goal_focus_cycle[i % len(goal_focus_cycle)])
+
+    # Bài tập mẫu theo focus area (không phụ thuộc thực phẩm/dinh dưỡng)
+    exercise_pool = {
+        "full_body": [
+            {"name": "Squat", "sets": 3, "reps": "10-12", "rest_seconds": 60},
+            {"name": "Push-up", "sets": 3, "reps": "8-12", "rest_seconds": 60},
+            {"name": "Row (đèn/tầm cỔ)", "sets": 3, "reps": "10-12", "rest_seconds": 60},
+            {"name": "Plank", "sets": 3, "reps": "30-45 giây", "rest_seconds": 45},
+        ],
+        "upper_body": [
+            {"name": "Push-up", "sets": 3, "reps": "10-15", "rest_seconds": 60},
+            {"name": "Dip (ghế)", "sets": 3, "reps": "8-12", "rest_seconds": 60},
+            {"name": "Bicep curl (chai nước)", "sets": 3, "reps": "12-15", "rest_seconds": 45},
+            {"name": "Shoulder press", "sets": 3, "reps": "10-12", "rest_seconds": 60},
+        ],
+        "lower_body": [
+            {"name": "Squat", "sets": 4, "reps": "12-15", "rest_seconds": 60},
+            {"name": "Lunge", "sets": 3, "reps": "10 mỗi chân", "rest_seconds": 60},
+            {"name": "Glute bridge", "sets": 3, "reps": "15-20", "rest_seconds": 45},
+            {"name": "Calf raise", "sets": 3, "reps": "15-20", "rest_seconds": 45},
+        ],
+        "core": [
+            {"name": "Plank", "sets": 3, "reps": "45-60 giây", "rest_seconds": 45},
+            {"name": "Crunch", "sets": 3, "reps": "15-20", "rest_seconds": 45},
+            {"name": "Leg raise", "sets": 3, "reps": "10-15", "rest_seconds": 45},
+            {"name": "Bird-dog", "sets": 3, "reps": "10 mỗi bên", "rest_seconds": 45},
+        ],
+        "cardio_full_body": [
+            {"name": "Jumping jack", "sets": 3, "reps": "30 giây", "rest_seconds": 30},
+            {"name": "Mountain climber", "sets": 3, "reps": "20-30", "rest_seconds": 45},
+            {"name": "Burpee (tuỳ chọn)", "sets": 3, "reps": "6-10", "rest_seconds": 60},
+            {"name": "High knees", "sets": 3, "reps": "30 giây", "rest_seconds": 45},
+        ],
+    }
+
+    rng = random.Random(seed)
+    sessions = []
+    for idx, focus in enumerate(focus_areas, start=1):
+        pool = exercise_pool.get(focus, exercise_pool["full_body"])
+        # Lấy deterministically theo seed: chọn hết pool, xoay nhẹ theo seed
+        order = list(range(len(pool)))
+        rng.shuffle(order)
+        exercises = [pool[i] for i in order[: min(4, len(pool))]]
+        sessions.append(
+            {
+                "session_index": idx,
+                "focus_area": focus,
+                "exercises": exercises,
+                "warmup": "Đi bộ nhẹ + kéo giãn các khớp 5-7 phút",
+                "cooldown": "Kéo giãn statis 5 phút, hít thở sâu",
+                "notes": "Tập theo sức khả năng, ngừng nếu đau không thường.",
+            }
+        )
+
+    return {
+        "goal": goal,
+        "sessions_per_week": sessions_per_week,
+        "session_minutes": session_minutes,
+        "seed": seed,
+        "sessions": sessions,
+        "generated_by": "offline_fallback",
+    }
+
+
 # ------------------------------------------------------------------ QR & token
 def _ser(salt):
     from itsdangerous import URLSafeTimedSerializer

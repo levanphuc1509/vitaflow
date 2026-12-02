@@ -110,6 +110,98 @@ def tinh_tat_ca(tuoi, tham_so_cong_thuc, can_nang, chieu_cao, he_so_van_dong,
     }
 
 
+def tinh_whr(waist_cm, hip_cm):
+    """Tính Waist-to-Hip Ratio (WHR).
+
+    WHR = waist_cm / hip_cm
+    - WHR > 1.0 cho nam có nguy cơ cao bệnh tim mạch
+    - WHR > 0.85 cho nữ có nguy cơ cao bệnh tim mạch
+    - Trả None nếu hip_cm <= 0 hoặc dữ liệu không hợp lệ
+    """
+    if hip_cm is not None and hip_cm > 0:
+        whr = round(waist_cm / hip_cm, 3) if waist_cm is not None else None
+    else:
+        whr = None
+    return whr
+
+
+def tinh_whtr(waist_cm, height_cm):
+    """Tính Waist-to-Height Ratio (WHtR).
+
+    WHtR = waist_cm / height_cm
+    - Theo WHO, WHtR > 0.5 cho cả nam và nữ chỉ báo nguy cơ cao
+    - Trả None nếu height_cm <= 0 hoặc dữ liệu không hợp lệ
+    """
+    if height_cm is not None and height_cm > 0:
+        whtr = round(waist_cm / height_cm, 3) if waist_cm is not None else None
+    else:
+        whtr = None
+    return whtr
+
+
+def nhan_body_fat(tuoi, gioi_tinh, can_nang, chieu_cao, body_fat=None, source=None):
+    """Ưc tính Body Fat % và LBM (Lean Body Mass).
+
+    Quy tắc quan trọng:
+    - Chỉ ước tính khi source == 'device' (máy đo thực)
+    - Khi source == 'manual', trả None cho body_fat và LBM (lưu nguyên giá trị nhập)
+    - Không tự suy diễn giới tính mặc định khi thiếu tham số
+
+    Returns dict với các trường:
+    - body_fat: giá trị nhập/ước tính (%)
+    - lbm_kg: Lean Body Mass (kg)
+    - valid: boolean cho thấy tính toán có hợp lệ không
+    """
+    _kiem_tra_dau_vao_the_ky(tuoi, None, can_nang, chieu_cao)
+
+    # Kiểm tra source và body_fat
+    allow_calc = xac_dinh_body_fat_source_only(source)
+
+    if body_fat is not None:
+        if not (0 < body_fat <= 100):
+            raise ValueError("Tỷ lệ mỡ phải lớn hơn 0 và không quá 100%")
+
+    # Nếu source là manual, không được phép tự ước tính
+    # Chỉ trả về giá trị đã nhập, body_fat và lbm giữ nguyên hoặc None
+    if source == "manual":
+        if body_fat is not None:
+            # Có giá trị nhập nhưng là manual -> giữ giá trị nhưng đánh dấu không tự tính
+            return {
+                "body_fat": round(body_fat, 1),
+                "lbm_kg": None,  # Không tính LBM cho manual
+                "valid": True,
+                "note": "Dữ liệu body fat từ nhập tay, không tính LBM tự động."
+            }
+        else:
+            # Vẫn trả None khi thiếu dữ liệu nhưng là manual
+            return {
+                "body_fat": None,
+                "lbm_kg": None,
+                "valid": False,
+                "note": "Thiếu dữ liệu body fat và source là manual, không tính toán."
+            }
+
+    # source == "device" hoặc None (chưa biết)
+    # Chỉ tính khi đã có body_fat rõ ràng
+    if body_fat is None:
+        return {
+            "body_fat": None,
+            "lbm_kg": None,
+            "valid": False,
+            "note": "Thiếu body fat percentage. Chỉ nhập body_fat khi source là device (máy đo)."
+        }
+
+    # Tính LBM dựa trên body fat % và cân nặng
+    lbm_kg = round((1 - body_fat / 100) * can_nang, 1)
+
+    return {
+        "body_fat": round(body_fat, 1),
+        "lbm_kg": lbm_kg,
+        "valid": True,
+        "note": "Ưc tính dựa trên thiết bị đo (device)."
+    }
+
+
 if __name__ == "__main__":
     kq = tinh_tat_ca(25, "plus_5", 70, 175, "vua",
                      muc_tieu="giam_can", ti_le="giam_can")
