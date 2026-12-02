@@ -1,14 +1,15 @@
-﻿# PROJECT CONTEXT: VITAFLOW (WEB PC & CAPACITOR MOBILE APP)
+# PROJECT CONTEXT: VITAFLOW WEB
 
 ## 1. CẤU TRÚC THƯ MỤC CHUẨN (Ổ D)
 - **Thư mục gốc:** `D:\DevWorkspace\Projects\vitaflow`
-- **`vitaflow/`:** Bản Web PC dành cho Quản lý & Coach thao tác trên máy tính.
-- **`vitaflow_mobile/`:** Bản Backend Flask + Giao diện Mobile + Vỏ ứng dụng Capacitor Android (`vitaflow_mobile/mobile-app/`).
-- *Database mặc định là `instance/vitaflow.db`; khi đổi tên database, giữ nguyên dữ liệu và cập nhật `DATABASE_URL` nếu dùng cấu hình riêng.*
+- **`vitaflow_web/`:** Codebase duy nhất: backend Flask, giao diện Web PC + Mobile responsive và các API hiện có.
+- **Database đích:** `vitaflow_web/instance/vitaflow.db`, cấu hình mặc định trong `vitaflow_web/config.py`; không đổi tên, reset hay trỏ sang database khác nếu chưa được duyệt.
+- **Native app:** Chưa có trong codebase này. Nếu xây sau, đó sẽ là ứng dụng riêng gọi API; không giả định đã có `/api/v1/`.
+- Database cũ của `vitaflow/` được lưu riêng tại `D:\DevWorkspace\Projects\_Archive_Cu\vitaflow_old_db\vitaflow.db`; không gộp tự động với database đích.
 
 ## 2. TỔNG QUAN & PHÂN QUYỀN (RBAC)
 - **Nền tảng:** Phòng tập nhóm hiện đại, năng động cho cả nam và nữ (tập theo ca), kết hợp AI Coach dinh dưỡng & mạng xã hội nội bộ.
-- **Tech Stack:** Python Flask (Backend), SQLAlchemy + Flask-Migrate (Database), Tailwind CSS + Material Symbols (Frontend), Capacitor 8 (Android APK).
+- **Tech Stack:** Python Flask (Backend), SQLAlchemy + Flask-Migrate/Alembic (Database), Tailwind CSS + Material Symbols (Frontend).
 - **3 Tài khoản & Bảng màu bắt buộc:**
   1. **Manager (Quản lý):** Rolex Emerald Green (`#006039`) + Champagne Gold (`#C5A059`), nền `#F4F6F5`.
   2. **Coach (Huấn luyện viên):** Energetic Coral Orange (`#FF5A36`), nền `#FAF9F6`.
@@ -16,6 +17,13 @@
 
 ## 3. NGUYÊN TẮC CODE BẤT BIẾN (DÀNH CHO CLAUDE / CHATGPT / DEEPSEEK / CLINE)
 - Không nhồi nhét bảng biểu dày đặc; ưu tiên Clean Grid (Avatar + Tên) + Pop-up/Hover chi tiết.
-- Kiểm tra chặt chẽ Object-level Authorization ở tầng Server (`manager` thấy tất cả; `coach` chỉ thao tác học viên của mình; `member` chỉ xem dữ liệu của chính mình).
-- Khi trả về code, luôn ghi rõ đường dẫn file tương đối (ví dụ: `vitaflow_mobile/models.py` hoặc `vitaflow_mobile/blueprints/api.py`).
+- Chính sách dữ liệu sức khỏe đã chốt: Member xem dữ liệu của mình; chỉ Coach được phân công và có `coach_share_consent` mới được xem dữ liệu phù hợp; Manager không được xem dữ liệu sức khỏe nhạy cảm.
+- Trạng thái hiện tại: RBAC cho dữ liệu sức khỏe chưa được triển khai/kiểm chứng đầy đủ; các route dinh dưỡng của Manager hiện vẫn trả về 200 trong smoke test. Không coi đây là quyền đã bị khóa; cần hoàn tất rà soát và thay đổi quyền ở bước bảo mật riêng trước khi bật dữ liệu sức khỏe mới.
+- Khi trả về code, luôn ghi rõ đường dẫn file tương đối (ví dụ: `vitaflow_web/models.py` hoặc `vitaflow_web/blueprints/api.py`).
 - Ảnh từ ComfyUI/Figma lưu tại `static/images/`, không dùng link ảnh chết bên ngoài.
+
+## 4. AN TOÀN DỮ LIỆU
+- Không dùng dữ liệu sức khỏe thật trong test; test phải trỏ tới database tạm.
+- Mọi thay đổi schema cần migration Alembic, sao lưu theo quy trình hiện có và thử trên database tạm trước.
+- Không dùng `User.period_mode` để suy luận chu kỳ hoặc tình trạng sức khỏe.
+- Nội dung `ui_test/` và các ZIP chỉ là mockup tham khảo, không phải cam kết chức năng sản phẩm.

@@ -10,9 +10,5 @@ Temp_Claude/
 **/backups/*.db
 **/_encoding_backup/
 **/logs/*.log
-vitaflow_mobile/cloudflared.exe
-/fix_smoke.py
-/update_member*.py
-/update_web_pc.py
-/cách khởi động.txt
+vitaflow_web/cloudflared.exe
 *.py.bak*

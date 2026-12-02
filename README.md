@@ -1,31 +1,25 @@
 # VitaFlow
 
-**A gym management platform for members, coaches, and managers.**
+VitaFlow is a Flask-based gym management platform for members, coaches, and managers. It provides one responsive web application for desktop and mobile browsers. A separate native mobile application may be developed later; no Capacitor project is included in this repository.
 
-VitaFlow is a Flask-based project with role-specific web experiences, a mobile-friendly interface, and a Capacitor Android/iOS app shell. The interface and demo data are primarily in Vietnamese.
+## Features
 
-## What it includes
-
-- Separate dashboards and permissions for managers, coaches, and members.
-- Class schedules, bookings, check-ins, and QR-based attendance.
-- Membership, progress, messaging, and reward workflows.
-- Nutrition planning with an offline fallback and optional Gemini integration.
-- A desktop web app and a mobile app project.
+- Role-specific member, coach, and manager experiences with server-side access controls.
+- Class schedules, bookings, check-ins, QR attendance, memberships, messaging, and rewards.
+- Member progress and nutrition planning with an offline fallback and optional Gemini integration.
+- Responsive PC and mobile web interfaces served by one Flask backend.
 
 ## Project layout
 
-| Folder | Purpose |
+| Path | Purpose |
 |---|---|
-| [`vitaflow/`](./vitaflow/) | Desktop-oriented Flask web app |
-| [`vitaflow_mobile/`](./vitaflow_mobile/) | Mobile-oriented Flask app and server launcher |
-| [`vitaflow_mobile/mobile-app/`](./vitaflow_mobile/mobile-app/) | Capacitor project for Android and iOS |
+| [`vitaflow_web/`](./vitaflow_web/) | The single Flask application, responsive web UI, migrations, tests, and server launcher |
+| [`vitaflow_web/docs/`](./vitaflow_web/docs/) | Deployment and UI reference documentation |
 
-## Run locally
-
-The following commands are for Windows PowerShell. Start with the mobile project:
+## Run locally (Windows PowerShell)
 
 ```powershell
-cd vitaflow_mobile
+cd vitaflow_web
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -33,36 +27,31 @@ Copy-Item .env.example .env
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). For environment variables and deployment requirements, see the [mobile project guide](./vitaflow_mobile/README.md) and [deployment guide](./vitaflow_mobile/docs/DEPLOY.md).
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The default database remains `vitaflow_web/instance/vitaflow.db`; do not rename, reset, or replace it when running against existing data. For setup and deployment details, see the [application guide](./vitaflow_web/README.md) and [deployment guide](./vitaflow_web/docs/DEPLOY.md).
 
-To test on a phone connected to the same Wi-Fi, run `.\CHAY_SERVER.ps1` from `vitaflow_mobile`. The script detects the computer's LAN address and updates the local Capacitor server URL.
-
-## Mobile builds
-
-See the [Capacitor build guide](./vitaflow_mobile/mobile-app/README.md) for Android and iOS setup. iOS builds require macOS and Xcode.
+To open the responsive site on a phone on the same Wi-Fi, run `.\CHAY_SERVER.ps1` or `CHAY_SERVER.bat` from `vitaflow_web`.
 
 ## Tests
 
-From `vitaflow_mobile`, run:
+Run from `vitaflow_web`. Tests and smoke scripts should use temporary databases, never the application database.
 
 ```powershell
+python -m pytest
 python smoke_test.py
 python smoke_test_mobile.py
 python smoke_test_store.py
 ```
 
-## Demo data and privacy
+## Privacy and safety
 
-Development mode creates demo accounts and sample data. They are for local testing only; do not use demo credentials in production. Never commit `.env` files, production credentials, member data, or database backups.
-
-This project is under development and is not a substitute for professional medical or nutrition advice.
+Development mode creates demo accounts and sample data. They are for local testing only; never commit `.env` files, credentials, member data, or database backups. VitaFlow is under development and is not a substitute for professional medical or nutrition advice.
 
 ## More documentation
 
-- [Desktop web guide](./vitaflow/README.md)
-- [Mobile/backend guide](./vitaflow_mobile/README.md)
-- [Android/iOS store checklist](./vitaflow_mobile/docs/STORE_LISTING.md)
-- [Desktop/mobile UI mapping](./vitaflow_mobile/docs/UI_MOBILE_MAPPING.md)
+- [Application guide](./vitaflow_web/README.md)
+- [Deployment guide](./vitaflow_web/docs/DEPLOY.md)
+- [Responsive UI mapping](./vitaflow_web/docs/UI_MOBILE_MAPPING.md)
+- [Store listing notes for possible future native clients](./vitaflow_web/docs/STORE_LISTING.md)
 
 ## License
 

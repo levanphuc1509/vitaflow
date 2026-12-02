@@ -1,0 +1,18 @@
+VITAFLOW - MỞ WEB TRÊN MÁY TÍNH / ĐIỆN THOẠI
+
+Mỗi lần muốn mở server:
+1. Kết nối máy tính và điện thoại vào cùng một Wi-Fi.
+2. Mở terminal trong thư mục vitaflow_web.
+3. Chạy lệnh:
+
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\CHAY_SERVER.ps1
+
+Script tự tìm IP mạng, khởi động Flask và mở web trên PC. Dùng URL LAN được in trong
+terminal để truy cập cùng giao diện responsive từ trình duyệt điện thoại.
+
+Nếu Windows Firewall hỏi, cho phép kết nối trên mạng Private. Điện thoại và máy tính
+phải cùng mạng; không dùng Wi-Fi Guest có bật tính năng cách ly thiết bị.
+
+Nhấn Ctrl+Alt+M trong terminal để dừng server.
+
+Đây là Web PC + Mobile Web. Ứng dụng native riêng chưa nằm trong repository.

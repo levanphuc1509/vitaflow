@@ -1,0 +1,65 @@
+# VitaFlow – Web quản lý phòng tập
+
+Flask + SQLite + Tailwind CSS (CDN) + Material Symbols. Một ứng dụng phục vụ giao diện PC và Mobile Web responsive theo vai trò:
+
+| Vai trò | Màu | Khu vực |
+|---|---|---|
+| Quản lý | Emerald `#006039` + Champagne Gold `#C5A059`, nền `#F4F6F5` | `/manager` |
+| Coach | Coral `#FF5A36`, nền `#FAF9F6` | `/coach` |
+| Thành viên | Pink `#F472B6` + Lavender `#A78BFA`, nền `#FAF5F5` | `/app` |
+
+## Giao diện PC + Mobile Web
+Một backend chọn giao diện theo thiết bị: điện thoại dùng `templates/m/`, máy tính/tablet dùng giao diện PC. Có nút chuyển đổi thủ công (`/view/mobile`, `/view/desktop`). Chức năng, API và phân quyền dùng chung. Đối chiếu giao diện: `docs/UI_MOBILE_MAPPING.md`.
+Kiểm thử: `python smoke_test.py` (PC) và `python smoke_test_mobile.py` (mobile).
+
+## Native app
+Không có Capacitor hoặc native app trong repository hiện tại. Có thể xây một ứng dụng native riêng sau này; trước khi công bố API cho client đó cần thiết kế và xác minh hợp đồng API, xác thực và phân quyền.
+
+## Chạy trên máy (local)
+```bash
+python -m venv venv
+venv\Scripts\activate          # Windows   |   source venv/bin/activate  (macOS/Linux)
+pip install -r requirements.txt
+copy .env.example .env         # (cp trên macOS/Linux) rồi điền khoá nếu cần
+python app.py                  # mở http://127.0.0.1:5000
+```
+Để mở trên điện thoại cùng Wi-Fi, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .\CHAY_SERVER.ps1` (hoặc `CHAY_SERVER.bat`). Script tìm địa chỉ mạng, mở web trên PC và in URL LAN để mở bằng trình duyệt điện thoại. Nếu Windows Firewall hỏi, cho phép mạng Private.
+Lần chạy đầu tự tạo `instance/vitaflow.db` và nạp dữ liệu demo. Tạo lại từ đầu: `python seed.py --reset`.
+Kiểm thử toàn bộ route + phân quyền: `python smoke_test.py`.
+
+**Tài khoản demo** chỉ dùng phát triển/test (có nút điền nhanh ở trang đăng nhập)
+- Quản lý: `manager@vitaflow.vn` / `manager123`
+- Coach: `mai.anh@vitaflow.vn` / `coach123` (còn `yen.vy@…`, `thuy.duong@…`)
+- Thành viên: `mai.phuong@gmail.com` / `member123` (hạng cao, có dữ liệu); `ngoc.diep@gmail.com` là hội viên **hết hạn** để thử cảnh báo.
+
+## Cấu trúc
+```
+app.py            app factory, nav theo vai trò, context chung
+config.py · extensions.py · models.py · seed.py
+services.py       nghiệp vụ: hạng, streak, điểm danh, gia hạn cộng dồn, chat, thực đơn, QR
+utils.py          @role_required, CSRF, upload ảnh, filter
+blueprints/       auth · public · api (chat, thông báo) · manager · coach · member
+ai_engine/        calculator (BMR/TDEE) · llm (Gemini) · rag (catalog món Việt) – tái dùng từ GYMFlow
+templates/        layout.html + manager/ coach/ member/ partials/   (PC)
+                  m/ …                                              (mobile, cùng cấu trúc)
+static/           css/app.css (theme theo vai trò) · css/mobile.css · js/*.js dùng chung PC & mobile
+```
+
+## Phân quyền
+`@manager_required`, `@coach_required`, `@member_required` (trong `utils.py`) chặn theo `role`; vào nhầm cổng sẽ được đưa về trang của mình.
+Coach chỉ thao tác trên học viên được phân công (kiểm tra ở server, không chỉ ẩn nút). Chat chỉ cho các cặp hợp lệ (Quản lý↔mọi người, Coach↔học viên của mình, Hội viên↔Coach của mình/Quản lý + nhóm ca). Mọi POST có CSRF token.
+
+## Luồng nghiệp vụ chính
+- **Điểm danh:** Coach hiển thị QR ca (tự đổi mỗi 60 giây, ký bằng `itsdangerous`) → hội viên quét bằng camera điện thoại; hoặc Coach quét QR cá nhân của hội viên (camera) / nhập mã `HV-102`. Gói hết hạn sẽ bị từ chối và hiện ở danh sách cảnh báo. *Privacy Mode* che mọi thông tin, chỉ còn QR; thoát cần nhập lại mật khẩu Coach.
+- **Streak & hạng:** điểm = 10/buổi (30 ngày) + 8/ngày streak + điểm “ăn chuẩn AI” + giảm cân. Diamond ≥ 400, Gold ≥ 250, Silver ≥ 120, còn lại Bronze (chỉnh ở `config.py`). Bật “kỳ nghỉ sinh lý” thì streak không bị ngắt khi nghỉ.
+- **Nạp gói:** chọn gói/cơ sở/ca/Coach/voucher → mã VietQR + nội dung `VF HV102 G3T` → “Tôi đã chuyển khoản” → Quản lý xác nhận → **cộng dồn** ngày vào hạn hiện tại, gán Coach, đánh dấu voucher đã dùng.
+- **Bảo lưu thẻ:** hội viên xin → Quản lý duyệt → hạn gói được cộng bù.
+- **AI dinh dưỡng:** tính BMR/TDEE/macro → Gemini chọn món từ catalog món Việt. **Không có API key vẫn chạy** bằng thực đơn gợi ý offline.
+
+## Cấu hình `.env`
+`SECRET_KEY`, `GEMINI_API_KEY` (tuỳ chọn), `BANK_ID`/`BANK_ACCOUNT`/`BANK_ACCOUNT_NAME` (QR chuyển khoản), `DATABASE_URL` (mặc định `instance/vitaflow.db`). Không đổi hoặc reset database hiện có. Dùng database tạm riêng cho mọi test.
+
+## Lưu ý
+- Tailwind, font, icon, Chart.js, thời tiết (Open-Meteo), VietQR và thư viện quét QR đều tải qua internet.
+- Một số tính năng camera cần HTTPS hoặc `localhost`; URL LAN HTTP có thể bị trình duyệt hạn chế.
+- Khi đưa lên môi trường thật: đặt `SECRET_KEY` mạnh, chạy bằng gunicorn/waitress, `debug=False`, cân nhắc PostgreSQL.

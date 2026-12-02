@@ -1,0 +1,12 @@
+VITAFLOW - KHỞI ĐỘNG WEB PC / MOBILE RESPONSIVE
+
+1. Mở thư mục D:\DevWorkspace\Projects\vitaflow\vitaflow_web.
+2. Khởi động ứng dụng:
+   - Nếu đã tạo môi trường ảo: .\.venv\Scripts\Activate.ps1
+   - Chạy: python app.py
+   - Hoặc dùng CHAY_SERVER.bat để mở web trên máy tính và truy cập bằng điện thoại cùng Wi-Fi.
+3. Trên máy tính mở http://127.0.0.1:5000. Điện thoại dùng URL LAN được in trong terminal.
+
+CHAY_SERVER.ps1 không build hoặc cấu hình ứng dụng native. Native mobile app riêng chưa nằm trong repository.
+
+Database mặc định: vitaflow_web\instance\vitaflow.db. Không đổi tên, reset hoặc chạy migration trên database thật khi chưa có kế hoạch sao lưu và kiểm thử riêng.
