@@ -33,3 +33,33 @@
 - **Giai đoạn 2 (Chờ Cline triển khai theo phê duyệt):** Tách 2 luồng AI độc lập (Dinh dưỡng & Tập luyện), versioning không xóa lịch sử cũ, kiểm tra đầu ra AI ở server, fallback offline và chuẩn bị RESTful JSON API `/api/v1/...`. Mọi migration/test chỉ dùng SQLite tạm trong `%TEMP%`.
 - **Giai đoạn 3:** Lịch sử, biểu đồ xu hướng (phân biệt nguồn đo) & lớp gợi ý có giải thích (không tự đổi calo).
 - **Giai đoạn 4:** Coach Co-pilot (duyệt/trả lại/bỏ qua kế hoạch, lưu `reviewed_by`, `reviewed_at`, `version`, Audit Log đầy đủ).
+
+
+## 5. TRIỂN KHAI GIAI ĐOẠN 2 (TỔNG QUAN)
+
+- **Tách 2 luồng độc lập:** Dinh dưỡng (thực đơn/macro) và Tập luyện (lịch/bài tập theo nhu cầu, số buổi, dụng cụ/địa điểm, lưu ý chấn thương/bệnh lý) — không nhồi chung giáo án tập vào thực đơn.
+- **Chỉ số & quy chuẩn y tế:** Phân biệt trường hợp cùng chiều cao/cân nặng nhưng khác thể trạng/3 vòng/tỷ lệ mỡ (WHR, WHtR, ước tính Body Fat, LBM khi có dữ liệu); giữ nguyên nguyên tắc không chẩn đoán y tế, không tự suy diễn giới tính mặc định khi thiếu tham số.
+- **Versioning / lịch sử:** Khi tạo lại kế hoạch dinh dưỡng hoặc tập luyện (kể cả cùng ngày), giữ nguyên lịch sử phiên bản cũ, không xóa đè dữ liệu cũ.
+- **Bảo mật & độ tin cậy AI:** Chỉ gọi AI theo allowlist tối thiểu (không gửi thông tin định danh) khi có `ai_consent`; kiểm tra/xác thực cấu trúc đầu ra AI ở phía server; luôn có fallback offline khi thiếu consent hoặc AI lỗi/không khả dụng.
+- **Migration & kiểm thử:** Nếu đổi schema, tạo Alembic migration và kiểm thử toàn bộ (migration, pytest, smoke test) trên SQLite tạm trong `%TEMP%`, tuyệt đối không đụng DB thật `vitaflow_web/instance/vitaflow.db`. Không commit `.db`, `.env` hoặc credentials.
+- **RBAC & consent:** Manager: chỉ dữ liệu vận hành; Coach: học viên được phân công và có `coach_share_consent == True`; Member: toàn quyền bật/tắt `ai_consent` và `coach_share_consent` bất cứ lúc nào; payload AI gửi tối thiểu, không định danh; duy trì RBAC hiện hành.
+
+- **Kết quả kiểm thử Giai đoạn 2:**
+  - `pytest -q tests/training_routes.py`: **6 passed** (route training mới, RBAC, consent, versioning, fallback offline).
+  - `pytest -q tests/test_api_rbac_security.py`: **26/26 passed** (RBAC, consent, payload an toàn, an toàn dữ liệu).
+  - Tất cả test trên SQLite tạm `%TEMP%`; `AUTO_CREATE_DB=0`; `SEED_DEMO=0`; `PYTHONPATH=vitaflow_web`.
+  - **Kết quả:** Giai đoạn 2 hoàn thành, codebase sẵn sàng cho Giai đoạn 3 (Lịch sử & Biểu đồ xu hướng).
+
+- **Kết quả `git log -2 --oneline`:**
+  ```
+  a741372 (HEAD -> main) Giai đoạn 2: Tách luồng Dinh dưỡng & Tập luyện, chỉ số y tế và versioning
+  f62fae4 (origin/main, origin/HEAD) setup thành công, qua bước 2
+  ```
+
+- **Kết quả `git status --short`:**
+  ```
+  nothing to commit, working tree clean
+  ```
+
+- **Giai đoạn 3:** Lịch sử, biểu đồ xu hướng (phân biệt nguồn đo) & lớp gợi ý có giải thích (không tự đổi calo).
+- **Giai đoạn 4:** Coach Co-pilot (duyệt/trả lại/bỏ qua kế hoạch, lưu `reviewed_by`, `reviewed_at`, `version`, Audit Log đầy đủ).

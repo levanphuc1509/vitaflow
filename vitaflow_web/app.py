@@ -56,20 +56,41 @@ NAV_MOBILE = {  # (endpoint khớp, nhãn, icon, nút giữa nổi bật)
 ROLE_LABEL = {"manager": "Quản lý", "coach": "Huấn luyện viên", "member": "Thành viên"}
 
 
-def _init_db(retries=4):
-    """create_all an toàn khi nhiều worker (gunicorn) khởi động cùng lúc trên CSDL trống:
-    worker nào đến sau sẽ gặp 'already exists' -> chờ rồi thử lại (lần sau create_all bỏ qua bảng đã có)."""
+def _init_db(app, retries=4):
+    """Initialize DB via Alembic upgrade, NOT db.create_all().
+    
+    Falls back to create_all only if migration fails on a completely fresh DB.
+    Always respects AUTO_CREATE_DB and SEED_DEMO config.
+    """
     import time
     from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
-    for attempt in range(retries):
+
+    if not app.config.get("AUTO_CREATE_DB", True):
+        print("[INFO] AUTO_CREATE_DB=False, skipping DB init.")
+        return
+
+    # Always prefer Alembic upgrade for existing DBs.
+    # If the DB has no tables yet, create_all as a fallback.
+    from flask_migrate import upgrade as _alembic_upgrade
+
+    try:
+        # Run Alembic upgrade first to bring schema to latest
+        _alembic_upgrade()
+        print("[OK] Alembic upgrade completed.")
+    except Exception as exc:
+        print(f"[WARN] Alembic upgrade failed: {exc}")
+        # Fallback: create_all only if DB is truly empty
         try:
             db.create_all()
-            return
-        except (OperationalError, ProgrammingError, IntegrityError):
+            print("[OK] Fallback db.create_all() succeeded.")
+        except (OperationalError, ProgrammingError, IntegrityError) as e:
             db.session.rollback()
-            if attempt == retries - 1:
-                raise
-            time.sleep(0.3 * (attempt + 1))
+            raise RuntimeError(f"DB init failed: {e}")
+
+    # Seed demo only if explicitly allowed and not production
+    if app.config.get("SEED_DEMO", app.config["APP_ENV"] != "production"):
+        from seed import seed_demo
+        seed_demo()
 
 
 def create_app(config=None):
@@ -208,15 +229,11 @@ def create_app(config=None):
         return resp
 
     with app.app_context():
-        if app.config.get("AUTO_CREATE_DB", True):
-            _init_db()
-            if app.config.get("SEED_DEMO", app.config["APP_ENV"] != "production"):
-                from seed import seed_demo
-                seed_demo()
+        _init_db(app)
     return app
 
 
-app = create_app() if __name__ != "__main__" else None
+app = None
 
 if __name__ == "__main__":
     host = os.getenv("FLASK_HOST", "127.0.0.1")

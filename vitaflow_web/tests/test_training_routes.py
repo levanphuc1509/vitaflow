@@ -18,11 +18,13 @@ PWD = "Passw0rd!x"
 def make_app():
     fd, path = tempfile.mkstemp(suffix="_test.db")
     os.close(fd)
-    os.environ["DATABASE_URL"] = "sqlite:///" + path.replace("\\", "/")
+    db_uri = "sqlite:///" + path.replace("\\\\", "/")
+    os.environ["DATABASE_URL"] = db_uri
+    os.environ["DATABASE_URL"] = db_uri
     os.environ["AUTO_CREATE_DB"] = "0"
     os.environ["SEED_DEMO"] = "0"
     from app import create_app
-    app = create_app()
+    app = create_app(config={"SQLALCHEMY_DATABASE_URI": db_uri})
     upload_path = tempfile.mkdtemp(prefix="vitaflow-test-uploads-")
     app.config.update(TESTING=True, SESSION_PROTECTION=None, UPLOAD_FOLDER=upload_path,
                       AUTO_CREATE_DB=False, SEED_DEMO=False)
