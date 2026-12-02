@@ -188,6 +188,10 @@ class BodyRecord(db.Model):
     body_fat = db.Column(db.Float)
     source = db.Column(db.String(10))
     measured_at = db.Column(db.DateTime)
+    whr = db.Column(db.Float)
+    whtr = db.Column(db.Float)
+    body_fat_source = db.Column(db.String(10))
+    lbm_kg = db.Column(db.Float)
     note = db.Column(db.String(200))
 
 
@@ -267,6 +271,8 @@ class HealthProfile(db.Model):
     fat_g = db.Column(db.Integer)
     formula_parameter = db.Column(db.String(12))
     dietary_preferences = db.Column(db.String(200), nullable=False, default="[]", server_default="[]")
+    last_whr_calculation = db.Column(db.String(20))
+    last_whtr_calculation = db.Column(db.String(20))
     user = db.relationship("User", backref=db.backref("health_profile", uselist=False))
 
 
@@ -279,6 +285,11 @@ class MenuHistory(db.Model):
     menu_data = db.Column(db.Text)
     source = db.Column(db.String(12), default="ai")  # ai | offline
     workout = db.Column(db.String(300))
+    version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    parent_menu_id = db.Column(
+        db.Integer,
+        db.ForeignKey("menu_history.id", name="fk_menu_history_parent_menu_id"),
+    )
     created_at = db.Column(db.DateTime, default=datetime.now)
     user = db.relationship("User")
 
@@ -363,5 +374,10 @@ class TrainingSession(db.Model):
     location = db.Column(db.String(200), nullable=True)      # gym | home | outdoors
     notes = db.Column(db.Text, nullable=True)                # chan thuong / benh ly
     created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, onupdate=datetime.now)
+
+    __table_args__ = (
+        db.Index("ix_training_session_user_day", "user_id", "day"),
+    )
 
     user = db.relationship("User")

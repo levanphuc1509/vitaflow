@@ -56,41 +56,33 @@ NAV_MOBILE = {  # (endpoint khớp, nhãn, icon, nút giữa nổi bật)
 ROLE_LABEL = {"manager": "Quản lý", "coach": "Huấn luyện viên", "member": "Thành viên"}
 
 
-def _init_db(app, retries=4):
-    """Initialize DB via Alembic upgrade, NOT db.create_all().
-    
-    Falls back to create_all only if migration fails on a completely fresh DB.
-    Always respects AUTO_CREATE_DB and SEED_DEMO config.
-    """
-    import time
-    from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
+def _init_db(app):
+    """Bootstrap an empty database or upgrade an existing one with Alembic."""
+    from sqlalchemy import inspect, text
+    from flask_migrate import stamp, upgrade
 
     if not app.config.get("AUTO_CREATE_DB", True):
         print("[INFO] AUTO_CREATE_DB=False, skipping DB init.")
         return
 
-    # Always prefer Alembic upgrade for existing DBs.
-    # If the DB has no tables yet, create_all as a fallback.
-    from flask_migrate import upgrade as _alembic_upgrade
+    table_names = set(inspect(db.engine).get_table_names())
+    is_empty = not table_names
+    if table_names == {"alembic_version"}:
+        with db.engine.connect() as connection:
+            is_empty = connection.execute(
+                text("SELECT COUNT(*) FROM alembic_version")
+            ).scalar_one() == 0
 
-    try:
-        # Run Alembic upgrade first to bring schema to latest
-        _alembic_upgrade()
+    if is_empty:
+        db.create_all()
+        stamp(revision="head")
+        print("[OK] Initialized empty database at Alembic head.")
+        if app.config.get("SEED_DEMO", app.config["APP_ENV"] != "production"):
+            from seed import seed_demo
+            seed_demo()
+    else:
+        upgrade()
         print("[OK] Alembic upgrade completed.")
-    except Exception as exc:
-        print(f"[WARN] Alembic upgrade failed: {exc}")
-        # Fallback: create_all only if DB is truly empty
-        try:
-            db.create_all()
-            print("[OK] Fallback db.create_all() succeeded.")
-        except (OperationalError, ProgrammingError, IntegrityError) as e:
-            db.session.rollback()
-            raise RuntimeError(f"DB init failed: {e}")
-
-    # Seed demo only if explicitly allowed and not production
-    if app.config.get("SEED_DEMO", app.config["APP_ENV"] != "production"):
-        from seed import seed_demo
-        seed_demo()
 
 
 def create_app(config=None):
