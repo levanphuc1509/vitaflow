@@ -75,8 +75,8 @@ def seed_demo():
     db.session.add(mgr)
 
     coaches = []
-    for name, email, title, spec in COACHES:
-        c = User(full_name=name, email=email, role="coach", title=title, specialty=spec,
+    for idx, (name, email, title, spec) in enumerate(COACHES, start=1):
+        c = User(full_name=name, email=email, role="coach", coach_code=f"HLV-{idx:02d}", title=title, specialty=spec,
                  phone="09" + str(rnd.randint(10000000, 99999999)), branch_id=branches[0].id)
         c.set_password("coach123")
         db.session.add(c)

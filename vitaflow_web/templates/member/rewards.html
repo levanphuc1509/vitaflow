@@ -10,7 +10,7 @@
       {% if nxt %}<div class="mt-4"><div class="flex justify-between text-xs text-muted"><span>Tiến tới {{ nxt }}</span><span>còn {{ need }} điểm</span></div>
         <div class="h-2.5 rounded-full bg-white/80 mt-1 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-primary to-accent" style="width:{{ [100, (mine.score / nxt_total * 100)|round]|min }}%"></div></div></div>
       {% else %}<p class="mt-4 text-sm font-semibold">🎉 Bạn đang ở hạng cao nhất!</p>{% endif %}
-      <p class="mt-3 text-xs text-muted">Điểm = 10/buổi tập (30 ngày) + 8/ngày streak + điểm “ăn chuẩn theo AI” + kết quả giảm cân.</p>
+      <p class="mt-3 text-xs text-muted">Quy chuẩn tích điểm: 10đ/buổi tập (30 ngày gần nhất) + 8đ/ngày Streak + điểm thưởng chuyên cần từ AI &amp; CLB.</p>
     </div>
     <div class="card p-5"><h3 class="font-head font-bold text-lg">Top chị em cơ sở của bạn</h3>
       <div class="mt-3 divide-y divide-line">{% for r in board %}<div class="py-2.5 flex items-center gap-3 {{ 'bg-soft/60 -mx-2 px-2 rounded-xl' if r.user.id == current_user.id }}">

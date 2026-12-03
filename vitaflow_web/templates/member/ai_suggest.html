@@ -1,0 +1,204 @@
+{% extends "layout.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}AI Gợi Ý Hôm Nay{% endblock %}
+{% block page_title %}AI Gợi Ý Hôm Nay{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Stitch Hero Header -->
+  <section class="card p-6 bg-gradient-to-r from-[#ffd9e4]/55 via-white to-[#e9ddff]/55 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 text-primary-dark text-xs font-extrabold shadow-sm">
+        <span class="material-symbols-outlined text-[16px]" style="font-variation-settings:'FILL' 1">auto_awesome</span>
+        TRỢ LÝ CÁ NHÂN HÓA HÔM NAY · {{ 'AI GEMINI ĐANG BẬT' if ai_consent else 'CHẾ ĐỘ OFFLINE AN TOÀN' }}
+      </div>
+      <h2 class="font-head text-2xl font-extrabold text-ink">AI Gợi Ý Tập Luyện &amp; Bữa Ăn Trong Ngày</h2>
+      <p class="text-xs sm:text-sm text-muted">Hai luồng Tập luyện và Dinh dưỡng được xử lý độc lập, giữ nguyên lịch sử các phiên bản trong ngày. {{ body_disclaimer }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <form method="post" action="{{ url_for('member.ai_suggest_regenerate') }}">
+        {{ ui.csrf() }}
+        <input type="hidden" name="stream" value="both">
+        <button type="submit" class="btn btn-primary shadow-md">
+          <span class="material-symbols-outlined text-[18px]">auto_awesome</span>Tạo lại gợi ý hôm nay
+        </button>
+      </form>
+      {% if current_user.coach %}
+        <a href="{{ url_for('member.messages', peer=current_user.coach_id) }}" class="btn btn-outline">
+          <span class="material-symbols-outlined text-[18px]">chat</span>Hỏi Coach {{ current_user.coach.first_name }}
+        </a>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Body Metrics Reference Strip -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-2">
+        <span class="w-9 h-9 rounded-xl bg-soft text-primary-dark grid place-items-center"><span class="material-symbols-outlined text-[20px]">straighten</span></span>
+        <div>
+          <h3 class="font-head font-bold text-base">Chỉ số cơ thể (tham khảo)</h3>
+          <p class="text-xs text-muted">Nguồn gần nhất: {{ {'manual':'Tự đo (manual)','device':'Thiết bị đo (device)'}.get(last_body.source, 'Chưa cập nhật') if last_body else 'Chưa có số đo' }}</p>
+        </div>
+      </div>
+      <a href="{{ url_for('member.profile') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">edit</span>Cập nhật số đo &amp; Quyền AI</a>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
+      <div class="p-3.5 rounded-2xl bg-surf-low">
+        <div class="text-xs text-muted">Cân nặng</div>
+        <div class="font-head text-xl font-extrabold mt-0.5">{{ last_body.weight_kg if last_body and last_body.weight_kg else (prof.weight_kg if prof and prof.weight_kg else '—') }} <span class="text-xs font-medium">kg</span></div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-surf-low">
+        <div class="text-xs text-muted">Số đo 3 vòng</div>
+        <div class="font-head text-sm font-extrabold mt-1">
+          {% if last_body and (last_body.bust_cm or last_body.waist_cm or last_body.hip_cm) %}
+            {{ last_body.bust_cm or '—' }} · {{ last_body.waist_cm or '—' }} · {{ last_body.hip_cm or '—' }}
+          {% else %}Chưa nhập{% endif %}
+        </div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-surf-low">
+        <div class="text-xs text-muted">WHR (Eo/Mông)</div>
+        <div class="font-head text-xl font-extrabold mt-0.5">{{ bm_summary.whr.value if bm_summary.whr else '—' }}</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-surf-low">
+        <div class="text-xs text-muted">WHtR (Eo/Cao)</div>
+        <div class="font-head text-xl font-extrabold mt-0.5">{{ bm_summary.whtr.value if bm_summary.whtr else '—' }}</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-surf-low">
+        <div class="text-xs text-muted">LBM (Thiết bị)</div>
+        <div class="font-head text-xl font-extrabold mt-0.5">{{ bm_summary.composition.value.lbm_kg ~ ' kg' if bm_summary.composition else '—' }}</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-surf-low">
+        <div class="text-xs text-muted">Năng lượng tham khảo</div>
+        <div class="font-head text-xl font-extrabold text-primary-dark mt-0.5">{{ stats.calo_muc_tieu|round|int ~ ' kcal' if stats else 'Bỏ qua' }}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 Independent Columns: Today's Workout Suggestion + Today's Meal Plan -->
+  <div class="grid lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Gợi ý bài tập hôm nay -->
+    <div class="lg:col-span-5 space-y-4">
+      <div class="card p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="pill bg-[#e9ddff] text-[#5516be]">Luồng Tập Luyện Độc Lập</span>
+            <h3 class="font-head font-bold text-lg mt-1">Gợi ý bài tập hôm nay</h3>
+          </div>
+          <a href="{{ url_for('member.training') }}" class="btn btn-ghost btn-sm">Khóa biểu 7 ngày →</a>
+        </div>
+
+        {% if ts and ts.coach_feedback %}
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+          <div class="font-extrabold text-amber-800 flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">verified</span>Góp ý 1:1 từ Coach</div>
+          <p class="text-amber-900">{{ ts.coach_feedback }}</p>
+        </div>
+        {% endif %}
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="pill bg-soft text-primary-dark uppercase">{{ ts.session_type if ts else 'strength' }}</span>
+          <span class="pill bg-surf-low text-ink">{{ ts.duration_minutes if ts and ts.duration_minutes else 45 }} phút</span>
+          <span class="pill bg-surf-low text-muted">Cường độ gợi ý: {{ training_hints.intensity }}</span>
+          {% if ts %}<span class="pill bg-surf-low text-muted">Phiên bản v{{ ts.version }}</span>{% endif %}
+        </div>
+
+        <div class="space-y-2.5">
+          {% for ex in exercises %}
+          <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 flex items-start justify-between gap-3">
+            <div>
+              <div class="font-head font-bold text-sm text-ink">{{ loop.index }}. {{ ex.name }}</div>
+              <div class="text-xs text-muted mt-0.5">{{ ex.caution }}</div>
+            </div>
+            {% if ex.sets %}<span class="pill bg-white border border-line text-primary-dark shrink-0">{{ ex.sets }}</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if training_hints.hints %}
+        <div class="space-y-1.5 pt-2 border-t border-line/60 text-xs">
+          {% for h in training_hints.hints[:2] %}
+          <div class="p-2.5 rounded-xl bg-soft/45 text-ink"><strong>{{ h.applies_when }}:</strong> {{ h.text }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('member.ai_suggest_regenerate') }}" class="pt-1">
+          {{ ui.csrf() }}
+          <input type="hidden" name="stream" value="training">
+          <button type="submit" class="btn btn-outline btn-sm w-full"><span class="material-symbols-outlined text-[16px]">refresh</span>Đổi phiên bản bài tập mới</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Right Column: Gợi ý bữa ăn hôm nay -->
+    <div class="lg:col-span-7 space-y-4">
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="pill bg-soft text-primary-dark">Luồng Dinh Dưỡng Độc Lập</span>
+            <h3 class="font-head font-bold text-lg mt-1">Gợi ý bữa ăn hôm nay {% if menu_row %}<span class="text-xs font-semibold text-muted">(v{{ menu_row.version }})</span>{% endif %}</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <form method="post" action="{{ url_for('member.ai_suggest_regenerate') }}">
+              {{ ui.csrf() }}
+              <input type="hidden" name="stream" value="nutrition">
+              <button type="submit" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">refresh</span>Tạo thực đơn mới</button>
+            </form>
+            <a href="{{ url_for('member.nutrition') }}" class="btn btn-outline btn-sm">Chi tiết Dinh dưỡng →</a>
+          </div>
+        </div>
+
+        <div id="ai-menu-area">
+          {% if menu %}
+            {% set editable = true %}
+            {% include "partials/menu_card.html" %}
+          {% else %}
+            <div class="py-8 text-center space-y-3">
+              <span class="material-symbols-outlined text-5xl text-primary/40">restaurant_menu</span>
+              <p class="text-sm text-muted">Chưa có thực đơn hôm nay. Bấm <strong>Tạo lại gợi ý hôm nay</strong> để khởi tạo mâm cơm 3 bữa phù hợp.</p>
+            </div>
+          {% endif %}
+        </div>
+
+        {% if nutrition_hints.hints %}
+        <div class="space-y-1.5 pt-2 border-t border-line/60 text-xs">
+          {% for h in nutrition_hints.hints[:2] %}
+          <div class="p-2.5 rounded-xl bg-surf-low text-ink"><strong>{{ h.applies_when }}:</strong> {{ h.text }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% call ui.modal('m-photo', 'Lưu ảnh mâm cơm') %}
+  <form method="post" action="{{ url_for('member.nutrition_photo') }}" enctype="multipart/form-data" class="space-y-3">
+    {{ ui.csrf() }}
+    <div><label class="lbl">Bữa ăn</label><select name="meal" id="photo-meal" class="input"><option value="bua_sang">Bữa sáng</option><option value="bua_trua">Bữa trưa</option><option value="bua_toi">Bữa tối</option></select></div>
+    <div><label class="lbl">Ảnh mâm cơm</label><input type="file" name="image" accept="image/*" capture="environment" required class="input"></div>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="share"> Tự nguyện chia sẻ lên Nhịp Sống cộng đồng</label>
+    <button class="btn btn-primary w-full">{{ 'Gửi cho Coach & Lưu nhật ký' if current_user.coach and current_user.coach_share_consent else 'Lưu ảnh riêng tư' }}</button>
+  </form>
+{% endcall %}
+{% endblock %}
+{% block scripts %}
+<script>
+  const area = document.getElementById('ai-menu-area');
+  if (area) area.addEventListener('click', async (e) => {
+    const sw = e.target.closest('[data-swap]'), fl = e.target.closest('[data-followed]'), ph = e.target.closest('[data-photo-meal]');
+    if (ph) document.getElementById('photo-meal').value = ph.dataset.photoMeal;
+    if (sw) {
+      sw.disabled = true;
+      const j = await VitaFlow.post('/app/nutrition/swap', { meal: sw.dataset.meal, index: sw.dataset.index });
+      j.ok ? (area.innerHTML = j.html) : (VitaFlow.toast(j.error, 'error'), sw.disabled = false);
+    }
+    if (fl) {
+      const j = await VitaFlow.post('/app/nutrition/followed', { meal: fl.dataset.meal });
+      if (j.ok) {
+        fl.outerHTML = '<span class="btn btn-ghost btn-sm cursor-default"><span class="material-symbols-outlined text-[18px]" style="font-variation-settings:\'FILL\' 1">check_circle</span>Đã ăn chuẩn theo AI</span>';
+        j.gained && VitaFlow.toast('+' + j.gained + ' điểm chuyên cần! 🎉');
+      }
+    }
+  });
+</script>
+{% endblock %}

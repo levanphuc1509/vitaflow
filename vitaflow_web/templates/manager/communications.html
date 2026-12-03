@@ -1,9 +1,125 @@
 {% extends "layout.html" %}
-{% block title %}Trao đổi vận hành{% endblock %}
-{% block page_title %}Trao đổi vận hành{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Tin Nhắn &amp; Hàng Chờ Chuyển Tiếp (Escalate){% endblock %}
+{% block page_title %}Hàng Chờ Chuyển Tiếp (Escalate), Tư Vấn Mới &amp; Trao Đổi Vận Hành{% endblock %}
 {% block content %}
-<div class="max-w-6xl mx-auto">
-  <p class="text-sm text-muted mb-4">Chỉ dùng các chủ đề gói tập, lịch ca, bảo lưu và hỗ trợ vận hành. Trao đổi này không nhận văn bản tự do hoặc ảnh.</p>
-  {% include "partials/chat.html" %}
+<div class="max-w-7xl mx-auto space-y-5">
+  <!-- Mode Tabs: Escalations | Leads | Structured Operations Chat -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex gap-1.5 overflow-x-auto">
+      <a href="{{ url_for('manager.communications', tab='escalations') }}" class="tab {{ 'tab-active' if tab == 'escalations' and not peer and not group else 'bg-white border border-line' }}">
+        Hàng Chờ Chuyển Tiếp ({{ esc_counts.open + esc_counts.in_progress }})
+      </a>
+      <a href="{{ url_for('manager.communications', tab='leads') }}" class="tab {{ 'tab-active' if tab == 'leads' and not peer and not group else 'bg-white border border-line' }}">
+        Khách Đăng Ký Tư Vấn ({{ leads|length }})
+      </a>
+      <a href="{{ url_for('manager.communications', tab='chat') }}" class="tab {{ 'tab-active' if tab == 'chat' or peer or group else 'bg-white border border-line' }}">
+        Trao Đổi Vận Hành Nội Bộ
+      </a>
+    </div>
+  </div>
+
+  {% if tab == 'chat' or peer or group %}
+    {% include "partials/chat.html" %}
+
+  {% elif tab == 'leads' %}
+    <section class="card p-5 space-y-3">
+      <h2 class="font-head font-extrabold text-lg">Danh Sách Khách Đăng Ký Tư Vấn &amp; Trải Nghiệm Từ Trang Chủ</h2>
+      <div class="divide-y divide-line/60 text-sm">
+        {% for ld in leads %}
+        <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-bold">{{ ld.full_name }} · <span class="text-rolex">{{ ld.phone }}</span></div>
+            <div class="text-xs text-muted">{{ ld.goal_topic or 'Tư vấn lộ trình' }}{% if ld.preferred_time %} · Hẹn: {{ ld.preferred_time }}{% endif %}{% if ld.branch %} · {{ ld.branch.name }}{% endif %} · {{ ld.created_at|time_ago }}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            {% if ld.status == 'new' %}
+              <form method="post" action="{{ url_for('manager.lead_action', lid=ld.id, action='contact') }}">{{ ui.csrf() }}<button class="btn btn-outline btn-sm">Đã gọi tư vấn</button></form>
+            {% endif %}
+            {% if ld.status != 'done' %}
+              <form method="post" action="{{ url_for('manager.lead_action', lid=ld.id, action='done') }}">{{ ui.csrf() }}<button class="btn btn-primary btn-sm">Hoàn tất</button></form>
+            {% else %}
+              <span class="pill bg-emerald-100 text-emerald-700">✓ Đã đón tiếp</span>
+            {% endif %}
+          </div>
+        </div>
+        {% else %}
+          {{ ui.empty('person_add', 'Chưa có khách mới đăng ký từ trang giới thiệu.') }}
+        {% endfor %}
+      </div>
+    </section>
+
+  {% else %}
+    <!-- Stitch Escalation Master-Detail Workspace -->
+    <div class="flex gap-2">
+      {% for st, lbl, cnt in (('open','Chờ xử lý', esc_counts.open), ('in_progress','Đang xử lý', esc_counts.in_progress), ('resolved','Đã hoàn tất', esc_counts.resolved), ('all','Tất cả', esc_counts.open + esc_counts.in_progress + esc_counts.resolved)) %}
+        <a href="{{ url_for('manager.communications', status=st) }}" class="pill py-1.5 px-3 {{ 'bg-rolex text-white' if status_f == st else 'bg-white border border-line text-muted' }}">{{ lbl }} ({{ cnt }})</a>
+      {% endfor %}
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 card p-4 space-y-2 max-h-[70vh] overflow-y-auto">
+        {% for e in escalations %}
+        <a href="{{ url_for('manager.communications', status=status_f, esc=e.id) }}"
+           class="block p-3.5 rounded-2xl border transition {{ 'bg-rolex-soft border-rolex' if sel_esc and sel_esc.id == e.id else 'border-line/60 hover:bg-surf-low' }}">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <strong class="text-rolex">#ESC-{{ e.id }} · {{ esc_categories.get(e.category, 'Vận hành') }}</strong>
+            <span class="pill {{ 'bg-emerald-100 text-emerald-700' if e.status == 'resolved' else ('bg-amber-100 text-amber-800' if e.status == 'in_progress' else 'bg-champagne-soft text-champagne-dark') }}">
+              {{ {'open':'Chờ xử lý','in_progress':'Đang xử lý','resolved':'Hoàn tất'}.get(e.status, e.status) }}
+            </span>
+          </div>
+          <div class="font-bold text-sm mt-1 truncate">{{ e.title or (e.member.full_name ~ ' (' ~ e.member.member_code ~ ')') }}</div>
+          <div class="text-xs text-muted mt-0.5 truncate">Từ Coach {{ e.coach.full_name }} · {{ e.created_at|time_ago }}</div>
+        </a>
+        {% else %}
+          {{ ui.empty('inbox', 'Không có hồ sơ chuyển tiếp nào trong trạng thái này.') }}
+        {% endfor %}
+      </div>
+
+      <div class="lg:col-span-7">
+        {% if sel_esc %}
+        <div class="card p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line/60">
+            <div>
+              <span class="pill bg-champagne-soft text-champagne-dark">Hồ sơ #ESC-{{ sel_esc.id }}</span>
+              <h2 class="font-head font-extrabold text-xl mt-1">{{ sel_esc.title or sel_esc.member.full_name }}</h2>
+              <p class="text-xs text-muted">Hội viên: <strong>{{ sel_esc.member.full_name }} ({{ sel_esc.member.member_code }})</strong> · Chuyển từ: <strong>Coach {{ sel_esc.coach.full_name }}</strong></p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-surf-low text-sm">{{ sel_esc.reason }}</div>
+          {% if sel_esc.manager_note %}
+            <div class="p-3.5 rounded-2xl bg-rolex-soft/60 text-xs text-rolex"><strong>Ghi chú xử lý của Quản lý:</strong> {{ sel_esc.manager_note }}</div>
+          {% endif %}
+
+          <form method="post" action="{{ url_for('manager.escalation_action', eid=sel_esc.id, action='reply') }}" class="space-y-3">
+            {{ ui.csrf() }}
+            <label class="lbl">Ghi chú hướng giải quyết / Phản hồi cho Coach</label>
+            <textarea name="manager_note" rows="2" placeholder="Nhập phương án xử lý vận hành gửi lại cho Coach..." class="input">{{ sel_esc.manager_note or '' }}</textarea>
+            <div class="flex flex-wrap gap-2">
+              {% if sel_esc.status == 'open' %}
+                <button type="submit" formaction="{{ url_for('manager.escalation_action', eid=sel_esc.id, action='claim') }}" class="btn btn-outline btn-sm">Nhận Xử Lý</button>
+              {% endif %}
+              <button type="submit" class="btn btn-ghost btn-sm">Phản Hồi Coach</button>
+              {% if sel_esc.status != 'resolved' %}
+                <button type="submit" formaction="{{ url_for('manager.escalation_action', eid=sel_esc.id, action='resolve') }}" class="btn btn-primary btn-sm">Hoàn Tất Hồ Sơ</button>
+              {% endif %}
+            </div>
+          </form>
+
+          <form method="post" action="{{ url_for('manager.escalation_action', eid=sel_esc.id, action='reassign') }}" class="pt-3 border-t border-line/60 flex items-center gap-2">
+            {{ ui.csrf() }}
+            <select name="coach_id" class="input text-xs flex-1">
+              {% for c in coaches %}<option value="{{ c.id }}" {{ 'selected' if sel_esc.member.coach_id == c.id }}>Điều phối học viên sang: {{ c.full_name }} ({{ c.coach_code or 'HLV' }})</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline btn-sm">Chuyển Coach</button>
+          </form>
+        </div>
+        {% else %}
+          <div class="card p-8 text-center text-muted text-sm">Chọn một hồ sơ chuyển tiếp bên trái để xử lý hoặc chuyển sang tab <strong>Trao Đổi Vận Hành Nội Bộ</strong>.</div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

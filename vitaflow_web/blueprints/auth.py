@@ -36,7 +36,8 @@ def login():
         else:
             flash("Email hoặc mật khẩu chưa đúng.", "error")
     show_demo = current_app.config["APP_ENV"] != "production" or os.getenv("SEED_DEMO") == "1"
-    return render_template("auth/login.html", demo=DEMO_ACCOUNTS if show_demo else [])
+    branches = Branch.query.all()
+    return render_template("auth/login.html", demo=DEMO_ACCOUNTS if show_demo else [], branches=branches, auth_tab="login")
 
 
 @bp.route("/register", methods=["GET", "POST"])
@@ -63,7 +64,8 @@ def register():
             login_user(u)
             flash(f"Chào mừng bạn đến với {current_app.config['COMPANY_NAME']}! Hãy nạp gói để bắt đầu hành trình.", "success")
             return redirect(url_for("member.shop"))
-    return render_template("auth/register.html", branches=branches)
+    show_demo = current_app.config["APP_ENV"] != "production" or os.getenv("SEED_DEMO") == "1"
+    return render_template("auth/register.html", branches=branches, demo=DEMO_ACCOUNTS if show_demo else [], auth_tab="register")
 
 
 @bp.route("/logout", methods=["POST"])

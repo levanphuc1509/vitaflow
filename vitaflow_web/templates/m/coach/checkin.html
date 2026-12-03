@@ -47,7 +47,7 @@
   {% for m, st in alerts %}<div class="card p-3 {{ 'bg-red-50/70' if st.gym.state in ('expired','none') else 'bg-amber-50/70' }}">
     <div class="flex items-center gap-3">{{ ui.avatar(m, 42) }}<div class="min-w-0 flex-1"><div class="text-sm font-semibold">{{ m.full_name }} <span class="text-xs text-muted font-normal">{{ m.member_code }}</span></div>
       <div class="text-xs text-muted">Gym: {{ 'đã hết hạn' if st.gym.state in ('expired','none') else 'còn ' ~ st.gym.days ~ ' ngày' }}{% if m.coach_expires %} · Coach: {{ 'hết hạn' if st.coach.state == 'expired' else 'còn ' ~ st.coach.days ~ ' ngày' }}{% endif %}</div></div></div>
-    <div class="mt-2 grid grid-cols-2 gap-2"><a href="{{ url_for('coach.rewards') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">redeem</span>Gửi ưu đãi</a><a href="{{ url_for('coach.nutrition', peer=m.id) }}" class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[16px]">chat</span>Nhắn nhắc</a></div></div>
+    <div class="mt-2 grid grid-cols-2 gap-2"><a href="{{ url_for('coach.rewards') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">redeem</span>Gửi ưu đãi</a><form method="post" action="{{ url_for('coach.remind_student', uid=m.id) }}">{{ ui.csrf() }}<button class="btn btn-outline btn-sm w-full"><span class="material-symbols-outlined text-[16px]">notifications_active</span>Nhắc</button></form></div></div>
   {% else %}<div class="card">{{ ui.empty('verified', 'Học viên của bạn đều còn hạn dài.') }}</div>{% endfor %}
 </div>
 

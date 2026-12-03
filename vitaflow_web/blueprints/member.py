@@ -5,17 +5,20 @@ import time as _time
 from datetime import date, datetime, timedelta
 from urllib.parse import quote
 
-from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, request, session,
+from flask import (Blueprint, Response, abort, current_app, flash, jsonify, redirect, request, session,
                    url_for)
 from flask_login import current_user, logout_user
 
 from extensions import db
-from models import (Report, UserBlock, Booking, BodyRecord, Branch, Checkin, FreezeRequest, HealthProfile, MealLog, MenuHistory,
+from models import (ReceptionRequest, Report, TrainingSession, UserBlock, Booking, BodyRecord, Branch, Checkin,
+                    FreezeRequest, HealthProfile, MealLog, MenuHistory,
                     Order, Plan, Post, PostComment, PostLike, ProgressPhoto, Shift, User, Voucher, WaterLog)
-from services import (delete_user, MEAL_LABELS, RANK_ORDER, body_records, body_summary, contacts_for, current_shift, can_chat, can_group,
-                      extend_subscription, generate_menu, generate_training_plan, groups_for, member_token, notify, nutrition_stats,
-                      parse_shift_token, qr_svg, rank_info, ranked_members, register_checkin, shifts_today, similar_food,
-                      sub_status, today_menu, transfer_code, water_today)
+from services import (RECEPTION_LABELS, community_posts, delete_user, effective_shift_capacity, MEAL_LABELS,
+                      parse_training_exercises, RANK_ORDER, body_records, body_summary, contacts_for, current_shift,
+                      can_chat, can_group, extend_subscription, generate_menu, generate_training_plan, groups_for,
+                      member_token, notify, nutrition_stats, parse_shift_token, qr_svg, rank_info, ranked_members,
+                      register_checkin, shift_extra_slots, shifts_today, similar_food, sub_status, today_menu,
+                      today_training, transfer_code, water_today)
 from utils import float_or, int_or, is_mobile, member_required, render_template, save_image
 from throttle import clear, key_for, locked_for, register
 from security import owned_record, resolve_member_target, scope_to_user
@@ -31,19 +34,19 @@ bp = Blueprint("member", __name__, url_prefix="/app")
 def feed():
     me = current_user
     blocked = {b.blocked_id for b in UserBlock.query.filter_by(user_id=me.id)}
-    pq = Post.query
-    if blocked:
-        pq = pq.filter(~Post.user_id.in_(blocked))
-    posts = pq.order_by(Post.created_at.desc()).limit(30).all()
+    posts = community_posts(me, limit=30)
     liked = {l.post_id for l in PostLike.query.filter_by(user_id=me.id).all()}
     ranks = {}
     for p in posts:
         if p.user_id not in ranks:
-            ranks[p.user_id] = rank_info(p.user)["name"]
+            ranks[p.user_id] = rank_info(p.user)["name"] if p.user.role == "member" else p.user.role.upper()
     branch_shifts = shifts_today(me.branch_id)
+    events = Post.query.filter_by(kind="event").order_by(Post.id.desc()).limit(3).all()
+    today_ck = Checkin.query.filter_by(user_id=me.id, day=date.today()).first()
     return render_template("member/feed.html", posts=posts, liked=liked, ranks=ranks, blocked=blocked, shifts=branch_shifts,
                            water=water_today(me.id), goal=current_app.config["WATER_GOAL_ML"],
-                           my_rank=rank_info(me), status=sub_status(me), cur=current_shift(me.branch_id))
+                           my_rank=rank_info(me), status=sub_status(me), cur=current_shift(me.branch_id),
+                           events=events, today_ck=today_ck)
 
 
 @bp.post("/post")
@@ -165,7 +168,12 @@ def profile():
                            total_checkins=Checkin.query.filter_by(user_id=me.id).count(), ratios=ratios)
 
 
-_RECORD_BACK = {"nutrition": "member.nutrition", "profile": "member.profile"}
+_RECORD_BACK = {
+    "nutrition": "member.nutrition",
+    "profile": "member.profile",
+    "training": "member.training",
+    "ai_suggest": "member.ai_suggest",
+}
 
 
 def _body_record_from(clean, user):
@@ -286,7 +294,8 @@ def schedule():
         taken = Booking.query.filter_by(shift_id=s.id, day=sel, status="booked").count()
         mine = next((b for b in bookings if b.shift_id == s.id and b.day == sel), None) or \
             Booking.query.filter_by(user_id=me.id, shift_id=s.id, day=sel).first()
-        shift_rows.append({"shift": s, "taken": taken, "mine": mine})
+        cap = effective_shift_capacity(s, sel)
+        shift_rows.append({"shift": s, "taken": taken, "mine": mine, "capacity": cap, "extra": shift_extra_slots(s.id, sel)})
     upcoming = (Booking.query.filter(Booking.user_id == me.id, Booking.day >= today)
                 .order_by(Booking.day).limit(10).all())
     prev_m, next_m = (first - timedelta(days=1)).replace(day=1), (first + timedelta(days=32)).replace(day=1)
@@ -294,6 +303,38 @@ def schedule():
                            booked_days=booked_days, shift_rows=shift_rows, upcoming=upcoming,
                            prev_m=prev_m.strftime("%Y-%m"), next_m=next_m.strftime("%Y-%m"),
                            status=sub_status(me), all_shifts=shifts_today(me.branch_id))
+
+
+@bp.get("/schedule/ics")
+@member_required
+def schedule_ics():
+    """Xuất lịch tập sắp tới của hội viên ra chuẩn iCalendar (.ics) cho Apple/Google Calendar."""
+    upcoming = (Booking.query.filter(Booking.user_id == current_user.id, Booking.day >= date.today(), Booking.status == "booked")
+                .order_by(Booking.day).limit(60).all())
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//VitaFlow//Schedule//VI",
+        "CALSCALE:GREGORIAN",
+    ]
+    for b in upcoming:
+        s = b.shift
+        dt_start = f"{b.day:%Y%m%d}T{s.start:%H%M}00"
+        dt_end = f"{b.day:%Y%m%d}T{s.end:%H%M}00"
+        loc = s.branch.name if s.branch else "VitaFlow"
+        summary = f"VitaFlow · {s.name}" + (f" ({s.title})" if s.title else "")
+        lines.extend([
+            "BEGIN:VEVENT",
+            f"UID:vitaflow-booking-{b.id}@vitaflow.vn",
+            f"DTSTART:{dt_start}",
+            f"DTEND:{dt_end}",
+            f"SUMMARY:{summary}",
+            f"LOCATION:{loc}",
+            "END:VEVENT",
+        ])
+    lines.append("END:VCALENDAR")
+    return Response("\r\n".join(lines), mimetype="text/calendar",
+                    headers={"Content-Disposition": 'attachment; filename="vitaflow-lich-tap.ics"'})
 
 
 def _back(sel):
@@ -315,7 +356,7 @@ def book():
         flash("Gói tập của bạn không còn hiệu lực vào ngày này. Hãy gia hạn nhé!", "warning")
     elif Booking.query.filter_by(user_id=current_user.id, shift_id=shift.id, day=day).first():
         flash("Bạn đã đặt ca này rồi.", "warning")
-    elif Booking.query.filter_by(shift_id=shift.id, day=day, status="booked").count() >= shift.capacity:
+    elif Booking.query.filter_by(shift_id=shift.id, day=day, status="booked").count() >= effective_shift_capacity(shift, day):
         flash("Ca này đã đủ chỗ. Hãy chọn ca khác.", "warning")
     else:
         db.session.add(Booking(user_id=current_user.id, shift_id=shift.id, day=day))
@@ -350,7 +391,7 @@ def swap(bid, b):
     new = db.session.get(Shift, request.form.get("shift_id", type=int) or 0) or abort(404)
     if Booking.query.filter_by(user_id=current_user.id, shift_id=new.id, day=b.day).first():
         flash("Bạn đã có lịch ở ca đó rồi.", "warning")
-    elif Booking.query.filter_by(shift_id=new.id, day=b.day, status="booked").count() >= new.capacity:
+    elif Booking.query.filter_by(shift_id=new.id, day=b.day, status="booked").count() >= effective_shift_capacity(new, b.day):
         flash("Ca muốn đổi đã đủ chỗ.", "warning")
     else:
         b.shift_id, b.status = new.id, "booked"
@@ -459,12 +500,14 @@ def nutrition_generate():
         prof.bmr = prof.tdee = prof.target_calories = None
         prof.protein_g = prof.carb_g = prof.fat_g = None
     db.session.add(prof)
-    MenuHistory.query.filter_by(user_id=me.id, day=date.today()).delete()
+    prev_menu = today_menu(me.id)
+    next_ver = (prev_menu.version + 1) if prev_menu else 1
     total_calo = (stats["calo_muc_tieu"] if stats else
                   sum(item["calo"] for meal in menu.values() for item in meal))
-    db.session.add(MenuHistory(user_id=me.id, title=f"Thực đơn ngày {date.today():%d/%m/%Y}",
+    db.session.add(MenuHistory(user_id=me.id, title=f"Thực đơn ngày {date.today():%d/%m/%Y} (v{next_ver})",
                                total_calo=round(total_calo), menu_data=json.dumps(menu, ensure_ascii=False),
-                               source="offline" if meta.get("model") == "offline" else "ai"))
+                               source="offline" if meta.get("model") == "offline" else "ai",
+                               version=next_ver, parent_menu_id=prev_menu.id if prev_menu else None))
     db.session.commit()
     return jsonify(ok=True, stats=stats, html=render_template("partials/menu_card.html", **_menu_ctx(me), stats=stats,
                                                               editable=True))
@@ -601,6 +644,9 @@ def training():
             "bookings": day_bk,
         })
         first_ts = day_ts[0] if day_ts else None
+        ex_list = parse_training_exercises(first_ts) or (
+            _load_exercises_for(first_ts.session_type, first_ts.focus_area, first_ts.location) if first_ts else []
+        )
         tools_days.append({
             "label": _WEEKDAY_LABELS[i],
             "short": _WEEKDAY_SHORT[i],
@@ -610,7 +656,7 @@ def training():
             if first_ts else (day_bk[0].shift.name if day_bk else "Chưa có buổi tập"),
             "duration": first_ts.duration_minutes if first_ts else 0,
             "location": first_ts.location if first_ts else "",
-            "exercises": _load_exercises_for(first_ts.session_type, first_ts.focus_area, first_ts.location) if first_ts else [],
+            "exercises": ex_list,
         })
 
     last_body = body_summary(me.id)["last"]
@@ -670,21 +716,136 @@ def training_generate():
         current_app.logger.exception("Loi tao ke hoach tap")
         return jsonify(ok=False, error=getattr(exc, "user_message", "Khong tao duoc ke hoach tap luc nay.")), 502
 
-    from models import TrainingSession
+    prev_ts = TrainingSession.query.filter_by(user_id=me.id, day=date.today()).order_by(TrainingSession.id.desc()).first()
+    next_ver = (prev_ts.version + 1) if prev_ts else 1
     ts = TrainingSession(
         user_id=me.id,
         day=date.today(),
         session_type=plan.get("session_type", session_type),
-        focus_area=plan.get("focus_area"),
+        focus_area=plan.get("focus_area") or focus_area,
         duration_minutes=plan.get("duration_minutes", duration_minutes),
         equipment=equipment,
         location=location,
         notes=notes,
+        plan_data=json.dumps(plan, ensure_ascii=False),
+        source="offline" if meta.get("model") == "offline" else "ai",
+        version=next_ver,
     )
     db.session.add(ts)
     db.session.commit()
 
-    return jsonify(ok=True, plan=plan, meta=meta, session_id=ts.id)
+    return jsonify(ok=True, plan=plan, meta=meta, session_id=ts.id, version=ts.version)
+
+
+# ======================================================================= Trung tâm AI Gợi Ý (tổng hợp độc lập 2 luồng)
+@bp.route("/ai-suggest")
+@member_required
+def ai_suggest():
+    me = current_user
+    prof = me.health_profile
+    last_body = body_summary(me.id)["last"]
+    body_map = {}
+    if last_body:
+        body_map = {
+            "weight_kg": last_body.weight_kg,
+            "height_cm": last_body.height_cm or (prof.height_cm if prof else None),
+            "bust_cm": last_body.bust_cm,
+            "waist_cm": last_body.waist_cm,
+            "hip_cm": last_body.hip_cm,
+            "body_fat": last_body.body_fat,
+            "source": last_body.source,
+        }
+    bm_summary = body_metrics.summarize(body_map) if body_map else {"whr": None, "whtr": None, "composition": None, "measurements": {}}
+    ts = today_training(me.id)
+    exercises = parse_training_exercises(ts) or (
+        _load_exercises_for(ts.session_type, ts.focus_area, ts.location) if ts else _load_exercises_for("strength", "lower_body", "gym")
+    )
+    t_hints = body_metrics.training_hints(bm_summary, notes=ts.notes if ts else "")
+    n_hints = body_metrics.nutrition_hints(bm_summary, goal=(prof.fitness_goal if prof else "giam_can"))
+    stats = None
+    if prof and prof.formula_parameter and prof.bmr:
+        stats = {"bmr": prof.bmr, "tdee": prof.tdee, "calo_muc_tieu": prof.target_calories,
+                 "macro": {"protein_g": prof.protein_g, "carb_g": prof.carb_g, "fat_g": prof.fat_g}}
+    return render_template(
+        "member/ai_suggest.html",
+        prof=prof,
+        stats=stats,
+        last_body=last_body,
+        bm_summary=bm_summary,
+        ts=ts,
+        exercises=exercises,
+        training_hints=t_hints,
+        nutrition_hints=n_hints,
+        body_disclaimer=body_metrics.DISCLAIMER,
+        water=water_today(me.id),
+        goal=current_app.config["WATER_GOAL_ML"],
+        ai_consent=bool(me.ai_consent),
+        **_menu_ctx(me),
+    )
+
+
+@bp.post("/ai-suggest/regenerate")
+@member_required
+def ai_suggest_regenerate():
+    me = current_user
+    prof = me.health_profile
+    allow_ai = bool(me.ai_consent)
+    stream = request.form.get("stream", "both")  # both | training | nutrition
+
+    if stream in ("both", "training"):
+        prev_ts = today_training(me.id)
+        s_type = request.form.get("session_type") or (prev_ts.session_type if prev_ts else "strength")
+        f_area = request.form.get("focus_area") or (prev_ts.focus_area if prev_ts else "lower_body")
+        dur = int_or(request.form.get("duration_minutes"), prev_ts.duration_minutes if prev_ts else 45) or 45
+        plan, meta_t = generate_training_plan(
+            user_id=me.id, session_type=s_type, focus_area=f_area,
+            duration_minutes=dur, location=(prev_ts.location if prev_ts else "gym"),
+            notes=(prev_ts.notes if prev_ts else None), allow_ai=allow_ai,
+        )
+        next_tver = (prev_ts.version + 1) if prev_ts else 1
+        db.session.add(TrainingSession(
+            user_id=me.id, day=date.today(),
+            session_type=plan.get("session_type", s_type),
+            focus_area=plan.get("focus_area") or f_area,
+            duration_minutes=plan.get("duration_minutes", dur),
+            location=(prev_ts.location if prev_ts else "gym"),
+            notes=(prev_ts.notes if prev_ts else None),
+            plan_data=json.dumps(plan, ensure_ascii=False),
+            source="offline" if meta_t.get("model") == "offline" else "ai",
+            version=next_tver,
+        ))
+
+    if stream in ("both", "nutrition"):
+        stats = None
+        dietary_prefs = ()
+        if prof:
+            try:
+                dietary_prefs = normalize_preferences(json.loads(prof.dietary_preferences or "[]"))
+            except (ValueError, TypeError):
+                dietary_prefs = ()
+            if prof.formula_parameter and prof.age and prof.weight_kg and prof.height_cm:
+                try:
+                    stats = nutrition_stats(prof.age, prof.weight_kg, prof.height_cm,
+                                            prof.activity_level or "vua", prof.fitness_goal or "giam_can",
+                                            prof.formula_parameter)
+                except ValueError:
+                    stats = None
+        seed = f"{me.id}-{date.today()}-{_time.time()}"
+        menu, meta_m = generate_menu(stats, dietary_prefs, seed=seed, fresh=True, allow_ai=allow_ai)
+        prev_menu = today_menu(me.id)
+        next_mver = (prev_menu.version + 1) if prev_menu else 1
+        total_calo = (stats["calo_muc_tieu"] if stats else
+                      sum(item["calo"] for meal in menu.values() for item in meal))
+        db.session.add(MenuHistory(
+            user_id=me.id, title=f"Thực đơn ngày {date.today():%d/%m/%Y} (v{next_mver})",
+            total_calo=round(total_calo), menu_data=json.dumps(menu, ensure_ascii=False),
+            source="offline" if meta_m.get("model") == "offline" else "ai",
+            version=next_mver, parent_menu_id=prev_menu.id if prev_menu else None,
+        ))
+
+    db.session.commit()
+    flash("Đã tạo phiên bản gợi ý mới cho hôm nay (lịch sử cũ được giữ nguyên).", "success")
+    return redirect(url_for("member.ai_suggest"))
 
 
 # ======================================================================= QR ca nhan & diem danh qua QR ca
@@ -694,9 +855,41 @@ def training_generate():
 @member_required
 def qr():
     me = current_user
+    tok = member_token(me)
     today_ck = Checkin.query.filter_by(user_id=me.id, day=date.today()).order_by(Checkin.at.desc()).first()
-    return render_template("member/qr.html", svg=qr_svg(member_token(me), scale=7), status=sub_status(me),
-                           today_ck=today_ck)
+    recent_reqs = ReceptionRequest.query.filter_by(user_id=me.id).order_by(ReceptionRequest.id.desc()).limit(4).all()
+    return render_template("member/qr.html", svg=qr_svg(tok, scale=7), token=tok, status=sub_status(me),
+                           today_ck=today_ck, cur_shift=current_shift(me.branch_id), recent_reqs=recent_reqs,
+                           reception_labels=RECEPTION_LABELS)
+
+
+@bp.get("/qr/svg")
+@member_required
+def qr_svg_download():
+    tok = member_token(current_user)
+    svg = qr_svg(tok, scale=10)
+    code = (current_user.member_code or f"HV-{current_user.id}").lower()
+    return Response(svg, mimetype="image/svg+xml",
+                    headers={"Content-Disposition": f'attachment; filename="vitaflow-qr-{code}.svg"'})
+
+
+@bp.post("/qr/request")
+@member_required
+def qr_request():
+    kind = request.form.get("kind", "towel")
+    if kind not in RECEPTION_LABELS:
+        abort(400)
+    note = (request.form.get("note") or "").strip()[:200]
+    req = ReceptionRequest(user_id=current_user.id, branch_id=current_user.branch_id, kind=kind, note=note)
+    db.session.add(req)
+    label = RECEPTION_LABELS[kind]
+    for mgr in User.query.filter_by(role="manager", active=True).all():
+        notify(mgr.id, f"{current_user.full_name} ({current_user.member_code or 'HV'}): {label}", "/manager/", "room_service")
+    if current_user.coach_id:
+        notify(current_user.coach_id, f"{current_user.full_name}: {label}", "/coach/checkin", "room_service")
+    db.session.commit()
+    flash(f"Đã gửi yêu cầu «{label}» tới quầy lễ tân!", "success")
+    return redirect(url_for("member.qr"))
 
 
 @bp.route("/checkin/shift/<token>")
@@ -717,15 +910,21 @@ def shift_checkin(token):
 def messages():
     contacts = contacts_for(current_user)
     groups = groups_for(current_user)
-    peer = db.session.get(User, request.args.get("peer", type=int) or 0)
+    peer_id = request.args.get("peer", type=int) or 0
+    peer = db.session.get(User, peer_id) if peer_id else None
     group = db.session.get(Shift, request.args.get("shift", type=int) or 0)
-    if peer and not can_chat(current_user, peer):
+    consent_needed_coach = None
+    if peer and peer.role == "coach" and current_user.coach_id == peer.id and not current_user.coach_share_consent:
+        consent_needed_coach = peer
+        peer = None
+    elif peer and not can_chat(current_user, peer):
         abort(403)
     if group and not can_group(current_user, group):
         abort(403)
-    if not peer and not group and contacts and not is_mobile():
+    if not peer and not group and not consent_needed_coach and contacts and not is_mobile():
         peer = next((c["user"] for c in contacts if c["user"].id == current_user.coach_id), contacts[0]["user"])
-    return render_template("member/messages.html", contacts=contacts, groups=groups, peer=peer, group=group)
+    return render_template("member/messages.html", contacts=contacts, groups=groups, peer=peer, group=group,
+                           assigned_coach=current_user.coach, consent_needed_coach=consent_needed_coach)
 
 
 # ======================================================================= Xếp hạng & ví quà
@@ -746,15 +945,33 @@ def rewards():
                            nxt_total=thresholds[nxt] if nxt else mine["score"], vouchers=vouchers)
 
 
-# ======================================================================= Gói tập
+def _shop_context(me):
+    plans = Plan.query.filter_by(active=True).order_by(Plan.kind, Plan.price).all()
+    branches = Branch.query.all()
+    data = {
+        "branches": {b.id: {"shifts": [{"id": s.id, "label": s.label, "title": s.title or ""} for s in
+                                       Shift.query.filter_by(branch_id=b.id).order_by(Shift.start)],
+                            "coaches": [{"id": c.id, "name": c.full_name, "spec": c.specialty or ""} for c in
+                                        User.query.filter_by(role="coach", active=True, branch_id=b.id)]}
+                     for b in branches},
+        "plans": {p.id: {"kind": p.kind, "price": p.price, "name": p.name, "days": p.days} for p in plans},
+        "vouchers": [{"id": v.id, "title": v.title, "percent": v.percent}
+                     for v in Voucher.query.filter_by(owner_id=me.id) if v.usable],
+    }
+    return plans, branches, data
+
+
+# ======================================================================= Gói tập & Dịch vụ (gộp nạp nhanh VietQR)
 @bp.route("/membership")
 @member_required
 def membership():
     me = current_user
     orders = Order.query.filter_by(user_id=me.id).order_by(Order.id.desc()).limit(10).all()
     freezes = FreezeRequest.query.filter_by(user_id=me.id).order_by(FreezeRequest.id.desc()).limit(5).all()
-    plans = Plan.query.filter_by(active=True).order_by(Plan.price).all()
-    return render_template("member/membership.html", status=sub_status(me), orders=orders, freezes=freezes, plans=plans,
+    plans, branches, data = _shop_context(me)
+    return render_template("member/membership.html", status=sub_status(me), orders=orders, freezes=freezes,
+                           plans=plans, branches=branches, data=data,
+                           pre_plan=request.args.get("plan", type=int),
                            pending_freeze=any(f.status == "pending" for f in freezes))
 
 
@@ -782,18 +999,7 @@ def freeze():
 @member_required
 def shop():
     me = current_user
-    plans = Plan.query.filter_by(active=True).order_by(Plan.kind, Plan.price).all()
-    branches = Branch.query.all()
-    data = {
-        "branches": {b.id: {"shifts": [{"id": s.id, "label": s.label, "title": s.title or ""} for s in
-                                       Shift.query.filter_by(branch_id=b.id).order_by(Shift.start)],
-                            "coaches": [{"id": c.id, "name": c.full_name, "spec": c.specialty or ""} for c in
-                                        User.query.filter_by(role="coach", active=True, branch_id=b.id)]}
-                     for b in branches},
-        "plans": {p.id: {"kind": p.kind, "price": p.price, "name": p.name} for p in plans},
-        "vouchers": [{"id": v.id, "title": v.title, "percent": v.percent}
-                     for v in Voucher.query.filter_by(owner_id=me.id) if v.usable],
-    }
+    plans, branches, data = _shop_context(me)
     return render_template("member/shop.html", plans=plans, branches=branches, data=data, status=sub_status(me),
                            pre_plan=request.args.get("plan", type=int))
 

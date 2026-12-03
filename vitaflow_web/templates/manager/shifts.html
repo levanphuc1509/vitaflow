@@ -1,62 +1,152 @@
 {% extends "layout.html" %}
-{% block title %}Ca tập & Điểm danh{% endblock %}
-{% block page_title %}Ca tập &amp; Giám sát điểm danh{% endblock %}
-{% block topbar_extra %}{{ ui.branch_filter(sel_branch) }}{% endblock %}
-{% macro shift_form(s=None) %}
-  <input type="hidden" name="id" value="{{ s.id if s }}"><input type="hidden" name="branch_id" value="{{ sel_branch }}">
-  <div class="grid grid-cols-2 gap-3">
-    <div><label class="lbl">Tên ca</label><input name="name" class="input" required value="{{ s.name if s }}" placeholder="Ca 5"></div>
-    <div><label class="lbl">Sức chứa</label><input name="capacity" type="number" min="1" max="100" class="input" value="{{ s.capacity if s else 15 }}"></div>
-    <div><label class="lbl">Bắt đầu</label><input name="start" type="time" class="input" required value="{{ s.start.strftime('%H:%M') if s }}"></div>
-    <div><label class="lbl">Kết thúc</label><input name="end" type="time" class="input" required value="{{ s.end.strftime('%H:%M') if s }}"></div>
-    <div class="col-span-2"><label class="lbl">Nội dung buổi tập</label><input name="title" class="input" value="{{ s.title or '' if s }}"></div>
-    <div class="col-span-2"><label class="lbl">Coach phụ trách ca</label>
-      <div class="flex flex-wrap gap-2">{% for c in coaches %}<label class="flex items-center gap-2 border border-line rounded-full pl-2 pr-3 py-1 text-sm cursor-pointer"><input type="checkbox" name="coach_ids" value="{{ c.id }}" {{ 'checked' if s and c in s.coaches }}>{{ c.first_name }}</label>{% endfor %}</div></div>
-  </div>
-{% endmacro %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Ca Tập, Sĩ Số &amp; Giám Sát Coach{% endblock %}
+{% block page_title %}Cấu Hình Khung Giờ Ca, Giới Hạn Sĩ Số &amp; Giám Sát Coach{% endblock %}
+{% block topbar_extra %}
+{{ ui.branch_filter(sel_branch) }}
+<button type="button" data-modal-open="m-shift-new" class="btn btn-primary btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">add</span>+ Tạo Ca Mới
+</button>
+{% endblock %}
 {% block content %}
-<div class="grid lg:grid-cols-[320px_1fr] gap-6">
-  <div class="card p-4 h-fit">
-    <div class="flex items-center justify-between mb-3"><h3 class="font-head font-bold">Danh sách ca</h3><button class="btn btn-primary btn-sm" data-modal-open="m-shift-new"><span class="material-symbols-outlined text-[16px]">add</span>Thêm ca</button></div>
-    <div class="space-y-2">
-      {% for s in shift_list %}{% set st = states[s.id] %}
-        <a href="{{ url_for('manager.shifts', shift=s.id) }}" class="block rounded-xl border p-3 transition {{ 'border-primary bg-soft/60' if sel and sel.id == s.id else 'border-line hover:bg-soft/40' }}">
-          <div class="flex items-center justify-between"><b>{{ s.name }}</b><span class="pill {{ {'live':'bg-red-100 text-red-600','done':'bg-slate-100 text-slate-600','upcoming':'bg-amber-100 text-amber-700'}[st] }}">{% if st == 'live' %}<span class="live-dot"></span>{% endif %}{{ {'live':'Đang diễn ra','done':'Đã xong','upcoming':'Sắp tới'}[st] }}</span></div>
-          <div class="text-sm text-muted">{{ s.start.strftime('%H:%M') }} - {{ s.end.strftime('%H:%M') }} · {{ s.capacity }} chỗ</div>
-          <div class="text-xs text-muted truncate">{{ s.title }}</div></a>
-      {% else %}{{ ui.empty('event', 'Chưa có ca tập nào.') }}{% endfor %}
-    </div>
-  </div>
-
-  <div>
-    {% if sel %}
-    <div class="card p-5 flex flex-wrap items-center gap-3 mb-5">
-      <div><h2 class="font-head text-xl font-extrabold">{{ sel.label }}</h2><div class="text-sm text-muted">{{ sel.title }} · Coach: {{ sel.coaches|map(attribute='first_name')|join(', ') or 'chưa gán' }}</div></div>
-      <div class="ml-auto flex gap-2"><button class="btn btn-outline btn-sm" data-modal-open="m-shift-edit"><span class="material-symbols-outlined text-[16px]">edit</span>Sửa ca</button>
-        <form method="post" action="{{ url_for('manager.shift_delete', sid=sel.id) }}">{{ ui.csrf() }}<button class="btn btn-danger btn-sm" data-confirm="Xoá {{ sel.name }}?"><span class="material-symbols-outlined text-[16px]">delete</span></button></form></div>
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Shift Tabs & Capacity Summary -->
+  <section class="card p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="font-head font-extrabold text-lg">Cấu Hình Khung Giờ Ca &amp; Giới Hạn Sĩ Số Hôm Nay</h2>
+      {% if sel %}
+      <button type="button" data-modal-open="m-override" class="btn btn-ghost btn-sm text-xs border border-champagne/40 !bg-champagne-soft !text-champagne-dark font-extrabold">
+        <span class="material-symbols-outlined text-[16px]">person_add</span>+ Duyệt vượt sĩ số đặc biệt ({{ sel.name }})
+      </button>
+      {% endif %}
     </div>
 
-    <h3 class="font-head font-bold text-lg mb-3">Giám sát điểm danh hôm nay</h3>
-    {% for g in monitor %}
-    <div class="card p-5 mb-4">
-      <div class="flex items-center gap-3">{{ ui.avatar(g.coach, 44) }}<div><div class="font-semibold">Coach {{ g.coach.full_name }}</div><div class="text-xs text-muted">{{ g.present }}/{{ g.rows|length }} học viên đã điểm danh</div></div>
-        <div class="ml-auto w-32 h-2 rounded-full bg-soft overflow-hidden hidden sm:block"><div class="h-full bg-primary" style="width:{{ (g.present / g.rows|length * 100)|round if g.rows else 0 }}%"></div></div></div>
-      <div class="mt-4 grid sm:grid-cols-2 gap-2">
-        {% for r in g.rows %}<div class="flex items-center gap-3 p-2.5 rounded-xl border border-line {{ 'bg-red-50/60' if r.status.gym.state in ('expired','none') }}" data-card-url="{{ url_for('manager.member_card', uid=r.user.id) }}">
-          {{ ui.avatar(r.user, 38) }}
-          <div class="min-w-0 flex-1"><div class="text-sm font-semibold truncate">{{ r.user.full_name }}</div>
-            <div class="flex flex-wrap gap-1 mt-0.5">{{ ui.status_pill(r.status.gym.state, r.status.gym.days if r.status.gym.state in ('active','expiring') else none) }}</div></div>
-          {% if r.checkin %}<span class="pill bg-emerald-100 text-emerald-700"><span class="material-symbols-outlined text-[14px]">check</span>{{ r.checkin.at.strftime('%H:%M') }}</span>
-          {% elif r.booking and r.booking.status == 'absent' %}<span class="pill bg-slate-100 text-slate-600">Báo vắng</span>
-          {% elif r.booking %}<span class="pill bg-sky-100 text-sky-700">Đã đặt</span>{% else %}<span class="pill bg-slate-100 text-slate-500">Chưa đến</span>{% endif %}
-        </div>{% else %}<p class="text-sm text-muted sm:col-span-2">Coach chưa có học viên.</p>{% endfor %}
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {% for s in shift_list %}
+        {% set extra = extra_map.get(s.id, 0) %}
+        {% set cap = cap_map.get(s.id, s.capacity) %}
+        {% set bk = booked_counts.get(s.id, 0) %}
+        <a href="{{ url_for('manager.shifts', shift=s.id) }}"
+           class="rounded-2xl p-4 border transition {{ 'bg-rolex text-white border-rolex shadow-md' if sel and sel.id == s.id else 'bg-surf-low/60 border-line hover:border-rolex' }}">
+          <div class="flex items-center justify-between">
+            <span class="font-head font-extrabold text-sm">{{ s.name }}</span>
+            <span class="text-[11px] font-bold {{ 'text-white/90' if sel and sel.id == s.id else 'text-rolex' }}">{{ bk }}/{{ cap }} chỗ</span>
+          </div>
+          <div class="text-xs mt-1 {{ 'text-white/85' if sel and sel.id == s.id else 'text-muted' }}">{{ s.start.strftime('%H:%M') }} – {{ s.end.strftime('%H:%M') }}</div>
+          {% if extra %}
+            <div class="mt-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold {{ 'bg-white/20 text-white' if sel and sel.id == s.id else 'bg-champagne-soft text-champagne-dark' }}">+{{ extra }} chỗ mở thêm hôm nay</div>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if sel %}
+  <div class="grid lg:grid-cols-12 gap-6 items-start">
+    <!-- Left: Edit Shift Form (5 cols) -->
+    <div class="lg:col-span-5 card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-head font-extrabold text-base">Chỉnh Sửa {{ sel.name }}</h3>
+        <form method="post" action="{{ url_for('manager.shift_delete', sid=sel.id) }}">
+          {{ ui.csrf() }}<button class="btn btn-danger btn-sm" data-confirm="Xoá ca tập {{ sel.name }}?">Xoá ca</button>
+        </form>
       </div>
+      <form method="post" action="{{ url_for('manager.shift_save') }}" class="space-y-3">
+        {{ ui.csrf() }}
+        <input type="hidden" name="id" value="{{ sel.id }}">
+        <input type="hidden" name="branch_id" value="{{ sel.branch_id }}">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">Tên ca</label><input name="name" value="{{ sel.name }}" required class="input"></div>
+          <div><label class="lbl">Sĩ số chuẩn</label><input name="capacity" type="number" min="1" max="100" value="{{ sel.capacity }}" required class="input"></div>
+        </div>
+        <div><label class="lbl">Chuyên đề lớp tập</label><input name="title" value="{{ sel.title or '' }}" class="input"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="lbl">Giờ bắt đầu</label><input name="start" type="time" value="{{ sel.start.strftime('%H:%M') }}" required class="input"></div>
+          <div><label class="lbl">Giờ kết thúc</label><input name="end" type="time" value="{{ sel.end.strftime('%H:%M') }}" required class="input"></div>
+        </div>
+        <div>
+          <label class="lbl">Phân công Coach đứng lớp</label>
+          <div class="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-surf-low border border-line/60">
+            {% for c in coaches %}
+            <label class="flex items-center gap-2 text-xs cursor-pointer p-1">
+              <input type="checkbox" name="coach_ids" value="{{ c.id }}" {{ 'checked' if c in sel.coaches }} class="accent-[#006039]">
+              <span class="font-semibold">{{ c.full_name }}</span> <span class="text-muted">({{ c.coach_code or 'HLV' }})</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">Lưu cấu hình ca tập</button>
+      </form>
     </div>
-    {% else %}<div class="card">{{ ui.empty('person_search', 'Ca này chưa được gán Coach nào. Bấm “Sửa ca” để gán Coach.') }}</div>{% endfor %}
-    {% else %}<div class="card">{{ ui.empty('event', 'Chọn hoặc tạo một ca tập.') }}</div>{% endif %}
+
+    <!-- Right: Giám Sát Coach Đứng Lớp (7 cols) -->
+    <div class="lg:col-span-7 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-head font-extrabold text-lg">Coach Đứng Lớp {{ sel.name }} ({{ sel.start.strftime('%H:%M') }} – {{ sel.end.strftime('%H:%M') }})</h3>
+      </div>
+      {% for m in monitor %}
+      <section class="card p-5 space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-line/60">
+          <div class="flex items-center gap-3">
+            {{ ui.avatar(m.coach, 42) }}
+            <div>
+              <div class="font-head font-bold text-sm">{{ m.coach.full_name }} <span class="text-xs text-champagne-dark">({{ m.coach.coach_code or 'HLV' }})</span></div>
+              <div class="text-xs text-muted">{{ m.coach.specialty or 'Coach phụ trách' }}</div>
+            </div>
+          </div>
+          <span class="pill bg-rolex-soft text-rolex">{{ m.present }}/{{ m.rows|length }} HV có mặt</span>
+        </div>
+        <div class="divide-y divide-line/50 text-xs">
+          {% for r in m.rows %}
+          <div class="py-2 flex items-center justify-between gap-2" data-card-url="{{ url_for('manager.member_card', uid=r.user.id) }}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              {{ ui.avatar(r.user, 30) }}
+              <span class="font-bold truncate">{{ r.user.full_name }} <span class="text-muted font-normal">({{ r.user.member_code }})</span></span>
+            </div>
+            <div>
+              {% if r.checkin %}<span class="pill bg-emerald-100 text-emerald-700">✓ Điểm danh {{ r.checkin.at.strftime('%H:%M') }}</span>
+              {% elif r.booking and r.booking.status == 'absent' %}<span class="pill bg-slate-200 text-slate-600">Báo nghỉ</span>
+              {% elif r.booking %}<span class="pill bg-amber-100 text-amber-800">Đã đặt chỗ</span>
+              {% else %}<span class="text-muted">Chưa đặt ca</span>{% endif %}
+            </div>
+          </div>
+          {% else %}
+            <p class="text-xs text-muted py-2">Coach này chưa được gán học viên nào.</p>
+          {% endfor %}
+        </div>
+      </section>
+      {% else %}
+        <div class="card">{{ ui.empty('groups', 'Chưa phân công Coach nào cho ca này.') }}</div>
+      {% endfor %}
+    </div>
   </div>
+
+  {% call ui.modal('m-override', 'Duyệt Vượt Sĩ Số Đặc Biệt · ' ~ sel.name) %}
+    <form method="post" action="{{ url_for('manager.shift_override', sid=sel.id) }}" class="space-y-3">
+      {{ ui.csrf() }}
+      <p class="text-xs text-muted">Mở thêm chỗ tạm thời riêng cho ngày hôm nay ({{ today().strftime('%d/%m/%Y') }}) mà không làm thay đổi sĩ số gốc của ca.</p>
+      <div><label class="lbl">Số chỗ mở thêm hôm nay (nhập 0 để huỷ mở thêm)</label><input name="extra_slots" type="number" min="0" max="20" value="{{ extra_map.get(sel.id, 0) or 2 }}" required class="input"></div>
+      <div><label class="lbl">Ghi chú vận hành</label><input name="reason" value="Duyệt học viên tập bù khẩn cấp" class="input"></div>
+      <button type="submit" class="btn btn-primary w-full">Xác nhận mở thêm chỗ</button>
+    </form>
+  {% endcall %}
+  {% endif %}
 </div>
 
-{% call ui.modal('m-shift-new', 'Thêm ca tập') %}<form method="post" action="{{ url_for('manager.shift_save') }}">{{ ui.csrf() }}{{ shift_form() }}<button class="btn btn-primary w-full mt-4">Lưu ca</button></form>{% endcall %}
-{% if sel %}{% call ui.modal('m-shift-edit', 'Sửa ' ~ sel.name) %}<form method="post" action="{{ url_for('manager.shift_save') }}">{{ ui.csrf() }}{{ shift_form(sel) }}<button class="btn btn-primary w-full mt-4">Lưu thay đổi</button></form>{% endcall %}{% endif %}
+{% call ui.modal('m-shift-new', 'Tạo Khung Giờ Ca Tập Mới') %}
+  <form method="post" action="{{ url_for('manager.shift_save') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <input type="hidden" name="branch_id" value="{{ sel_branch }}">
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Tên ca *</label><input name="name" placeholder="Ca 5" required class="input"></div>
+      <div><label class="lbl">Sĩ số tối đa *</label><input name="capacity" type="number" value="15" min="1" required class="input"></div>
+    </div>
+    <div><label class="lbl">Chuyên đề</label><input name="title" placeholder="Pilates & Giãn cơ tối" class="input"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Bắt đầu</label><input name="start" type="time" value="19:15" required class="input"></div>
+      <div><label class="lbl">Kết thúc</label><input name="end" type="time" value="20:15" required class="input"></div>
+    </div>
+    <button type="submit" class="btn btn-primary w-full">Tạo ca tập</button>
+  </form>
+{% endcall %}
 {% endblock %}

@@ -1,62 +1,244 @@
 {% extends "base.html" %}
-{% block title %}Boutique Gym & Clinic cho phái đẹp{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Boutique &amp; Clinic Chăm Sóc Vóc Dáng &amp; Dinh Dưỡng{% endblock %}
 {% block body %}
-<header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-line">
-  <div class="max-w-6xl mx-auto px-5 h-16 flex items-center gap-6">
-    <a href="#" class="flex items-center gap-2"><span class="w-9 h-9 rounded-xl bg-primary text-white grid place-items-center font-head font-extrabold">{{ COMPANY_NAME[:1]|upper }}</span><span class="font-head font-extrabold">{{ COMPANY_NAME }}</span></a>
-    <nav class="hidden md:flex gap-6 text-sm font-medium text-muted ml-6"><a href="#goi">Gói tập</a><a href="#ketqua">Kết quả</a><a href="#ai">AI Dinh dưỡng</a><a href="#coso">Cơ sở</a></nav>
-    <div class="ml-auto flex gap-2">
-      {% if current_user.is_authenticated %}<a class="btn btn-primary" href="{{ url_for('auth.login') }}">Vào hệ thống</a>
-      {% else %}<a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Đăng nhập</a><a class="btn btn-primary" href="{{ url_for('auth.register') }}">Đăng ký ngay</a>{% endif %}
+<!-- Stitch Boutique & Clinic Top Header -->
+<header class="fixed top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-b border-line/70">
+  <div class="h-16 max-w-[1440px] mx-auto px-4 sm:px-8 flex items-center justify-between gap-4">
+    <a href="/" class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-rolex text-white grid place-items-center font-head font-extrabold shadow-sm">{{ COMPANY_NAME[:1]|upper }}</div>
+      <div class="leading-tight">
+        <span class="font-head font-extrabold text-lg text-rolex block">{{ COMPANY_NAME }}</span>
+        <span class="text-[10px] font-bold uppercase tracking-widest text-champagne-dark block">Boutique &amp; Clinic</span>
+      </div>
+    </a>
+    <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-muted">
+      <a href="#khong-gian" class="hover:text-rolex transition">Không Gian Tập</a>
+      <a href="#phuong-phap" class="hover:text-rolex transition">AI Dinh Dưỡng &amp; Tập Luyện</a>
+      <a href="#goi-dich-vu" class="hover:text-rolex transition">Gói Hội Viên</a>
+      <a href="#tu-van" class="hover:text-rolex transition">Đặt Lịch Tư Vấn</a>
+    </nav>
+    <div class="flex items-center gap-2.5">
+      <a href="{{ url_for('public.set_view', mode='mobile', next='/') }}" data-web-only class="hidden sm:inline-flex btn btn-outline btn-sm text-xs">
+        <span class="material-symbols-outlined text-[16px]">smartphone</span>Mobile
+      </a>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm">Vào Cổng Của Tôi</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-ghost btn-sm">Đăng Nhập</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Đăng Ký Ngay</a>
+      {% endif %}
     </div>
   </div>
 </header>
 
-<section class="max-w-6xl mx-auto px-5 py-14 grid lg:grid-cols-2 gap-10 items-center">
-  <div>
-    <span class="pill bg-soft text-primary-dark px-3 py-1">Chuyên biệt thể hình &amp; sinh học nữ · 2024</span>
-    <h1 class="mt-4 font-head text-4xl sm:text-5xl font-extrabold leading-[1.1] tracking-tight">Không gian chăm sóc <span class="text-primary">vóc dáng</span> &amp; dinh dưỡng riêng cho phái đẹp</h1>
-    <p class="mt-4 text-muted text-lg max-w-xl">Phòng tập boutique kết hợp phục hồi sinh lý nữ, Coach 1:1, thực đơn AI từ món ăn gia đình Việt và cộng đồng chị em đồng hành mỗi ngày.</p>
-    <div class="mt-7 flex flex-wrap gap-3"><a href="{{ url_for('auth.register') }}" class="btn btn-primary py-3 px-6">Đăng ký tư vấn ngay <span class="material-symbols-outlined text-[18px]">arrow_forward</span></a>
-      <a href="#goi" class="btn btn-outline py-3 px-6">Xem các gói tập</a></div>
-    <div class="mt-8 grid grid-cols-2 gap-4 max-w-md">
-      <div><div class="font-head text-2xl font-extrabold">{{ branches|length }}</div><div class="text-xs text-muted">Cơ sở hoạt động</div></div>
-      <div><div class="font-head text-2xl font-extrabold">18+</div><div class="text-xs text-muted">Độ tuổi tham gia</div></div>
+<main class="pt-16 bg-[#f8faf9]">
+  <!-- Hero Section -->
+  <section class="relative overflow-hidden max-w-[1440px] mx-auto px-4 sm:px-8 py-12 lg:py-20">
+    <div class="grid lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-7 space-y-5">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rolex-soft text-rolex text-xs font-extrabold tracking-wider uppercase">
+          <span class="w-2 h-2 rounded-full bg-rolex animate-pulse"></span>
+          Chuyên Biệt Thể Hình &amp; Dinh Dưỡng Cá Nhân Hóa
+        </div>
+        <h1 class="font-head text-3xl sm:text-5xl font-extrabold text-rolex leading-tight tracking-tight">
+          {{ COMPANY_NAME }} Boutique &amp; Clinic
+          <span class="block text-ink font-semibold text-2xl sm:text-4xl mt-2">Không Gian Chăm Sóc Vóc Dáng &amp; Dinh Dưỡng Chuẩn Khoa Học</span>
+        </h1>
+        <p class="text-base sm:text-lg text-muted max-w-2xl leading-relaxed">
+          Kết hợp tập luyện theo ca giới hạn sĩ số cùng huấn luyện viên chuyên trách, thực đơn cá nhân hóa theo mục tiêu và bảo mật tuyệt đối dữ liệu sức khỏe riêng tư.
+        </p>
+
+        <div class="grid grid-cols-3 gap-3 pt-2 max-w-xl">
+          <div class="bg-white p-4 rounded-2xl border border-line/70 shadow-sm">
+            <span class="font-head text-2xl font-extrabold text-rolex block">Giới hạn sĩ số</span>
+            <span class="text-xs text-muted">Chỉnh form sát sao từng ca</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-line/70 shadow-sm">
+            <span class="font-head text-2xl font-extrabold text-champagne-dark block">2 Luồng AI</span>
+            <span class="text-xs text-muted">Tập luyện &amp; Thực đơn độc lập</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-line/70 shadow-sm">
+            <span class="font-head text-2xl font-extrabold text-rolex block">{{ branches|length or 3 }} Cơ Sở</span>
+            <span class="text-xs text-muted">Đặt lịch linh hoạt trên App</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <button type="button" data-modal-open="booking-modal" class="btn btn-primary px-6 py-3.5 text-sm shadow-md">
+            <span>Đăng Ký Tư Vấn &amp; Trải Nghiệm</span>
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </button>
+          <a href="#goi-dich-vu" class="btn btn-outline px-6 py-3.5 text-sm">
+            <span class="material-symbols-outlined text-[18px]">workspace_premium</span>Xem Các Gói Tập
+          </a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div class="relative rounded-3xl overflow-hidden shadow-2xl border border-line bg-rolex-dark aspect-[4/5] max-w-md mx-auto">
+          <img src="{{ url_for('static', filename='img/hero-gym.webp') }}" alt="Không gian tập luyện VitaFlow" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent"></div>
+          <div class="absolute bottom-5 inset-x-5 p-4 rounded-2xl bg-white/95 backdrop-blur shadow-lg flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-champagne-dark block">Quyền Riêng Tư Cấp Y Sinh</span>
+              <span class="font-head font-bold text-base text-rolex block">Kiểm Soát Dữ Liệu 100%</span>
+              <span class="text-xs text-muted">Tự do bật/tắt chia sẻ AI &amp; Coach bất cứ lúc nào</span>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-rolex text-white grid place-items-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">shield_lock</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Studio Architecture & Branches -->
+  <section id="khong-gian" class="bg-surf-low/70 py-14 border-y border-line/60">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-widest text-champagne-dark">Hệ Thống Cơ Sở Boutique</span>
+          <h2 class="font-head text-2xl sm:text-3xl font-extrabold text-rolex mt-1">Kiến Trúc Ánh Sáng Tự Nhiên &amp; Tiện Nghi Chuẩn 5 Sao</h2>
+        </div>
+      </div>
+      <div class="grid md:grid-cols-3 gap-5">
+        {% for title, icon, desc in [
+          ('Khu Reformer & Pilates Ánh Sáng Tự Nhiên', 'self_improvement', 'Thiết bị kháng lực êm ái hỗ trợ cột sống, rãnh bụng và cơ sàn chậu an toàn.'),
+          ('Khu Tạ Tinh Tuyển & Cáp Đa Chiều', 'fitness_center', 'Tối ưu nhóm cơ mông đùi S-Line và cải thiện tư thế lưng vai chống gù.'),
+          ('Locker Riêng Tư & Quầy Nước Detox', 'spa', 'Check-in QR chống chụp màn hình 30s, mượn khăn & bình nước tức thì ngay trên điện thoại.')
+        ] %}
+        <div class="card p-6 space-y-3">
+          <div class="w-11 h-11 rounded-2xl bg-rolex-soft text-rolex grid place-items-center">
+            <span class="material-symbols-outlined text-[24px]">{{ icon }}</span>
+          </div>
+          <h3 class="font-head font-bold text-lg text-ink">{{ title }}</h3>
+          <p class="text-sm text-muted leading-relaxed">{{ desc }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if branches %}
+      <div class="grid sm:grid-cols-3 gap-4 mt-6">
+        {% for b in branches %}
+        <div class="bg-white rounded-2xl p-4 border border-line/70 flex items-center gap-3">
+          <span class="material-symbols-outlined text-rolex text-[24px]">location_on</span>
+          <div>
+            <div class="font-head font-bold text-sm text-ink">{{ b.name }}</div>
+            <div class="text-xs text-muted">{{ b.address or 'Đang mở cửa đón hội viên' }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Method: Nutrition + Training -->
+  <section id="phuong-phap" class="max-w-[1440px] mx-auto px-4 sm:px-8 py-14">
+    <div class="text-center max-w-2xl mx-auto mb-10">
+      <span class="text-xs font-extrabold uppercase tracking-widest text-champagne-dark">Công Nghệ Đồng Hành</span>
+      <h2 class="font-head text-2xl sm:text-3xl font-extrabold text-ink mt-1">Hành Trình &ldquo;Độ Body&rdquo; Không Nhịn Đói &amp; Không Kiệt Sức</h2>
+    </div>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="card p-6">
+        <span class="pill bg-pink-100 text-pink-800 mb-3">AI Gợi Ý &amp; Thực Đơn Việt</span>
+        <h3 class="font-head font-bold text-lg">Mâm Cơm 3 Bữa Thuần Việt</h3>
+        <p class="text-sm text-muted mt-2">Tính năng lượng tham khảo minh bạch, đổi món tương đương calo trong 1 chạm và gửi ảnh mâm cơm để Coach chấm điểm 1:1.</p>
+      </div>
+      <div class="card p-6">
+        <span class="pill bg-purple-100 text-purple-800 mb-3">Lịch Tập 7 Ngày Độc Lập</span>
+        <h3 class="font-head font-bold text-lg">Giáo Án Cá Nhân Hóa Theo Tuần</h3>
+        <p class="text-sm text-muted mt-2">Lưu trữ lịch sử phiên bản bài tập rõ ràng, gợi ý giảm tải khớp khi mỏi gối/lưng và chế độ nghỉ giữ nguyên chuỗi Streak.</p>
+      </div>
+      <div class="card p-6">
+        <span class="pill bg-emerald-100 text-emerald-800 mb-3">Cộng Đồng Nội Bộ An Toàn</span>
+        <h3 class="font-head font-bold text-lg">Nhịp Sống &amp; Tích Điểm Đổi Quà</h3>
+        <p class="text-sm text-muted mt-2">Chia sẻ niềm vui tập luyện tự nguyện, nhận voucher ưu đãi gia hạn từ Coach và Ban Quản Lý mỗi khi thăng hạng.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Active Plans -->
+  <section id="goi-dich-vu" class="bg-white py-14 border-t border-line/70">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-8">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-widest text-champagne-dark">Bảng Giá Niêm Yết Minh Bạch</span>
+          <h2 class="font-head text-2xl sm:text-3xl font-extrabold text-rolex mt-1">Gói Tập &amp; Huấn Luyện Viên 1:1</h2>
+        </div>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-ghost btn-sm">Tạo tài khoản &amp; thanh toán VietQR →</a>
+      </div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {% for p in plans[:8] %}
+        <div class="card p-5 flex flex-col justify-between {{ 'ring-2 ring-rolex' if p.kind == 'combo' }}">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="pill {{ 'bg-champagne-soft text-champagne-dark' if p.kind == 'combo' else 'bg-rolex-soft text-rolex' }} uppercase">{{ p.kind }}</span>
+              <span class="text-xs font-semibold text-muted">{{ p.days }} ngày</span>
+            </div>
+            <h3 class="font-head font-bold text-base text-ink">{{ p.name }}</h3>
+            <div class="font-head text-2xl font-extrabold text-rolex mt-2">{{ p.price|vnd }}đ</div>
+            <p class="text-xs text-muted mt-2">{{ p.perks or 'Đặt lịch ca linh hoạt & tích điểm hạng thẻ' }}</p>
+          </div>
+          <a href="{{ url_for('auth.register') }}" class="btn {{ 'btn-primary' if p.kind == 'combo' else 'btn-outline' }} btn-sm w-full mt-4">Chọn gói này</a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Consultation Section -->
+  <section id="tu-van" class="max-w-[1440px] mx-auto px-4 sm:px-8 py-14">
+    <div class="rounded-3xl bg-gradient-to-br from-rolex-dark to-rolex text-white p-8 sm:p-12 grid lg:grid-cols-12 gap-8 items-center shadow-xl">
+      <div class="lg:col-span-7 space-y-3">
+        <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-bold uppercase tracking-wider">Ưu Đãi Buổi Đầu Trải Nghiệm</span>
+        <h2 class="font-head text-2xl sm:text-3xl font-extrabold">Đặt Lịch Tham Quan Phòng Tập &amp; Tư Vấn Lộ Trình Miễn Phí</h2>
+        <p class="text-sm sm:text-base text-white/85">Để lại thông tin liên hệ, đội ngũ lễ tân cơ sở gần bạn nhất sẽ gọi xác nhận khung giờ thuận tiện trong vòng 30 phút.</p>
+      </div>
+      <form method="post" action="{{ url_for('public.consultation_submit') }}" class="lg:col-span-5 bg-white text-ink rounded-2xl p-6 space-y-3 shadow-lg">
+        {{ ui.csrf() }}
+        <div class="font-head font-bold text-base text-rolex">Đăng ký lịch hẹn nhanh</div>
+        <input name="full_name" required placeholder="Họ và tên của bạn *" class="input">
+        <input name="phone" required placeholder="Số điện thoại Zalo / Liên hệ *" class="input">
+        <div class="grid grid-cols-2 gap-2.5">
+          <select name="branch_id" class="input">
+            {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+          </select>
+          <input name="preferred_time" placeholder="Khung giờ (VD: Chiều mai)" class="input">
+        </div>
+        <select name="goal_topic" class="input">
+          <option value="Tập thử Pilates & Tư vấn S-Line">Tập thử Pilates &amp; Tư vấn S-Line</option>
+          <option value="Đo chỉ số cơ thể & Tư vấn gói Combo">Đo chỉ số cơ thể &amp; Tư vấn gói Combo</option>
+          <option value="Tập kèm 1:1 cùng Huấn luyện viên">Tập kèm 1:1 cùng Huấn luyện viên</option>
+        </select>
+        <button type="submit" class="btn btn-primary w-full py-3">Xác Nhận Đặt Lịch Miễn Phí</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="bg-white border-t border-line py-8">
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
+    <div>© 2026 <strong>{{ COMPANY_NAME }}</strong> · Hotline: {{ SUPPORT_PHONE }} · Email: {{ SUPPORT_EMAIL }}</div>
+    <div class="flex items-center gap-4 font-semibold">
+      <a href="{{ url_for('public.privacy') }}" class="hover:text-rolex">Chính sách quyền riêng tư</a>
+      <a href="{{ url_for('public.terms') }}" class="hover:text-rolex">Điều khoản sử dụng</a>
+      <a href="{{ url_for('public.support') }}" class="hover:text-rolex"> Trung tâm hỗ trợ</a>
     </div>
   </div>
-  <div class="relative"><div class="aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl bg-soft"><img src="{{ url_for('static', filename='img/hero-gym.webp') }}" alt="Phòng tập {{ COMPANY_NAME }}" class="w-full h-full object-cover"></div>
-    <div class="absolute -bottom-5 -left-3 card p-4 flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-soft text-primary grid place-items-center"><span class="material-symbols-outlined">trending_up</span></span><div><div class="text-xs text-muted">Lộ trình riêng</div><div class="font-head font-bold">Tiến độ theo lựa chọn của bạn</div></div></div></div>
-</section>
-
-<section id="ketqua" class="bg-white border-y border-line"><div class="max-w-6xl mx-auto px-5 py-14">
-  <h2 class="font-head text-3xl font-extrabold text-center">Theo dõi tiến trình riêng tư, theo lựa chọn của bạn</h2>
-  <div class="mt-8 grid md:grid-cols-3 gap-5">
-    {% for title, body, icon in (('Tự ghi nhận', 'Thành viên chủ động nhập số đo và xem lịch sử của mình.', 'edit_note'), ('Chia sẻ có kiểm soát', 'Chỉ Coach phụ trách được xem dữ liệu khi thành viên bật quyền chia sẻ.', 'shield_person'), ('Tham khảo, không chẩn đoán', 'Các chỉ số và gợi ý không thay thế tư vấn y tế.', 'info')) %}
-      <div class="card p-6"><span class="material-symbols-outlined text-primary text-3xl">{{ icon }}</span><h3 class="font-head font-bold mt-3">{{ title }}</h3><p class="text-sm text-muted mt-2">{{ body }}</p></div>
-    {% endfor %}
-  </div></div></section>
-
-<section id="ai" class="max-w-6xl mx-auto px-5 py-14 grid md:grid-cols-2 gap-10 items-center">
-  <div><span class="pill bg-soft text-primary-dark px-3 py-1">Đột phá công nghệ dinh dưỡng</span>
-    <h2 class="mt-3 font-head text-3xl font-extrabold">{{ COMPANY_NAME }} AI Nutrition: thực đơn từ mâm cơm nhà</h2>
-    <ul class="mt-5 space-y-3 text-muted">{% for t in ('Gợi ý món ăn từ danh mục thực phẩm của hệ thống', 'Chỉ tính BMR/TDEE khi bạn tự chọn tham số công thức', 'Gemini chỉ được gọi khi bạn bật AI consent; có gợi ý offline khi tắt hoặc lỗi', 'Gợi ý tham khảo, không chẩn đoán hay thay thế tư vấn chuyên môn') %}
-      <li class="flex gap-2"><span class="material-symbols-outlined text-primary">check_circle</span>{{ t }}</li>{% endfor %}</ul></div>
-  <div class="card p-6"><div class="rounded-2xl bg-soft/60 p-5"><div class="font-head text-xl font-bold">Bạn kiểm soát dữ liệu</div>
-    <div class="mt-2 text-sm text-muted">AI consent và quyền chia sẻ với Coach là hai lựa chọn độc lập. Có thể bỏ qua tham số công thức hoặc rút consent bất cứ lúc nào.</div></div>
-    <a class="btn btn-outline mt-4" href="{{ url_for('public.privacy') }}">Đọc chính sách quyền riêng tư</a></div>
-</section>
-
-<section id="goi" class="bg-white border-y border-line"><div class="max-w-6xl mx-auto px-5 py-14">
-  <h2 class="font-head text-3xl font-extrabold text-center">Chọn gói đồng hành</h2>
-  <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    {% for p in plans %}<div class="card p-5 flex flex-col {{ 'ring-2 ring-primary' if p.code == 'CB3T' }}">
-      <span class="pill bg-soft text-primary-dark self-start">{{ {'gym':'Gym','coach':'Coach 1:1','combo':'Combo'}[p.kind] }}</span>
-      <div class="mt-3 font-head font-bold">{{ p.name }}</div><div class="mt-1 font-head text-2xl font-extrabold">{{ p.price|vnd }}<span class="text-sm font-medium text-muted">đ</span></div>
-      <div class="text-xs text-muted mt-1 flex-1">{{ p.perks }}</div><a href="{{ url_for('auth.register') }}" class="btn btn-ghost mt-4">Chọn gói</a></div>{% endfor %}
-  </div></div></section>
-
-<footer id="coso" class="max-w-6xl mx-auto px-5 py-10 grid md:grid-cols-3 gap-6 text-sm">
-  {% for b in branches %}<div class="flex gap-3"><span class="material-symbols-outlined text-primary">location_on</span><div><div class="font-semibold">{{ b.name }}</div><div class="text-muted">{{ b.address }}</div></div></div>{% endfor %}
-  <div class="md:col-span-3 text-xs text-muted pt-4 border-t border-line">© {{ COMPANY_NAME }} · Hotline {{ SUPPORT_PHONE }} · <a class="underline" href="{{ url_for('public.privacy') }}">Quyền riêng tư</a> · <a class="underline" href="{{ url_for('public.terms') }}">Điều khoản</a> · <a class="underline" href="{{ url_for('public.support') }}">Hỗ trợ</a></div>
 </footer>
+
+{% call ui.modal('booking-modal', 'Đặt lịch tư vấn & trải nghiệm miễn phí') %}
+  <form method="post" action="{{ url_for('public.consultation_submit') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <div><label class="lbl">Họ và tên *</label><input name="full_name" required placeholder="Nguyễn Hoàng Lan" class="input"></div>
+    <div><label class="lbl">Số điện thoại *</label><input name="phone" required placeholder="0909 123 456" class="input"></div>
+    <div><label class="lbl">Cơ sở mong muốn</label><select name="branch_id" class="input">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+    <div><label class="lbl">Nhu cầu quan tâm</label><input name="goal_topic" value="Trải nghiệm buổi tập đầu & đo chỉ số" class="input"></div>
+    <div><label class="lbl">Khung giờ thuận tiện</label><input name="preferred_time" placeholder="Ví dụ: 17:30 hôm nay" class="input"></div>
+    <button type="submit" class="btn btn-primary w-full py-3">Xác Nhận Đặt Lịch</button>
+  </form>
+{% endcall %}
 {% endblock %}

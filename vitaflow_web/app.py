@@ -13,45 +13,46 @@ from security import init_security
 import throttle  # noqa
 
 NAV = {
-    "manager": [("manager.dashboard", "Tổng quan", "grid_view"),
-                ("manager.staff", "Nhân sự & Cơ sở", "badge"),
-                ("manager.members", "Hội viên & Gói tập", "groups"),
-                ("manager.shifts", "Ca tập & Điểm danh", "event_available"),
-                ("manager.communications", "Trao đổi vận hành", "forum"),
-                ("manager.rewards", "Phân hạng & Gia hạn", "workspace_premium"),
-                ("manager.reports", "Kiểm duyệt nội dung", "shield")],
-    "coach": [("coach.dashboard", "Tổng quan", "grid_view"),
-              ("coach.progress", "Tiến độ học viên", "monitoring"),
-              ("coach.checkin", "Ca tập & Quét QR", "qr_code_scanner"),
-              ("coach.nutrition", "Dinh dưỡng AI & Chat", "restaurant_menu"),
-              ("coach.rewards", "Phân hạng & Gifting", "redeem")],
-    "member": [("member.feed", "Bảng tin", "dynamic_feed"),
-               ("member.profile", "Hồ sơ & Độ Body", "accessibility_new"),
-               ("member.schedule", "Lịch ca & Đặt chỗ", "calendar_month"),
-               ("member.nutrition", "AI Coach & Bữa ăn", "nutrition"),
-               ("member.qr", "Mã QR của tôi", "qr_code_2"),
-               ("member.messages", "Tin nhắn", "chat"),
-               ("member.rewards", "Xếp hạng & Ví quà", "emoji_events"),
-               ("member.membership", "Gói tập của tôi", "card_membership"),
-               ("member.shop", "Nạp gói", "add_card")],
+    "manager": [("manager.dashboard", "Tổng Quan Vận Hành", "dashboard"),
+                ("manager.community", "Nhịp Sống & Cộng Đồng", "feed"),
+                ("manager.staff", "Nhân Sự & Thành Viên", "corporate_fare"),
+                ("manager.shifts", "Ca Tập & Giám Sát", "event_available"),
+                ("manager.rewards", "Gói Tập, Nạp & Quà", "payments"),
+                ("manager.communications", "Tin Nhắn & Chuyển Tiếp", "forward_to_inbox")],
+    "coach": [("coach.dashboard", "Tổng Quan & Nhịp Sống", "dashboard"),
+              ("coach.progress", "Học Viên & 1:1", "groups"),
+              ("coach.checkin", "Điểm Danh & QR", "qr_code_scanner"),
+              ("coach.messages", "Tin Nhắn 1:1", "chat_bubble"),
+              ("coach.rewards", "Thưởng & Hồ Sơ", "workspace_premium")],
+    "member": [("member.feed", "Nhịp Sống", "feed"),
+               ("member.ai_suggest", "AI Gợi Ý", "auto_awesome"),
+               ("member.training", "Lịch Tập", "fitness_center"),
+               ("member.nutrition", "Dinh Dưỡng", "nutrition"),
+               ("member.schedule", "Lịch Ca & Đặt Chỗ", "calendar_month"),
+               ("member.qr", "QR Vào Phòng", "qr_code_scanner"),
+               ("member.messages", "Nhóm Chat", "chat_bubble"),
+               ("member.rewards", "Quà & Thứ Hạng", "workspace_premium"),
+               ("member.membership", "Gói Tập & Dịch Vụ", "card_membership"),
+               ("member.profile", "Hồ Sơ", "person")],
 }
 NAV_MOBILE = {  # (endpoint khớp, nhãn, icon, nút giữa nổi bật)
-    "manager": [(("manager.dashboard",), "Tổng Quan", "grid_view", False),
-                (("manager.staff",), "Nhân Sự", "badge", False),
-                (("manager.members",), "Hội Viên", "groups", False),
-                (("manager.shifts",), "Ca Tập", "event_available", False),
-                (("manager.communications", "manager.rewards"), "Chat & Quà", "forum", False)],
-    "coach": [(("coach.dashboard",), "Tổng Quan", "grid_view", False),
-              (("coach.progress",), "Học Viên", "groups", False),
+    "manager": [(("manager.dashboard",), "Tổng quan", "dashboard", False),
+                (("manager.community", "manager.reports"), "Nhịp sống", "feed", False),
+                (("manager.staff", "manager.members"), "Nhân sự", "corporate_fare", False),
+                (("manager.shifts",), "Ca tập", "event_available", False),
+                (("manager.rewards",), "Gói & Quà", "payments", False),
+                (("manager.communications",), "Escalate", "forward_to_inbox", False)],
+    "coach": [(("coach.dashboard",), "Tổng Quan", "dashboard", False),
+              (("coach.progress", "coach.nutrition", "coach.training"), "Học Viên", "groups", False),
               (("coach.checkin",), "Quét QR", "qr_code_scanner", True),
-              (("coach.nutrition",), "Chat & AI", "smart_toy", False),
-              (("coach.rewards",), "Thưởng Rank", "emoji_events", False)],
-    "member": [(("member.feed",), "Bảng Tin", "dynamic_feed", False),
+              (("coach.messages",), "Chat 1:1", "chat_bubble", False),
+              (("coach.rewards",), "Thưởng & HS", "workspace_premium", False)],
+    "member": [(("member.feed", "member.messages"), "Nhịp Sống", "newspaper", False),
                (("member.schedule",), "Lịch Ca", "calendar_month", False),
                (("member.qr", "member.shift_checkin"), "Quét QR", "qr_code_scanner", True),
-               (("member.nutrition",), "AI Coach", "nutrition", False),
-               (("member.profile", "member.rewards", "member.membership", "member.shop", "member.order", "member.messages"),
-                "Hồ Sơ & Nạp", "account_circle", False)],
+               (("member.ai_suggest", "member.training", "member.nutrition"), "AI Gợi Ý", "auto_awesome", False),
+               (("member.membership", "member.shop", "member.order", "member.profile", "member.rewards"),
+                "Gói & Hồ Sơ", "account_balance_wallet", False)],
 }
 ROLE_LABEL = {"manager": "Quản lý", "coach": "Huấn luyện viên", "member": "Thành viên"}
 
@@ -103,7 +104,7 @@ def create_app(config=None):
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
-    migrate.init_app(app, db, render_as_batch=True, compare_type=True)
+    migrate.init_app(app, db, directory=str(BASE_DIR / "migrations"), render_as_batch=True, compare_type=True)
     login_manager.init_app(app)
     init_security(app)
 
@@ -151,12 +152,18 @@ def create_app(config=None):
             if can_access_message(current_user, message):
                 return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
-        if current_user.role == "manager" and (has_health_reference or posts):
+        if current_user.role == "manager" and has_health_reference:
             abort(403)
-        if current_user.role == "member" and posts:
+        if avatars and not has_health_reference:
             return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
-        if avatars and not has_health_reference and not posts:
-            return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+        if posts and not has_health_reference:
+            if current_user.role in ("member", "coach"):
+                return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+            if current_user.role == "manager":
+                public_posts = [p for p in posts if p.kind != "meal"]
+                if public_posts:
+                    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+                abort(403)
         abort(404)
 
     app.before_request(apply_view_param)
@@ -190,10 +197,16 @@ def create_app(config=None):
                 )
             ctx["notes_unread"] = notes_unread_query.count()
             ctx["branches"] = Branch.query.order_by(Branch.id).all()
+            if me.role == "manager":
+                from models import ConsultationLead, Escalation
+                ctx["open_escalations"] = (
+                    Escalation.query.filter(Escalation.status.in_(["open", "in_progress"])).count()
+                    + ConsultationLead.query.filter_by(status="new").count()
+                )
+            elif me.role == "member":
+                ctx["me_rank"] = services.rank_info(me)
             if ctx["is_mobile"]:
                 ctx["nav_mobile"] = NAV_MOBILE.get(me.role, [])
-                if me.role == "member":
-                    ctx["me_rank"] = services.rank_info(me)
         return ctx
 
     from blueprints.api import bp as api_bp

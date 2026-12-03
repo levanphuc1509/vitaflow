@@ -17,8 +17,8 @@ from werkzeug.exceptions import HTTPException
 
 from api_guard import api_login_required, json_error, json_http_error
 from extensions import db
-from models import DeviceToken, Message, Notification, Shift, User, UserBlock
-from services import (can_chat, can_group, message_channel_filter, notify, serialize_message, thread_filter)
+from models import DeviceToken, Message, Notification, Post, PostComment, PostLike, Shift, User, UserBlock
+from services import (can_chat, can_group, member_token, message_channel_filter, notify, qr_svg, serialize_message, thread_filter)
 from throttle import rate_limit
 from utils import save_image
 
@@ -144,3 +144,50 @@ def device_unregister():
     DeviceToken.query.filter_by(token=token, user_id=current_user.id).delete()   # chỉ xoá token của chính mình
     db.session.commit()
     return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- Bảng tin cộng đồng dùng chung (3 vai trò)
+@bp.post("/feed/<int:pid>/like")
+@api_login_required()
+def feed_like(pid):
+    p = db.session.get(Post, pid) or abort(404)
+    if current_user.role == "manager" and p.kind == "meal":
+        abort(403)
+    like = PostLike.query.filter_by(post_id=pid, user_id=current_user.id).first()
+    if like:
+        db.session.delete(like)
+        state = False
+    else:
+        db.session.add(PostLike(post_id=pid, user_id=current_user.id))
+        state = True
+        if p.user_id != current_user.id:
+            target_url = "/app/" if p.user.role == "member" else ("/coach/" if p.user.role == "coach" else "/manager/community")
+            notify(p.user_id, f"{current_user.full_name} đã thả tim bài viết của bạn", target_url, "favorite")
+    db.session.commit()
+    return jsonify(ok=True, liked=state, count=PostLike.query.filter_by(post_id=pid).count())
+
+
+@bp.post("/feed/<int:pid>/comment")
+@api_login_required()
+def feed_comment(pid):
+    p = db.session.get(Post, pid) or abort(404)
+    if current_user.role == "manager" and p.kind == "meal":
+        abort(403)
+    body = (request.form.get("body") or "").strip()[:500]
+    if not body:
+        return json_error(400, "Bình luận không được để trống.")
+    c = PostComment(post_id=pid, user_id=current_user.id, body=body)
+    db.session.add(c)
+    if p.user_id != current_user.id:
+        target_url = "/app/" if p.user.role == "member" else ("/coach/" if p.user.role == "coach" else "/manager/community")
+        notify(p.user_id, f"{current_user.full_name} đã bình luận bài viết của bạn", target_url, "chat_bubble")
+    db.session.commit()
+    return jsonify(ok=True, id=c.id, author=current_user.full_name, body=c.body)
+
+
+# ---------------------------------------------------------------- Làm mới mã QR chống chụp màn hình
+@bp.get("/member/qr-refresh")
+@api_login_required(roles=("member",))
+def member_qr_refresh():
+    tok = member_token(current_user)
+    return jsonify(ok=True, token=tok, svg=qr_svg(tok, scale=7), ttl=30)

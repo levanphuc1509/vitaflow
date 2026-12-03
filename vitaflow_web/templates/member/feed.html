@@ -1,67 +1,224 @@
 {% extends "layout.html" %}
-{% block title %}Bảng tin{% endblock %}
-{% block page_title %}Bảng tin cộng đồng{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Nhịp Sống Cộng Đồng{% endblock %}
+{% block page_title %}Nhịp Sống &amp; Khoảnh Khắc Hội Viên{% endblock %}
 {% block content %}
-<div class="grid xl:grid-cols-[1fr_340px] gap-6 max-w-6xl mx-auto">
-  <div class="space-y-5 min-w-0">
-    <form method="post" action="{{ url_for('member.post_create') }}" enctype="multipart/form-data" class="card p-4">
-      {{ ui.csrf() }}
-      <div class="flex gap-3">{{ ui.avatar(current_user, 44) }}<textarea name="body" rows="2" maxlength="1500" class="input !border-0 !shadow-none resize-none" placeholder="Hôm nay bạn tập thế nào, {{ current_user.first_name }}? Chia sẻ check-in hoặc mâm cơm nhé…"></textarea></div>
-      <div class="mt-3 flex flex-wrap items-center gap-2 pt-3 border-t border-line">
-        <select name="kind" class="input !w-auto !py-1.5 text-sm"><option value="checkin">📍 Check-in phòng tập</option><option value="meal">🥗 Khoe mâm cơm AI</option><option value="general">💬 Chia sẻ</option></select>
-        <label class="btn btn-ghost btn-sm cursor-pointer"><span class="material-symbols-outlined text-[18px]">add_photo_alternate</span><span id="post-file-name">Thêm ảnh</span><input type="file" name="image" accept="image/*" class="hidden" onchange="document.getElementById('post-file-name').textContent=this.files[0]?this.files[0].name.slice(0,18):'Thêm ảnh'"></label>
-        <button class="btn btn-primary btn-sm ml-auto">Đăng bài</button></div>
-    </form>
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Stitch Sanctuary Greeting Banner -->
+  <section class="card p-6 bg-gradient-to-r from-[#ffd9e4]/60 via-white to-[#e9ddff]/55 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill bg-soft text-primary-dark">✨ LỜI CHÀO HÔM NAY</span>
+        <span class="text-xs text-muted font-medium">{{ today().strftime('%d/%m/%Y') }}{% if current_user.branch %} · {{ current_user.branch.name }}{% endif %}</span>
+      </div>
+      <h2 class="font-head text-2xl font-extrabold text-ink">
+        Chào {{ current_user.first_name }}! Chúc bạn ngày tập tràn đầy năng lượng 🌸
+      </h2>
+      <p class="text-sm text-muted">
+        {% if cur %}Ca hiện tại: <strong class="text-ink">{{ cur.name }} ({{ cur.start.strftime('%H:%M') }}–{{ cur.end.strftime('%H:%M') }})</strong>
+        {% else %}Hãy đặt lịch ca tập phù hợp hôm nay{% endif %}
+        {% if current_user.coach %} · Đồng hành cùng <span class="text-primary-dark font-bold">Coach {{ current_user.coach.full_name }}</span>{% endif %}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 shrink-0">
+      <div class="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white/90 border border-line/70 shadow-sm">
+        <div class="w-10 h-10 rounded-full bg-soft text-primary-dark grid place-items-center">
+          <span class="material-symbols-outlined text-[24px]" style="font-variation-settings:'FILL' 1">local_fire_department</span>
+        </div>
+        <div>
+          <div class="font-head text-lg font-extrabold text-primary-dark leading-none">{{ current_user.streak or 0 }} ngày liên tục</div>
+          <div class="text-[11px] text-muted mt-0.5">Kỷ lục: {{ current_user.best_streak or 0 }} ngày</div>
+        </div>
+      </div>
+      <a href="{{ url_for('member.qr') }}" class="btn btn-primary shadow-md">
+        <span class="material-symbols-outlined text-[20px]">qr_code_scanner</span>
+        <span>{{ 'Đã Check-in Hôm Nay' if today_ck else 'Mở QR Check-in Nhanh' }}</span>
+      </a>
+    </div>
+  </section>
 
-    {% for p in posts %}
-    <article id="post-{{ p.id }}" class="card p-5">
-      <div class="flex items-center gap-3">{{ ui.avatar(p.user, 44) }}
-        <div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="font-semibold">{{ p.user.full_name }}</span>{{ ui.rank_badge(ranks[p.user_id]) }}
-          {% if p.kind == 'checkin' %}<span class="pill bg-emerald-100 text-emerald-700">Check-in</span>{% elif p.kind == 'meal' %}<span class="pill bg-lime-100 text-lime-700">Mâm cơm</span>{% elif p.kind == 'invite' %}<span class="pill bg-violet-100 text-violet-700">Rủ bạn tập</span>{% endif %}</div>
-          <div class="text-xs text-muted">{{ p.created_at|time_ago }}</div></div>
-        {% if p.user_id == current_user.id %}<form method="post" action="{{ url_for('member.post_delete', pid=p.id) }}">{{ ui.csrf() }}<button class="icon-btn" data-confirm="Xoá bài viết này?" aria-label="Xoá"><span class="material-symbols-outlined text-[20px]">delete</span></button></form>{% else %}<button class="icon-btn" data-report-post="{{ p.id }}" title="Báo cáo bài viết" aria-label="Báo cáo"><span class="material-symbols-outlined text-[20px]">flag</span></button><button class="icon-btn" data-block-user="{{ p.user_id }}" data-name="{{ p.user.first_name }}" title="Chặn người dùng" aria-label="Chặn"><span class="material-symbols-outlined text-[20px]">block</span></button>{% endif %}
+  <!-- 2-Column Stitch Feed Layout -->
+  <div class="grid lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Composer & Voluntary Community Feed (8 cols) -->
+    <div class="lg:col-span-8 space-y-5 min-w-0">
+      <!-- Post Composer -->
+      <form method="post" action="{{ url_for('member.post_create') }}" enctype="multipart/form-data" class="card p-5 space-y-3">
+        {{ ui.csrf() }}
+        <div class="flex items-start gap-3">
+          {{ ui.avatar(current_user, 44) }}
+          <div class="flex-1 space-y-3">
+            <textarea name="body" rows="2" placeholder="Chia sẻ tự nguyện khoảnh khắc tập luyện, check-in hoặc động lực hôm nay cùng hội chị em..." class="input !bg-surf-low resize-none"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="btn btn-ghost btn-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">add_photo_alternate</span>
+                  <span>Tải ảnh</span>
+                  <input type="file" name="image" accept="image/*" class="hidden" onchange="document.getElementById('feed-img-name').textContent=this.files[0]?this.files[0].name:''">
+                </label>
+                <select name="kind" class="input !w-auto !py-1.5 text-xs font-semibold">
+                  <option value="checkin">✨ Check-in buổi tập</option>
+                  <option value="general">💬 Khoảnh khắc chung</option>
+                  <option value="meal">🥗 Bữa ăn lành mạnh</option>
+                </select>
+                <span id="feed-img-name" class="text-xs text-muted truncate max-w-[160px]"></span>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm px-5">Đăng ngay</button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Feed Posts -->
+      {% for p in posts %}
+      <article id="post-{{ p.id }}" class="card p-5 space-y-3.5 {{ 'ring-2 ring-primary/30 bg-gradient-to-br from-white to-soft/25' if p.kind in ('notice', 'event') }}">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            {{ ui.avatar(p.user, 44) }}
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-head font-bold text-sm text-ink truncate">{{ p.user.full_name }}</span>
+                {% if p.user.role == 'manager' %}
+                  <span class="pill bg-emerald-100 text-emerald-800">Ban Quản Lý</span>
+                {% elif p.user.role == 'coach' %}
+                  <span class="pill bg-orange-100 text-orange-800">Coach</span>
+                {% else %}
+                  {{ ui.rank_badge(ranks.get(p.user_id, 'Bronze')) }}
+                {% endif %}
+                {% if p.kind == 'event' %}<span class="pill bg-purple-100 text-purple-800">📅 Sự kiện CLB</span>
+                {% elif p.kind == 'notice' %}<span class="pill bg-amber-100 text-amber-800">📢 Thông báo</span>
+                {% elif p.kind == 'praise' %}<span class="pill bg-rose-100 text-rose-800">🌟 Vinh danh</span>{% endif %}
+              </div>
+              <div class="text-xs text-muted mt-0.5">{{ p.created_at|time_ago }}{% if p.user.branch %} · {{ p.user.branch.name }}{% endif %}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1">
+            {% if p.user_id == current_user.id %}
+              <form method="post" action="{{ url_for('member.post_delete', pid=p.id) }}">
+                {{ ui.csrf() }}
+                <button class="icon-btn text-muted hover:text-rose-600" data-confirm="Xoá bài viết này?" title="Xoá bài"><span class="material-symbols-outlined text-[18px]">delete</span></button>
+              </form>
+            {% else %}
+              <button type="button" data-report-post="{{ p.id }}" class="icon-btn text-muted" title="Báo cáo bài viết"><span class="material-symbols-outlined text-[18px]">flag</span></button>
+              {% if p.user.role == 'member' %}
+                <button type="button" data-block-user="{{ p.user_id }}" data-name="{{ p.user.full_name }}" class="icon-btn text-muted" title="Chặn người dùng"><span class="material-symbols-outlined text-[18px]">block</span></button>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+
+        {% if p.event_title %}
+        <div class="p-3.5 rounded-2xl bg-soft/60 border border-primary/20">
+          <div class="font-head font-extrabold text-base text-primary-dark">{{ p.event_title }}</div>
+          {% if p.event_date %}<div class="text-xs font-semibold text-muted mt-0.5">⏰ {{ p.event_date }}</div>{% endif %}
+        </div>
+        {% endif %}
+
+        {% if p.body %}<p class="text-sm leading-relaxed whitespace-pre-line text-ink">{{ p.body }}</p>{% endif %}
+        {% if p.image_url %}
+          <div class="rounded-2xl overflow-hidden bg-surf-low border border-line/50">
+            <img src="{{ p.image_url }}" alt="Ảnh bài viết" class="w-full max-h-[420px] object-cover">
+          </div>
+        {% endif %}
+
+        <div class="pt-2 border-t border-line/60 flex items-center gap-4 text-xs font-semibold">
+          <button type="button" data-like="{{ p.id }}" class="inline-flex items-center gap-1.5 py-1 {{ 'text-rose-600' if p.id in liked else 'text-muted hover:text-rose-600' }}">
+            <span class="material-symbols-outlined text-[19px]" style="font-variation-settings:'FILL' {{ 1 if p.id in liked else 0 }}">favorite</span>
+            <span class="like-count">{{ p.likes|length }}</span> Thả tim
+          </button>
+          <span class="inline-flex items-center gap-1.5 text-muted">
+            <span class="material-symbols-outlined text-[18px]">chat_bubble</span>{{ p.comments|length }} Bình luận
+          </span>
+        </div>
+
+        {% if p.comments %}
+        <div class="space-y-2 pt-1">
+          {% for c in p.comments[-4:] if c.user_id not in blocked %}
+          <div class="flex items-start gap-2.5 text-xs bg-surf-low rounded-2xl px-3.5 py-2.5">
+            <div class="flex-1"><strong class="font-bold text-ink">{{ c.user.full_name }}:</strong> {{ c.body }}</div>
+            {% if c.user_id != current_user.id %}
+              <button type="button" data-report-comment="{{ c.id }}" class="text-muted hover:text-rose-600" title="Báo cáo bình luận"><span class="material-symbols-outlined text-[14px]">flag</span></button>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('member.post_comment', pid=p.id) }}" class="flex items-center gap-2">
+          {{ ui.csrf() }}
+          <input name="body" required maxlength="500" placeholder="Viết lời động viên..." class="input !py-2 text-xs">
+          <button type="submit" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">send</span></button>
+        </form>
+      </article>
+      {% else %}
+        <div class="card">{{ ui.empty('dynamic_feed', 'Hãy là người đầu tiên chia sẻ năng lượng tích cực hôm nay!') }}</div>
+      {% endfor %}
+    </div>
+
+    <!-- Right Sidebar Widgets (4 cols) -->
+    <div class="lg:col-span-4 space-y-5">
+      <!-- Upcoming Club Events -->
+      {% if events %}
+      <div class="card p-5 space-y-3">
+        <h3 class="font-head font-bold text-base flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary">celebration</span>Hoạt Động &amp; Workshop Sắp Tới
+        </h3>
+        {% for ev in events %}
+        <div class="p-3 rounded-2xl bg-surf-low border border-line/60 space-y-1">
+          <div class="font-head font-bold text-sm text-primary-dark">{{ ev.event_title or 'Sự kiện CLB' }}</div>
+          {% if ev.event_date %}<div class="text-xs font-semibold text-muted">{{ ev.event_date }}</div>{% endif %}
+          {% if ev.body %}<p class="text-xs text-ink line-clamp-2">{{ ev.body }}</p>{% endif %}
+        </div>
+        {% endfor %}
       </div>
-      {% if p.body %}<p class="mt-3 whitespace-pre-line text-[15px]">{{ p.body }}</p>{% endif %}
-      {% if p.image_url %}<img src="{{ p.image_url }}" alt="" class="mt-3 rounded-2xl w-full max-h-[480px] object-cover">{% endif %}
-      {% if p.kind == 'invite' and p.user_id != current_user.id %}<a href="{{ url_for('member.schedule') }}" class="btn btn-ghost btn-sm mt-3"><span class="material-symbols-outlined text-[18px]">event_available</span>Tham gia cùng bạn ấy</a>{% endif %}
-      <div class="mt-3 pt-3 border-t border-line flex items-center gap-4 text-sm">
-        <button class="flex items-center gap-1.5 font-semibold like-btn {{ 'text-rose-600' if p.id in liked else 'text-muted' }}" data-like="{{ p.id }}"><span class="material-symbols-outlined text-[22px]" style="font-variation-settings:'FILL' {{ 1 if p.id in liked else 0 }}">favorite</span><span class="like-count">{{ p.likes|length }}</span></button>
-        <span class="flex items-center gap-1.5 text-muted"><span class="material-symbols-outlined text-[22px]">chat_bubble</span>{{ p.comments|length }}</span>
+      {% endif %}
+
+      <!-- Water Tracker -->
+      <div class="card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-head font-bold text-base flex items-center gap-2">
+            <span class="material-symbols-outlined text-sky-500">water_drop</span>Nhật ký uống nước
+          </h3>
+          <span class="text-xs font-extrabold text-primary-dark"><span id="water-ml">{{ water }}</span> / {{ goal }}ml</span>
+        </div>
+        <div class="h-2.5 rounded-full bg-surf-low overflow-hidden">
+          <div id="water-bar" class="h-full bg-gradient-to-r from-sky-400 to-primary rounded-full transition-all" style="width:{{ [100, (water / goal * 100)|round]|min }}%"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-water="250" class="btn btn-ghost btn-sm">+1 Ly (250ml)</button>
+          <button type="button" data-water="-250" class="btn btn-outline btn-sm">-250ml</button>
+        </div>
       </div>
-      {% for c in p.comments if c.user_id not in blocked %}<div class="mt-3 flex gap-2">{{ ui.avatar(c.user, 30) }}<div class="bg-soft/60 rounded-2xl px-3 py-1.5 text-sm"><b>{{ c.user.first_name }}</b> {{ c.body }}</div>{% if c.user_id != current_user.id %}<button class="icon-btn !w-7 !h-7 self-center text-muted" data-report-comment="{{ c.id }}" title="Báo cáo bình luận" aria-label="Báo cáo bình luận"><span class="material-symbols-outlined text-[16px]">flag</span></button>{% endif %}</div>{% endfor %}
-      <form method="post" action="{{ url_for('member.post_comment', pid=p.id) }}" class="mt-3 flex gap-2">{{ ui.csrf() }}<input name="body" maxlength="500" class="input !py-1.5" placeholder="Viết bình luận…" required><button class="btn btn-ghost btn-sm" aria-label="Gửi"><span class="material-symbols-outlined text-[18px]">send</span></button></form>
-    </article>
-    {% else %}<div class="card">{{ ui.empty('dynamic_feed', 'Chưa có bài viết nào. Hãy là người đầu tiên chia sẻ!') }}</div>{% endfor %}
+
+      <!-- Red-Day / Sanctuary Mode Switch -->
+      <div class="card p-5 flex items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="font-head font-bold text-sm flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-primary text-[18px]">spa</span>Chế độ nghỉ giữ Streak
+          </div>
+          <p class="text-xs text-muted">Bảo vệ chuỗi ngày tập tối đa 14 ngày khi cần nghỉ phục hồi.</p>
+        </div>
+        <button type="button" id="period" aria-label="Bật/tắt chế độ nghỉ giữ streak" class="w-12 h-7 rounded-full transition relative shrink-0 {{ 'bg-primary-dark' if current_user.period_mode else 'bg-slate-300' }}">
+          <span class="absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all {{ 'left-[22px]' if current_user.period_mode else 'left-0.5' }}"></span>
+        </button>
+      </div>
+
+      <!-- Invite Workout Buddy -->
+      {% if shifts %}
+      <form method="post" action="{{ url_for('member.invite') }}" class="card p-5 space-y-3 bg-gradient-to-br from-white to-soft/35">
+        {{ ui.csrf() }}
+        <h3 class="font-head font-bold text-base flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary">group_add</span>Rủ bạn đi tập hôm nay
+        </h3>
+        <select name="shift_id" class="input text-xs">
+          {% for s in shifts %}<option value="{{ s.id }}">{{ s.label }} {{ '· ' ~ s.title if s.title }}</option>{% endfor %}
+        </select>
+        <input name="message" placeholder="Ai tập ca này cùng mình không nè? 💪" class="input text-xs">
+        <button type="submit" class="btn btn-primary btn-sm w-full">Đăng lời mời lên Nhịp Sống</button>
+      </form>
+      {% endif %}
+    </div>
   </div>
-
-  <aside class="space-y-4">
-    <div class="card p-5 bg-gradient-to-br from-primary/15 to-accent/20 border-0">
-      <div class="flex items-center justify-between"><div><div class="text-xs text-muted">Chuỗi chuyên cần</div>
-        <div class="font-head text-4xl font-extrabold flex items-center gap-1"><span class="material-symbols-outlined text-orange-500 text-4xl" style="font-variation-settings:'FILL' 1">local_fire_department</span><span id="streak-n">{{ current_user.streak or 0 }}</span><span class="text-base font-semibold text-muted">ngày</span></div></div>{{ ui.rank_badge(my_rank.name) }}</div>
-      <div class="mt-3 text-xs text-muted">{{ my_rank.score }} điểm · {{ my_rank.sessions }} buổi trong 30 ngày</div>
-      <div class="mt-3 flex items-center justify-between rounded-xl bg-white/80 p-3"><div><div class="text-sm font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-primary-dark">pause_circle</span>Chế độ nghỉ giữ streak</div><div class="text-[11px] text-muted">Bảo vệ streak khi nghỉ tập</div></div>
-        <button id="period" role="switch" aria-checked="{{ 'true' if current_user.period_mode else 'false' }}" class="w-12 h-7 rounded-full transition relative {{ 'bg-primary-dark' if current_user.period_mode else 'bg-slate-300' }}"><span class="absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all {{ 'left-[22px]' if current_user.period_mode else 'left-0.5' }}"></span></button></div>
-    </div>
-
-    <div class="card p-5">
-      <div class="flex items-center justify-between"><h3 class="font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-sky-500">water_drop</span>Nước uống hôm nay</h3><span class="text-sm font-semibold"><span id="water-ml">{{ water }}</span>/{{ goal }}ml</span></div>
-      <div class="mt-3 h-3 rounded-full bg-sky-100 overflow-hidden"><div id="water-bar" class="h-full bg-sky-400 rounded-full transition-all" style="width:{{ [100, (water / goal * 100)|round]|min }}%"></div></div>
-      <div class="mt-3 grid grid-cols-3 gap-2"><button class="btn btn-outline btn-sm" data-water="-250">−250</button><button class="btn btn-ghost btn-sm" data-water="250">+250ml</button><button class="btn btn-ghost btn-sm" data-water="500">+500ml</button></div>
-    </div>
-
-    <div class="card p-5">
-      <h3 class="font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-primary">group_add</span>Rủ bạn tập cùng</h3>
-      <p class="text-sm text-muted mt-1">Đăng lời mời để chị em cùng tham gia ca tập.</p>
-      <button class="btn btn-primary w-full mt-3" data-modal-open="m-invite">Tạo lời mời</button>
-      {% if cur %}<div class="mt-3 text-xs rounded-xl bg-soft/60 p-3"><span class="live-dot"></span> Đang diễn ra: <b>{{ cur.name }}</b> {{ cur.start.strftime('%H:%M') }}-{{ cur.end.strftime('%H:%M') }}</div>{% endif %}
-    </div>
-  </aside>
 </div>
-{% call ui.modal('m-invite', 'Rủ bạn tập cùng') %}
-  <form method="post" action="{{ url_for('member.invite') }}" class="space-y-3">{{ ui.csrf() }}
-    <div><label class="lbl">Chọn ca</label><select name="shift_id" class="input">{% for s in shifts %}<option value="{{ s.id }}">{{ s.name }} · {{ s.start.strftime('%H:%M') }}-{{ s.end.strftime('%H:%M') }} · {{ s.title }}</option>{% endfor %}</select></div>
-    <div><label class="lbl">Lời nhắn</label><input name="message" class="input" maxlength="200" value="Ai tập cùng mình không nè? 💪"></div>
-    <button class="btn btn-primary w-full">Đăng lời mời</button></form>
-{% endcall %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/feed.js') }}"></script>{% endblock %}

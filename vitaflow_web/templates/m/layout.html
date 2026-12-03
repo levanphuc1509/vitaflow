@@ -6,36 +6,53 @@
   {% if back_url %}<a href="{{ back_url }}" class="icon-btn -ml-2" aria-label="Quay lại"><span class="material-symbols-outlined">arrow_back</span></a>{% endif %}
   <div class="min-w-0 flex-1">
     {% if current_user.role == 'manager' %}
-      <div class="text-[10px] font-extrabold tracking-[.18em] text-primary-dark uppercase leading-none">Quản lý cấp cao</div>
+      <div class="text-[10px] font-extrabold tracking-[.16em] text-primary-dark uppercase leading-none">VitaFlow · Quản lý</div>
       <form method="get" action="{{ request.path }}" class="flex items-center gap-1 mt-0.5">
-        <select name="branch" onchange="this.form.submit()" class="bg-transparent font-head font-bold text-[15px] outline-none max-w-[60vw] truncate">
-          <option value="0">Tất cả cơ sở</option>{% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if (sel_branch or session.get('branch')) == b.id }}>{{ b.name }}</option>{% endfor %}
-        </select></form>
+        <span class="material-symbols-outlined text-primary text-[16px]">location_on</span>
+        <select name="branch" onchange="this.form.submit()" class="bg-transparent font-head font-bold text-[14px] outline-none max-w-[54vw] truncate">
+          <option value="0">Tất cả cơ sở</option>
+          {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if (sel_branch or session.get('branch')) == b.id }}>{{ b.name }}</option>{% endfor %}
+        </select>
+      </form>
     {% elif current_user.role == 'coach' %}
-      <div class="text-[10px] font-extrabold tracking-[.14em] text-primary-dark uppercase leading-none truncate">{{ current_user.specialty or 'Huấn luyện viên' }}</div>
+      <div class="text-[10px] font-extrabold tracking-[.14em] text-primary-dark uppercase leading-none truncate">COACH · {{ current_user.coach_code or current_user.specialty or 'HLV' }}</div>
       <div class="font-head font-bold text-[15px] truncate mt-0.5">{{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</div>
     {% else %}
-      <div class="flex items-center gap-2"><span class="material-symbols-outlined text-primary-dark text-[20px]">location_on</span>
-        <span class="font-head font-bold text-[15px] truncate">{{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</span>
-        {% if me_rank %}{{ ui.rank_badge(me_rank.name) }}{% endif %}</div>
+      <div class="flex items-center gap-1.5">
+        <span class="material-symbols-outlined text-primary-dark text-[18px]">location_on</span>
+        <span class="font-head font-bold text-[14px] truncate max-w-[38vw]">{{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</span>
+        {% if me_rank %}{{ ui.rank_badge(me_rank.name) }}{% endif %}
+      </div>
     {% endif %}
   </div>
   {% if current_user.role == 'member' %}
-    <a href="{{ url_for('member.messages') }}" class="icon-btn relative" aria-label="Tin nhắn"><span class="material-symbols-outlined">chat</span>{% if unread_msgs %}<span class="badge-dot absolute -top-0.5 -right-0.5">{{ unread_msgs }}</span>{% endif %}</a>{% endif %}
-  <button class="icon-btn relative" data-modal-open="m-notes" data-mark-read aria-label="Thông báo"><span class="material-symbols-outlined">notifications</span>{% if notes_unread %}<span class="badge-dot absolute -top-0.5 -right-0.5" data-notes-badge>{{ notes_unread }}</span>{% endif %}</button>
-  <button data-modal-open="m-me" aria-label="Tài khoản" class="rounded-full ring-2 ring-primary/40">{{ ui.avatar(current_user, 36) }}</button>
+    <a href="{{ url_for('member.messages') }}" class="icon-btn relative" aria-label="Tin nhắn">
+      <span class="material-symbols-outlined">chat_bubble</span>
+      {% if unread_msgs %}<span class="badge-dot absolute -top-0.5 -right-0.5">{{ unread_msgs }}</span>{% endif %}
+    </a>
+  {% endif %}
+  <button class="icon-btn relative" data-modal-open="m-notes" data-mark-read aria-label="Thông báo">
+    <span class="material-symbols-outlined">notifications</span>
+    {% if notes_unread %}<span class="badge-dot absolute -top-0.5 -right-0.5" data-notes-badge>{{ notes_unread }}</span>{% endif %}
+  </button>
+  <button data-modal-open="m-me" aria-label="Tài khoản" class="rounded-full ring-2 ring-primary/40">{{ ui.avatar(current_user, 34) }}</button>
 </header>
 {% endif %}
 
 <main class="m-main {{ 'bare' if bare }}">{% block content %}{% endblock %}</main>
 
 {% if not bare and not nav_hidden %}
-<nav class="m-nav" aria-label="Điều hướng chính">
+<nav class="m-nav" style="--nav-cols:{{ nav_mobile|length }}" aria-label="Điều hướng chính">
   {% for eps, label, icon, center in nav_mobile %}
     <a href="{{ url_for(eps[0]) }}" class="{{ 'on' if request.endpoint in eps }} {{ 'center' if center }}">
-      {% if center %}<span class="fab"><span class="material-symbols-outlined text-[28px]">{{ icon }}</span></span>{% else %}<span class="material-symbols-outlined text-[24px]">{{ icon }}</span>{% endif %}
+      {% if center %}
+        <span class="fab"><span class="material-symbols-outlined text-[26px]">{{ icon }}</span></span>
+      {% else %}
+        <span class="material-symbols-outlined text-[22px]">{{ icon }}</span>
+      {% endif %}
       <span>{{ label }}</span>
-      {% if eps[0] in ('coach.nutrition', 'manager.communications') and unread_msgs %}<span class="badge-dot absolute top-0 right-[20%]">{{ unread_msgs }}</span>{% endif %}
+      {% if eps[0] == 'coach.messages' and unread_msgs %}<span class="badge-dot absolute top-0 right-[18%]">{{ unread_msgs }}</span>{% endif %}
+      {% if eps[0] == 'manager.communications' and (open_escalations or unread_msgs) %}<span class="badge-dot absolute top-0 right-[14%]">{{ open_escalations or unread_msgs }}</span>{% endif %}
     </a>
   {% endfor %}
 </nav>
@@ -43,15 +60,37 @@
 
 {% if not bare %}
 {% call ui.modal('m-notes', 'Thông báo') %}
-  <div class="space-y-1 -mx-2">{% for n in notes %}<a href="{{ n.url or '#' }}" class="flex gap-3 p-3 rounded-2xl {{ '' if n.read else 'bg-soft/60' }}">
-    <span class="material-symbols-outlined text-primary-dark">{{ n.icon or 'notifications' }}</span>
-    <span class="text-sm flex-1">{{ n.text }}<span class="block text-xs text-muted mt-0.5">{{ n.created_at|time_ago }}</span></span></a>
-  {% else %}{{ ui.empty('notifications_off', 'Chưa có thông báo nào.') }}{% endfor %}</div>
+  <div class="space-y-1 -mx-2">
+    {% for n in notes %}
+      <a href="{{ n.url or '#' }}" class="flex gap-3 p-3 rounded-2xl {{ '' if n.read else 'bg-soft/60' }}">
+        <span class="material-symbols-outlined text-primary-dark">{{ n.icon or 'notifications' }}</span>
+        <span class="text-sm flex-1">{{ n.text }}<span class="block text-xs text-muted mt-0.5">{{ n.created_at|time_ago }}</span></span>
+      </a>
+    {% else %}{{ ui.empty('notifications_off', 'Chưa có thông báo nào.') }}{% endfor %}
+  </div>
 {% endcall %}
-{% call ui.modal('m-me', 'Tài khoản') %}
-  <div class="flex items-center gap-3">{{ ui.avatar(current_user, 52) }}<div class="min-w-0"><div class="font-head font-bold truncate">{{ current_user.full_name }}</div>
-    <div class="text-sm text-muted truncate">{{ ROLE_LABEL[current_user.role] }}{{ ' · ' ~ current_user.member_code if current_user.member_code }}</div></div></div>
-  <div class="mt-4 grid gap-2">
+{% call ui.modal('m-me', 'Tài khoản & Lối tắt') %}
+  <div class="flex items-center gap-3">
+    {{ ui.avatar(current_user, 52) }}
+    <div class="min-w-0">
+      <div class="font-head font-bold truncate">{{ current_user.full_name }}</div>
+      <div class="text-sm text-muted truncate">{{ ROLE_LABEL[current_user.role] }}{{ ' · ' ~ (current_user.member_code or current_user.coach_code) if (current_user.member_code or current_user.coach_code) }}</div>
+    </div>
+  </div>
+  {% if current_user.role == 'member' %}
+    <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
+      <a href="{{ url_for('member.training') }}" class="btn btn-ghost btn-sm justify-start"><span class="material-symbols-outlined text-[18px]">fitness_center</span>Lịch Tập 7 Ngày</a>
+      <a href="{{ url_for('member.nutrition') }}" class="btn btn-ghost btn-sm justify-start"><span class="material-symbols-outlined text-[18px]">nutrition</span>Dinh Dưỡng AI</a>
+      <a href="{{ url_for('member.rewards') }}" class="btn btn-ghost btn-sm justify-start"><span class="material-symbols-outlined text-[18px]">workspace_premium</span>Quà &amp; Hạng</a>
+      <a href="{{ url_for('member.profile') }}" class="btn btn-ghost btn-sm justify-start"><span class="material-symbols-outlined text-[18px]">person</span>Hồ Sơ &amp; Body</a>
+    </div>
+  {% elif current_user.role == 'manager' %}
+    <div class="mt-4 grid grid-cols-2 gap-2 text-xs">
+      <a href="{{ url_for('manager.members') }}" class="btn btn-ghost btn-sm justify-start"><span class="material-symbols-outlined text-[18px]">groups</span>Hội Viên</a>
+      <a href="{{ url_for('manager.reports') }}" class="btn btn-ghost btn-sm justify-start"><span class="material-symbols-outlined text-[18px]">shield</span>Kiểm Duyệt</a>
+    </div>
+  {% endif %}
+  <div class="mt-3 grid gap-2">
     <a href="{{ url_for('public.set_view', mode='desktop', next=request.full_path) }}" data-web-only class="btn btn-ghost justify-start"><span class="material-symbols-outlined text-[20px]">desktop_windows</span>Xem giao diện máy tính</a>
     <form method="post" action="{{ url_for('auth.logout') }}">{{ ui.csrf() }}<button class="btn btn-outline w-full justify-start"><span class="material-symbols-outlined text-[20px]">logout</span>Đăng xuất</button></form>
   </div>

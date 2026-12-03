@@ -1,54 +1,154 @@
 {% extends "layout.html" %}
-{% block title %}Lịch ca & Đặt chỗ{% endblock %}
-{% block page_title %}Lịch ca tập &amp; Đặt chỗ{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Lịch Ca Tập &amp; Đặt Chỗ{% endblock %}
+{% block page_title %}Lịch Ca Tập &amp; Đặt Chỗ{% endblock %}
+{% block topbar_extra %}
+<a href="{{ url_for('member.schedule_ics') }}" class="btn btn-outline btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">calendar_add_on</span>Đồng bộ Apple / Google Cal
+</a>
+{% endblock %}
 {% block content %}
-{% if status.gym.state in ('expired','none') %}<div class="card p-4 mb-5 bg-amber-50 border-amber-200 flex items-center gap-3 text-sm"><span class="material-symbols-outlined text-amber-600">warning</span>Gói tập của bạn đã hết hạn nên chưa thể đặt chỗ. <a href="{{ url_for('member.shop') }}" class="font-semibold text-primary-dark underline">Nạp gói ngay</a></div>{% endif %}
-<div class="grid lg:grid-cols-[1fr_380px] gap-6 max-w-6xl mx-auto">
-  <div class="card p-5">
+{% if status.gym.state in ('expired','none') %}
+<div class="card p-4 mb-5 bg-amber-50 border-amber-200 flex items-center justify-between gap-3 text-sm max-w-6xl mx-auto">
+  <div class="flex items-center gap-2.5">
+    <span class="material-symbols-outlined text-amber-600">warning</span>
+    <span>Gói tập của bạn hiện chưa có hiệu lực nên chưa thể đặt chỗ mới.</span>
+  </div>
+  <a href="{{ url_for('member.membership') }}#nap-nhanh" class="btn btn-primary btn-sm">Nạp gói ngay</a>
+</div>
+{% endif %}
+
+<div class="grid lg:grid-cols-[1fr_410px] gap-6 max-w-6xl mx-auto">
+  <!-- Stitch Calendar Card -->
+  <div class="card p-6 space-y-4">
     <div class="flex items-center justify-between">
       <a href="{{ url_for('member.schedule', m=prev_m) }}" class="icon-btn" aria-label="Tháng trước"><span class="material-symbols-outlined">chevron_left</span></a>
-      <h3 class="font-head font-bold text-lg">Tháng {{ first.month }}/{{ first.year }}</h3>
-      <a href="{{ url_for('member.schedule', m=next_m) }}" class="icon-btn" aria-label="Tháng sau"><span class="material-symbols-outlined">chevron_right</span></a></div>
-    <div class="mt-4 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-muted">{% for d in ('T2','T3','T4','T5','T6','T7','CN') %}<div class="py-1">{{ d }}</div>{% endfor %}</div>
-    <div class="grid grid-cols-7 gap-1">
+      <div class="text-center">
+        <span class="text-[10px] font-extrabold uppercase tracking-widest text-primary-dark block">Lịch Tập Theo Ca</span>
+        <h2 class="font-head font-extrabold text-xl">Tháng {{ first.month }}/{{ first.year }}</h2>
+      </div>
+      <a href="{{ url_for('member.schedule', m=next_m) }}" class="icon-btn" aria-label="Tháng sau"><span class="material-symbols-outlined">chevron_right</span></a>
+    </div>
+
+    <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-muted">
+      {% for d in ('T2','T3','T4','T5','T6','T7','CN') %}<div class="py-1.5">{{ d }}</div>{% endfor %}
+    </div>
+
+    <div class="grid grid-cols-7 gap-1.5">
       {% for week in weeks %}{% for d in week %}
-        <a href="{{ url_for('member.schedule', d=d.isoformat(), m=first.strftime('%Y-%m')) }}" class="aspect-square rounded-xl flex flex-col items-center justify-center text-sm relative transition
-          {{ 'bg-primary-dark text-white font-bold' if d == sel else ('hover:bg-soft' ) }} {{ 'text-slate-300' if d.month != first.month and d != sel }} {{ 'ring-2 ring-primary' if d == today() and d != sel }}">
-          {{ d.day }}<span class="absolute bottom-1 flex gap-0.5">{% if d in checks %}<i class="w-1.5 h-1.5 rounded-full bg-emerald-500"></i>{% endif %}{% if d in booked_days %}<i class="w-1.5 h-1.5 rounded-full bg-violet-400"></i>{% endif %}</span></a>
+        <a href="{{ url_for('member.schedule', d=d.isoformat(), m=first.strftime('%Y-%m')) }}"
+           class="aspect-square rounded-2xl flex flex-col items-center justify-center text-sm relative transition
+                  {{ 'bg-gradient-to-br from-[#b10e6b] to-[#8455ef] text-white font-extrabold shadow-md' if d == sel else 'hover:bg-soft/60 bg-surf-low/55' }}
+                  {{ 'opacity-35' if d.month != first.month and d != sel }}
+                  {{ 'ring-2 ring-primary' if d == today() and d != sel }}">
+          <span>{{ d.day }}</span>
+          <span class="absolute bottom-1.5 flex gap-1">
+            {% if d in checks %}<i class="w-1.5 h-1.5 rounded-full {{ 'bg-white' if d == sel else 'bg-emerald-500' }}"></i>{% endif %}
+            {% if d in booked_days %}<i class="w-1.5 h-1.5 rounded-full {{ 'bg-amber-200' if d == sel else 'bg-violet-500' }}"></i>{% endif %}
+          </span>
+        </a>
       {% endfor %}{% endfor %}
     </div>
-    <div class="mt-3 flex gap-4 text-xs text-muted"><span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-500"></i>Đã tập</span><span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-violet-400"></i>Đã đặt chỗ</span></div>
+
+    <div class="pt-2 border-t border-line/60 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+      <div class="flex gap-4">
+        <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-emerald-500"></i>Đã điểm danh</span>
+        <span class="flex items-center gap-1.5"><i class="w-2 h-2 rounded-full bg-violet-500"></i>Đã đặt chỗ</span>
+      </div>
+      <a href="{{ url_for('member.schedule_ics') }}" class="font-bold text-primary-dark hover:underline">Tải lịch .ics</a>
+    </div>
   </div>
 
+  <!-- Right Column: Shifts on Selected Day + Upcoming Bookings -->
   <div class="space-y-5">
-    <div class="card p-5"><h3 class="font-head font-bold">Ca tập ngày {{ sel.strftime('%d/%m/%Y') }}</h3>
-      <div class="mt-3 space-y-3">
-        {% for r in shift_rows %}{% set s = r.shift %}{% set full = r.taken >= s.capacity %}
-        <div class="rounded-2xl border border-line p-3"><div class="flex items-center justify-between"><b>{{ s.name }} · {{ s.start.strftime('%H:%M') }}-{{ s.end.strftime('%H:%M') }}</b>
-            <span class="pill {{ 'bg-red-100 text-red-700' if full else 'bg-emerald-100 text-emerald-700' }}">{{ 'Hết chỗ' if full else 'Còn ' ~ (s.capacity - r.taken) ~ ' chỗ' }}</span></div>
-          <div class="text-xs text-muted mt-0.5">{{ s.title }}</div>
-          <div class="mt-2">
-            {% if r.mine and r.mine.status == 'booked' %}<span class="pill bg-violet-100 text-violet-700">✓ Bạn đã đặt chỗ</span>
-            {% elif r.mine %}<span class="pill bg-slate-100 text-slate-600">Đã báo vắng</span>
-            {% elif sel >= today() and not full %}<form method="post" action="{{ url_for('member.book') }}">{{ ui.csrf() }}<input type="hidden" name="shift_id" value="{{ s.id }}"><input type="hidden" name="day" value="{{ sel.isoformat() }}"><button class="btn btn-primary btn-sm">Đặt chỗ</button></form>{% endif %}</div></div>
-        {% else %}{{ ui.empty('event_busy', 'Cơ sở chưa có ca tập.') }}{% endfor %}
-      </div></div>
+    <div class="card p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-head font-extrabold text-base">Khung Giờ Ca Tập · {{ sel.strftime('%d/%m/%Y') }}</h3>
+        <span class="pill bg-soft text-primary-dark">{{ shift_rows|length }} ca</span>
+      </div>
+      <div class="space-y-3">
+        {% for r in shift_rows %}
+          {% set s = r.shift %}
+          {% set cap = r.capacity if r.capacity is defined else s.capacity %}
+          {% set full = r.taken >= cap %}
+          <div class="rounded-2xl border border-line/80 bg-surf-low/50 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-head font-bold text-sm">{{ s.name }} · {{ s.start.strftime('%H:%M') }}–{{ s.end.strftime('%H:%M') }}</div>
+              <span class="pill {{ 'bg-red-100 text-red-700' if full else 'bg-emerald-100 text-emerald-700' }}">
+                {{ 'Hết chỗ' if full else 'Còn ' ~ (cap - r.taken) ~ '/' ~ cap ~ ' chỗ' }}
+              </span>
+            </div>
+            <div class="text-xs text-muted flex flex-wrap items-center gap-2">
+              <span>{{ s.title or 'Lớp tập theo ca tiêu chuẩn' }}</span>
+              {% if r.extra %}<span class="pill bg-amber-100 text-amber-800">+{{ r.extra }} chỗ mở thêm</span>{% endif %}
+            </div>
+            <div class="pt-1 flex items-center justify-between">
+              <div class="text-[11px] text-muted">
+                {% if s.coaches %}HLV: {{ s.coaches|map(attribute='first_name')|join(', ') }}{% endif %}
+              </div>
+              {% if r.mine and r.mine.status == 'booked' %}
+                <span class="pill bg-[#e9ddff] text-[#5516be]">✓ Đã đặt chỗ</span>
+              {% elif r.mine %}
+                <span class="pill bg-slate-200 text-slate-700">Đã báo nghỉ</span>
+              {% elif sel >= today() and not full %}
+                <form method="post" action="{{ url_for('member.book') }}">
+                  {{ ui.csrf() }}
+                  <input type="hidden" name="shift_id" value="{{ s.id }}">
+                  <input type="hidden" name="day" value="{{ sel.isoformat() }}">
+                  <button class="btn btn-primary btn-sm">Đặt chỗ ca này</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          {{ ui.empty('event_busy', 'Cơ sở chưa cấu hình ca tập.') }}
+        {% endfor %}
+      </div>
+    </div>
 
-    <div class="card p-5"><h3 class="font-head font-bold">Lịch sắp tới của tôi</h3>
-      <div class="mt-3 space-y-2">
-        {% for b in upcoming %}<div class="flex items-center gap-3 text-sm rounded-xl p-2.5 bg-soft/50">
-          <div class="text-center w-11"><div class="font-head font-bold leading-none">{{ b.day.day }}</div><div class="text-[10px] text-muted">Th{{ b.day.month }}</div></div>
-          <div class="flex-1 min-w-0"><div class="font-semibold">{{ b.shift.name }} · {{ b.shift.start.strftime('%H:%M') }}</div><div class="text-xs text-muted">{{ 'Đã báo vắng' if b.status == 'absent' else 'Đã đặt chỗ' }}</div></div>
-          <div class="flex gap-1">
-            <button class="icon-btn" title="Đổi ca" data-modal-open="m-swap-{{ b.id }}"><span class="material-symbols-outlined text-[20px]">swap_horiz</span></button>
-            {% if b.status == 'booked' %}<button class="icon-btn" title="Báo vắng" data-modal-open="m-abs-{{ b.id }}"><span class="material-symbols-outlined text-[20px]">event_busy</span></button>{% endif %}
-            <form method="post" action="{{ url_for('member.cancel', bid=b.id) }}">{{ ui.csrf() }}<button class="icon-btn" title="Huỷ" data-confirm="Huỷ đặt chỗ này?"><span class="material-symbols-outlined text-[20px]">close</span></button></form></div></div>
-        {% call ui.modal('m-swap-' ~ b.id, 'Đổi ca ngày ' ~ b.day.strftime('%d/%m')) %}
-          <form method="post" action="{{ url_for('member.swap', bid=b.id) }}" class="space-y-3">{{ ui.csrf() }}<select name="shift_id" class="input">{% for s in all_shifts if s.id != b.shift_id %}<option value="{{ s.id }}">{{ s.name }} · {{ s.start.strftime('%H:%M') }}-{{ s.end.strftime('%H:%M') }}</option>{% endfor %}</select><button class="btn btn-primary w-full">Xin đổi ca</button></form>{% endcall %}
-        {% call ui.modal('m-abs-' ~ b.id, 'Báo vắng ngày ' ~ b.day.strftime('%d/%m')) %}
-          <form method="post" action="{{ url_for('member.absent', bid=b.id) }}" class="space-y-3">{{ ui.csrf() }}<input name="note" class="input" maxlength="200" placeholder="Lý do (không bắt buộc)"><button class="btn btn-primary w-full">Xác nhận báo vắng</button></form>{% endcall %}
-        {% else %}<p class="text-sm text-muted">Bạn chưa đặt ca nào sắp tới.</p>{% endfor %}
-      </div></div>
+    <div class="card p-5 space-y-3">
+      <h3 class="font-head font-extrabold text-base">Báo Nghỉ &amp; Đổi Ca Sắp Tới</h3>
+      <div class="space-y-2.5">
+        {% for b in upcoming %}
+          <div class="flex items-center gap-3 text-sm rounded-2xl p-3 bg-surf-low border border-line/60">
+            <div class="text-center w-11 py-1 rounded-xl bg-white border border-line/60">
+              <div class="font-head font-extrabold leading-none text-primary-dark">{{ b.day.day }}</div>
+              <div class="text-[10px] text-muted">Th{{ b.day.month }}</div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="font-bold truncate">{{ b.shift.name }} · {{ b.shift.start.strftime('%H:%M') }}</div>
+              <div class="text-xs text-muted">{{ 'Đã báo nghỉ (' ~ (b.note or '') ~ ')' if b.status == 'absent' else 'Đã giữ chỗ' }}</div>
+            </div>
+            <div class="flex gap-1">
+              <button type="button" class="icon-btn" title="Đổi ca / Tập bù" data-modal-open="m-swap-{{ b.id }}"><span class="material-symbols-outlined text-[19px]">swap_horiz</span></button>
+              {% if b.status == 'booked' %}
+                <button type="button" class="icon-btn" title="Báo bận / Xin nghỉ" data-modal-open="m-abs-{{ b.id }}"><span class="material-symbols-outlined text-[19px]">event_busy</span></button>
+              {% endif %}
+              <form method="post" action="{{ url_for('member.cancel', bid=b.id) }}">{{ ui.csrf() }}<button class="icon-btn" title="Huỷ đặt chỗ" data-confirm="Huỷ đặt chỗ này?"><span class="material-symbols-outlined text-[19px]">close</span></button></form>
+            </div>
+          </div>
+          {% call ui.modal('m-swap-' ~ b.id, 'Đổi ca / Đăng ký bù ngày ' ~ b.day.strftime('%d/%m')) %}
+            <form method="post" action="{{ url_for('member.swap', bid=b.id) }}" class="space-y-3">
+              {{ ui.csrf() }}
+              <label class="lbl">Chọn ca muốn chuyển sang</label>
+              <select name="shift_id" class="input">
+                {% for s in all_shifts if s.id != b.shift_id %}<option value="{{ s.id }}">{{ s.name }} · {{ s.start.strftime('%H:%M') }}–{{ s.end.strftime('%H:%M') }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-primary w-full">Xác nhận chuyển ca</button>
+            </form>
+          {% endcall %}
+          {% call ui.modal('m-abs-' ~ b.id, 'Báo bận / Xin nghỉ ngày ' ~ b.day.strftime('%d/%m')) %}
+            <form method="post" action="{{ url_for('member.absent', bid=b.id) }}" class="space-y-3">
+              {{ ui.csrf() }}
+              <input name="note" class="input" maxlength="200" placeholder="Lý do báo nghỉ (Coach sẽ nhận thông báo)">
+              <button class="btn btn-primary w-full">Xác nhận báo vắng</button>
+            </form>
+          {% endcall %}
+        {% else %}
+          <p class="text-xs text-muted">Bạn chưa có lịch đặt ca nào trong các ngày tới.</p>
+        {% endfor %}
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

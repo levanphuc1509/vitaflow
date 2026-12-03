@@ -1,28 +1,85 @@
 {% extends "m/layout.html" %}
-{% block title %}Mã QR của tôi{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}QR Vào Phòng{% endblock %}
 {% block content %}
-<div class="seg" id="qr-seg"><button type="button" class="on" data-p="mine">Mã QR của tôi</button><button type="button" data-p="scan">Quét mã ca tập</button></div>
-<div id="p-mine">
-  <div class="card mt-4 p-5 text-center">
-    <div class="flex items-center gap-3 text-left">{{ ui.avatar(current_user, 48) }}<div class="min-w-0"><div class="font-head font-bold truncate">{{ current_user.full_name }}</div><div class="text-sm text-muted">{{ current_user.member_code }}</div></div>
-      <div class="ml-auto">{{ ui.status_pill(status.gym.state, status.gym.days if status.gym.state in ('active','expiring') else none) }}</div></div>
-    <div class="mt-4 mx-auto w-[min(76vw,300px)] p-4 rounded-3xl bg-gradient-to-br from-primary/20 to-accent/25"><div class="qr-box bg-white rounded-2xl p-3">{{ svg|safe }}</div></div>
-    <p class="mt-4 text-sm text-muted">Đưa mã này cho Coach quét tại quầy để điểm danh.</p>
-    {% if today_ck %}<div class="mt-3 rounded-xl bg-emerald-50 text-emerald-700 text-sm p-3 flex items-center justify-center gap-2"><span class="material-symbols-outlined text-[20px]">check_circle</span>Đã điểm danh lúc {{ today_ck.at.strftime('%H:%M') }} hôm nay</div>{% endif %}
-    {% if status.gym.state in ('expired','none') %}<div class="mt-3 rounded-xl bg-red-50 text-red-700 text-sm p-3">Gói tập đã hết hạn — mã QR sẽ không điểm danh được. <a class="font-semibold underline" href="{{ url_for('member.shop') }}">Nạp gói</a></div>{% endif %}
-    <div class="mt-3 text-xs text-muted">Mã nhập tay: <b class="font-mono text-ink">{{ current_user.member_code }}</b></div>
+<div class="space-y-4">
+  {% if today_ck %}
+  <div class="card p-3.5 bg-emerald-50 border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-900">
+    <span class="material-symbols-outlined text-emerald-600">how_to_reg</span>
+    <div><strong>Đã xác nhận có mặt · {{ today_ck.at.strftime('%H:%M') }}</strong> · {{ today_ck.shift.name if today_ck.shift else 'Hôm nay' }}</div>
   </div>
-</div>
-<div id="p-scan" class="hidden">
-  <div class="card mt-4 p-5 text-center">
-    <span class="w-14 h-14 mx-auto rounded-2xl bg-soft text-primary-dark grid place-items-center"><span class="material-symbols-outlined text-3xl">qr_code_scanner</span></span>
-    <h2 class="font-head font-bold text-lg mt-2">Quét mã QR của ca tập</h2><p class="text-sm text-muted">Hướng camera vào mã QR đang hiển thị tại quầy Coach (mã tự đổi mỗi phút).</p>
-    <div id="shift-reader" class="mt-3 rounded-2xl overflow-hidden hidden"></div>
-    <button id="btn-scan-shift" type="button" class="btn btn-primary w-full mt-4"><span class="material-symbols-outlined text-[20px]">photo_camera</span>Bật / tắt camera</button>
-    <p id="shift-scan-msg" class="text-sm text-rose-600 mt-2"></p>
+  {% endif %}
+
+  <!-- Segmented Mode: My QR vs Scan Kiosk -->
+  <div class="card p-5 text-center space-y-3.5">
+    <div class="flex items-center justify-between text-[11px] font-bold">
+      <span class="pill bg-soft text-primary-dark"><span class="material-symbols-outlined text-[14px]">shield</span>Chống chụp màn hình</span>
+      <span class="text-muted">Làm mới: <strong id="m-qr-ttl" class="text-primary-dark">30s</strong></span>
+    </div>
+
+    <div id="m-member-qr-svg" class="qr-box w-56 h-56 mx-auto p-3 rounded-3xl bg-white border-2 border-primary/20 shadow-md">
+      {{ svg|safe }}
+    </div>
+
+    <div>
+      <div class="font-head font-extrabold text-lg">{{ current_user.full_name }}</div>
+      <div class="text-xs font-bold text-primary-dark">{{ current_user.member_code or ('HV-' ~ current_user.id) }} · {{ status.gym.days if status.gym.days > 0 else 0 }} ngày còn lại</div>
+    </div>
+
+    <button type="button" id="btn-scan-shift" class="btn btn-primary w-full py-3">
+      <span class="material-symbols-outlined text-[20px]">qr_code_scanner</span>Bật Camera Quét Mã Kiosk Tại Sảnh
+    </button>
+    <div id="shift-reader" class="hidden mx-auto rounded-2xl overflow-hidden border border-line"></div>
+    <p id="shift-scan-msg" class="text-xs text-rose-600 empty:hidden"></p>
+  </div>
+
+  <!-- Virtual Pass Banner -->
+  <div class="rounded-3xl p-5 text-white bg-gradient-to-r from-[#3e0022] via-[#b10e6b] to-[#5516be] shadow-lg flex items-center justify-between">
+    <div>
+      <div class="text-[10px] uppercase tracking-widest text-white/75 font-bold">VIP PASS · {{ current_user.member_code or 'MEMBER' }}</div>
+      <div class="font-head font-extrabold text-base mt-0.5">{{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</div>
+      <div class="text-xs text-white/85 mt-0.5">Hạn dùng: {{ status.gym.expires.strftime('%d/%m/%Y') if status.gym.expires else 'Chưa có gói' }}</div>
+    </div>
+    <a href="{{ url_for('member.qr_svg_download') }}" class="btn bg-white/20 text-white btn-sm">Tải QR</a>
+  </div>
+
+  <!-- Quick Reception Service Requests -->
+  <div class="grid grid-cols-2 gap-2.5">
+    <form method="post" action="{{ url_for('member.qr_request') }}">
+      {{ ui.csrf() }}<input type="hidden" name="kind" value="towel">
+      <button class="card p-3.5 w-full text-left flex items-center gap-2.5 active:scale-95 transition">
+        <span class="material-symbols-outlined text-primary-dark">dry_cleaning</span>
+        <div><div class="font-head font-bold text-xs">Cần Khăn / Tủ</div><div class="text-[10px] text-muted">Phục vụ tức thì</div></div>
+      </button>
+    </form>
+    <form method="post" action="{{ url_for('member.qr_request') }}">
+      {{ ui.csrf() }}<input type="hidden" name="kind" value="water">
+      <button class="card p-3.5 w-full text-left flex items-center gap-2.5 active:scale-95 transition">
+        <span class="material-symbols-outlined text-primary-dark">local_drink</span>
+        <div><div class="font-head font-bold text-xs">Bình Nước Detox</div><div class="text-[10px] text-muted">Nhận tại quầy</div></div>
+      </button>
+    </form>
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/memberscan.js') }}"></script>
-<script>document.querySelectorAll('#qr-seg button').forEach(b => b.onclick = () => { document.querySelectorAll('#qr-seg button').forEach(x => x.classList.toggle('on', x === b));
-  document.getElementById('p-mine').classList.toggle('hidden', b.dataset.p !== 'mine'); document.getElementById('p-scan').classList.toggle('hidden', b.dataset.p !== 'scan'); });</script>{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/memberscan.js') }}"></script>
+<script>
+  (function () {
+    let left = 30;
+    const ttlEl = document.getElementById('m-qr-ttl'), box = document.getElementById('m-member-qr-svg');
+    setInterval(async () => {
+      left -= 1;
+      if (left <= 0) {
+        left = 30;
+        try {
+          const r = await fetch('/api/member/qr-refresh', { headers: { Accept: 'application/json' } });
+          const j = await r.json();
+          if (j.ok && box) box.innerHTML = j.svg;
+        } catch (e) {}
+      }
+      if (ttlEl) ttlEl.textContent = left + 's';
+    }, 1000);
+  })();
+</script>
+{% endblock %}

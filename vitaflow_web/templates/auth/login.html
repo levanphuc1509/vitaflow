@@ -1,36 +1,181 @@
 {% extends "base.html" %}
-{% block title %}Đăng nhập{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% set cur_tab = auth_tab|default('login') %}
+{% block title %}{{ 'Đăng ký hội viên' if cur_tab == 'register' else 'Đăng nhập hệ thống' }}{% endblock %}
 {% block body %}
-<div class="min-h-screen grid lg:grid-cols-2">
-  <div class="hidden lg:flex flex-col justify-between p-12 text-white bg-[#006039] relative overflow-hidden">
-    <div class="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-[#C5A059]/25 blur-3xl"></div>
-    <div class="absolute -left-16 bottom-0 w-80 h-80 rounded-full bg-white/10 blur-3xl"></div>
-    <a href="{{ url_for('public.landing') }}" class="relative flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-white text-[#006039] grid place-items-center font-head font-extrabold">{{ COMPANY_NAME[:1]|upper }}</span><span class="font-head font-extrabold text-xl tracking-tight">{{ COMPANY_NAME }}</span></a>
-    <div class="relative"><h2 class="font-head text-4xl font-extrabold leading-tight">Hành trình độ body<br>không đổi &amp; không mệt mỏi.</h2>
-      <p class="mt-4 text-white/80 max-w-md">Nền tảng quản lý phòng tập, dinh dưỡng AI và cộng đồng dành riêng cho phái đẹp.</p>
-      <div class="mt-8 flex gap-3 text-sm"><span class="pill bg-white/15 text-white px-3 py-1">Quản lý</span><span class="pill bg-[#FF5A36] text-white px-3 py-1">Coach</span><span class="pill bg-[#F472B6] text-white px-3 py-1">Thành viên</span></div></div>
-    <div class="relative text-xs text-white/60">© {{ COMPANY_NAME }}</div>
-  </div>
-  <div class="flex items-center justify-center p-6 bg-canvas">
-    <div class="w-full max-w-md">
-      <h1 class="font-head text-3xl font-extrabold">Chào mừng trở lại 👋</h1>
-      <p class="text-muted mt-1">Đăng nhập để tiếp tục. Hệ thống tự đưa bạn tới đúng khu vực theo vai trò.</p>
-      <form method="post" class="mt-8 space-y-4 card p-6">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div><label class="lbl">Email</label><input id="f-email" name="email" type="email" class="input" required autofocus></div>
-        <div><label class="lbl">Mật khẩu</label><input id="f-pass" name="password" type="password" class="input" required></div>
-        <label class="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remember"> Ghi nhớ đăng nhập</label>
-        <button class="btn btn-primary w-full py-3">Đăng nhập</button>
-        <p class="text-sm text-center text-muted">Chưa có tài khoản? <a href="{{ url_for('auth.register') }}" class="font-semibold text-primary-dark">Đăng ký thành viên</a></p>
-      </form>
-      <div class="mt-6 text-center text-xs text-muted"><a class="underline" href="{{ url_for('public.privacy') }}">Quyền riêng tư</a> · <a class="underline" href="{{ url_for('public.terms') }}">Điều khoản</a> · <a class="underline" href="{{ url_for('public.support') }}">Hỗ trợ</a></div>
-      {% if demo %}<div class="mt-6" data-demo><div class="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Tài khoản demo (bấm để điền)</div>
-        <div class="grid grid-cols-3 gap-2">
-          {% for label, email, pw in demo %}
-            <button type="button" class="card p-3 text-left hover:shadow-md transition" onclick="document.getElementById('f-email').value='{{ email }}';document.getElementById('f-pass').value='{{ pw }}'">
-              <div class="font-semibold text-sm">{{ label }}</div><div class="text-[11px] text-muted truncate">{{ email }}</div></button>
-          {% endfor %}</div></div>{% endif %}
+<main class="min-h-screen bg-[#f8faf9] flex flex-col items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+  <!-- Ambient Stitch Glows -->
+  <div class="absolute -top-24 -left-20 w-80 h-80 bg-[#a3f4c1]/35 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="absolute -bottom-24 -right-20 w-80 h-80 bg-[#ffdea5]/45 rounded-full blur-3xl pointer-events-none"></div>
+
+  <div class="w-full max-w-lg relative z-10">
+    <!-- Top Back Link -->
+    <div class="mb-4 flex items-center justify-between text-xs font-semibold text-muted">
+      <a href="{{ url_for('public.landing') }}" class="inline-flex items-center gap-1 hover:text-rolex transition">
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span>Trang giới thiệu {{ COMPANY_NAME }}
+      </a>
+      <a href="{{ url_for('public.set_view', mode='mobile', next=request.full_path) }}" data-web-only class="inline-flex items-center gap-1 hover:text-rolex transition">
+        <span class="material-symbols-outlined text-[16px]">smartphone</span>Giao diện điện thoại
+      </a>
     </div>
+
+    <!-- Main Stitch Auth Card -->
+    <div class="bg-white rounded-3xl shadow-xl border border-line/70 p-7 sm:p-10">
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-12 h-12 rounded-2xl bg-rolex-soft flex items-center justify-center text-rolex mb-3 shadow-sm">
+          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings:'FILL' 1">spa</span>
+        </div>
+        <span class="text-[11px] uppercase tracking-[0.18em] text-champagne-dark font-extrabold mb-1">Boutique &amp; Clinical Precision</span>
+        <h1 class="font-head text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">{{ COMPANY_NAME }}</h1>
+        <p class="text-xs sm:text-sm text-muted mt-1">Hệ Thống Thể Thao, Dinh Dưỡng &amp; Chăm Sóc Vóc Dáng Cá Nhân Hóa</p>
+      </div>
+
+      <!-- Segmented Tabs -->
+      <div class="grid grid-cols-2 p-1 bg-surf-low rounded-xl mb-6 text-center text-sm font-bold">
+        <a href="{{ url_for('auth.login') }}" data-auth-switch="login"
+           class="py-2.5 rounded-lg transition {{ 'bg-white text-rolex shadow-sm' if cur_tab == 'login' else 'text-muted hover:text-ink' }}">
+          Đăng Nhập
+        </a>
+        <a href="{{ url_for('auth.register') }}" data-auth-switch="register"
+           class="py-2.5 rounded-lg transition {{ 'bg-white text-rolex shadow-sm' if cur_tab == 'register' else 'text-muted hover:text-ink' }}">
+          Đăng Ký Hội Viên
+        </a>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="pane-login" method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" class="space-y-4 {{ 'hidden' if cur_tab == 'register' }}">
+        {{ ui.csrf() }}
+        <div>
+          <label class="lbl flex items-center justify-between">
+            <span>Email đăng nhập</span>
+            <span class="text-[11px] text-champagne-dark font-semibold">Bảo mật phân quyền RBAC</span>
+          </label>
+          <div class="relative flex items-center">
+            <span class="material-symbols-outlined absolute left-3.5 text-muted text-[18px] pointer-events-none">mail</span>
+            <input id="login-email" name="email" type="email" required autocomplete="username" placeholder="email@vitaflow.vn" class="input pl-10">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="lbl !mb-0">Mật khẩu</label>
+            <a href="{{ url_for('public.support') }}" class="text-[11px] font-bold text-rolex hover:underline">Cần hỗ trợ?</a>
+          </div>
+          <div class="relative flex items-center">
+            <span class="material-symbols-outlined absolute left-3.5 text-muted text-[18px] pointer-events-none">lock</span>
+            <input id="login-pw" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" class="input pl-10 pr-10">
+            <button type="button" data-pw-toggle="login-pw" class="absolute right-3 text-muted hover:text-ink" aria-label="Hiện/ẩn mật khẩu">
+              <span class="material-symbols-outlined text-[18px]">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-muted font-medium">
+            <input type="checkbox" name="remember" value="1" checked class="w-4 h-4 rounded accent-[#006039]">
+            <span>Duy trì phiên đăng nhập an toàn</span>
+          </label>
+          <span class="inline-flex items-center gap-1 text-[11px] text-muted font-semibold">
+            <span class="material-symbols-outlined text-[15px] text-rolex">verified_user</span>CSRF &amp; Session Guard
+          </span>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+          <span>Đăng Nhập Vào Hệ Thống</span>
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </button>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="pane-register" method="post" action="{{ url_for('auth.register') }}" class="space-y-3.5 {{ 'hidden' if cur_tab != 'register' }}">
+        {{ ui.csrf() }}
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="lbl">Họ và tên *</label>
+            <input name="full_name" required placeholder="Nguyễn Hồng Nhung" class="input">
+          </div>
+          <div>
+            <label class="lbl">Số điện thoại</label>
+            <input name="phone" placeholder="0909 000 111" class="input">
+          </div>
+        </div>
+        <div>
+          <label class="lbl">Email tài khoản *</label>
+          <input name="email" type="email" required placeholder="ban@email.com" class="input">
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="lbl">Cơ sở tập luyện</label>
+            <select name="branch_id" class="input">
+              {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="lbl">Mật khẩu (từ 6 ký tự) *</label>
+            <input id="reg-pw" name="password" type="password" minlength="6" required placeholder="••••••••" class="input">
+          </div>
+        </div>
+        <label class="flex items-start gap-2.5 pt-1 text-xs text-muted cursor-pointer">
+          <input type="checkbox" name="agree" value="1" class="mt-0.5 w-4 h-4 rounded accent-[#006039]">
+          <span>Tôi đồng ý với <a href="{{ url_for('public.terms') }}" class="text-rolex font-bold underline">Điều khoản sử dụng</a> và <a href="{{ url_for('public.privacy') }}" class="text-rolex font-bold underline">Chính sách quyền riêng tư</a> (dữ liệu sức khỏe mặc định tắt chia sẻ cho tới khi bạn bật).</span>
+        </label>
+        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+          <span>Tạo Tài Khoản Hội Viên</span>
+          <span class="material-symbols-outlined text-[18px]">person_add</span>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-line/70 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Phân quyền tự động theo tài khoản</span>
+        </div>
+        <div class="flex items-center gap-3 font-semibold">
+          <a href="{{ url_for('public.privacy') }}" class="hover:text-rolex">Quyền riêng tư</a>
+          <a href="{{ url_for('public.terms') }}" class="hover:text-rolex">Điều khoản</a>
+          <a href="{{ url_for('public.support') }}" class="hover:text-rolex">Hỗ trợ</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Demo Role Quick Switcher (Non-production only) -->
+    {% if demo %}
+    <div class="mt-5 bg-white/90 backdrop-blur rounded-2xl p-5 border border-line/70 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-rolex text-[20px]">alt_route</span>
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-ink">Cơ Chế Phân Quyền Thông Minh Tự Động (Demo)</h2>
+        </div>
+        <span class="text-[11px] text-muted">Chạm để điền nhanh</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5">
+        {% for role_name, email, pw in demo %}
+          {% set style = 'border-emerald-200 bg-emerald-50/70 text-emerald-900' if loop.index == 1 else ('border-orange-200 bg-orange-50/70 text-orange-900' if loop.index == 2 else 'border-pink-200 bg-pink-50/70 text-pink-900') %}
+          <button type="button" data-demo-email="{{ email }}" data-demo-pw="{{ pw }}"
+                  class="p-3 rounded-xl border {{ style }} text-left hover:shadow-md transition">
+            <div class="text-xs font-extrabold">{{ role_name }}</div>
+            <div class="text-[11px] opacity-80 truncate mt-0.5">{{ email }}</div>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
   </div>
-</div>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll('[data-pw-toggle]').forEach(btn => btn.addEventListener('click', () => {
+    const inp = document.getElementById(btn.dataset.pwToggle);
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    btn.querySelector('.material-symbols-outlined').textContent = inp.type === 'password' ? 'visibility' : 'visibility_off';
+  }));
+  document.querySelectorAll('[data-demo-email]').forEach(btn => btn.addEventListener('click', () => {
+    const paneLogin = document.getElementById('pane-login'), paneReg = document.getElementById('pane-register');
+    if (paneLogin && paneReg) { paneLogin.classList.remove('hidden'); paneReg.classList.add('hidden'); }
+    const em = document.getElementById('login-email'), pw = document.getElementById('login-pw');
+    if (em && pw) { em.value = btn.dataset.demoEmail; pw.value = btn.dataset.demoPw; paneLogin.requestSubmit(); }
+  }));
+</script>
 {% endblock %}

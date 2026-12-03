@@ -1,13 +1,59 @@
+{% set bare = true if (peer or group) else false %}
+{% set nav_hidden = bare %}
 {% extends "m/layout.html" %}
-{% set bare = (peer or group) %}
-{% block title %}Trao đổi vận hành{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Tin Nhắn &amp; Chuyển Tiếp{% endblock %}
 {% block content %}
-{% if not bare %}
-<div class="m-hero">
-  <div class="relative z-10 font-head text-xl font-extrabold">Trao đổi vận hành</div>
-  <div class="relative z-10 text-sm text-white/90 mt-1">Gói tập, lịch ca, bảo lưu và hỗ trợ.</div>
-</div>
-<p class="text-xs text-muted mt-3">Chỉ gửi chủ đề có sẵn; không chia sẻ thông tin sức khỏe hoặc ảnh tại đây.</p>
+{% if bare %}
+  {% include "m/partials/chat.html" %}
+{% else %}
+  <div class="space-y-4">
+    <div class="seg">
+      <a href="{{ url_for('manager.communications', tab='escalations') }}" class="{{ 'on' if tab == 'escalations' }}">Escalate ({{ esc_counts.open + esc_counts.in_progress }})</a>
+      <a href="{{ url_for('manager.communications', tab='leads') }}" class="{{ 'on' if tab == 'leads' }}">Tư vấn ({{ leads|length }})</a>
+      <a href="{{ url_for('manager.communications', tab='chat') }}" class="{{ 'on' if tab == 'chat' }}">Chat vận hành</a>
+    </div>
+
+    {% if tab == 'chat' %}
+      {% include "m/partials/chat.html" %}
+    {% elif tab == 'leads' %}
+      <div class="space-y-2.5">
+        {% for ld in leads %}
+        <div class="card p-4 space-y-2 text-xs">
+          <div class="flex justify-between"><b>{{ ld.full_name }}</b><span class="text-rolex font-bold">{{ ld.phone }}</span></div>
+          <div class="text-muted">{{ ld.goal_topic }}{% if ld.preferred_time %} · {{ ld.preferred_time }}{% endif %}</div>
+          {% if ld.status != 'done' %}
+            <form method="post" action="{{ url_for('manager.lead_action', lid=ld.id, action='done') }}">{{ ui.csrf() }}<button class="btn btn-primary btn-sm w-full">Đánh dấu đã tư vấn</button></form>
+          {% else %}<span class="pill bg-emerald-100 text-emerald-700">✓ Hoàn tất</span>{% endif %}
+        </div>
+        {% else %}{{ ui.empty('person_add', 'Chưa có đăng ký tư vấn mới.') }}{% endfor %}
+      </div>
+    {% else %}
+      <div class="chips">
+        {% for st, lbl in (('open','Chờ xử lý'),('in_progress','Đang xử lý'),('resolved','Đã hoàn tất')) %}
+          <a href="{{ url_for('manager.communications', status=st) }}" class="chip {{ 'on' if status_f == st }}">{{ lbl }}</a>
+        {% endfor %}
+      </div>
+      <div class="space-y-2.5">
+        {% for e in escalations %}
+        <div class="card p-4 space-y-2.5 text-xs">
+          <div class="flex justify-between"><strong class="text-rolex">#ESC-{{ e.id }}</strong><span class="pill bg-surf-low">{{ e.status }}</span></div>
+          <div class="font-bold text-sm">{{ e.title or e.member.full_name }}</div>
+          <div class="text-muted">{{ e.reason }}</div>
+          {% if e.status != 'resolved' %}
+          <form method="post" action="{{ url_for('manager.escalation_action', eid=e.id, action='resolve') }}" class="space-y-2">
+            {{ ui.csrf() }}
+            <input name="manager_note" placeholder="Ghi chú phản hồi Coach..." class="input !py-1.5 text-xs">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="submit" formaction="{{ url_for('manager.escalation_action', eid=e.id, action='claim') }}" class="btn btn-outline btn-sm">Nhận xử lý</button>
+              <button type="submit" class="btn btn-primary btn-sm">Hoàn tất</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+        {% else %}{{ ui.empty('inbox', 'Không có hồ sơ chuyển tiếp.') }}{% endfor %}
+      </div>
+    {% endif %}
+  </div>
 {% endif %}
-{% include "partials/chat.html" %}
 {% endblock %}

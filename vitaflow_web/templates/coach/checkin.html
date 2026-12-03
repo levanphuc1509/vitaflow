@@ -54,7 +54,7 @@
           {{ ui.avatar(m, 38) }}<div class="min-w-0 flex-1"><div class="text-sm font-semibold">{{ m.full_name }} <span class="text-xs text-muted font-normal">{{ m.member_code }}</span></div>
             <div class="text-xs text-muted">Gym: {{ 'đã hết hạn' if st.gym.state in ('expired','none') else 'còn ' ~ st.gym.days ~ ' ngày' }}{% if m.coach_expires %} · Coach: {{ 'hết hạn' if st.coach.state == 'expired' else 'còn ' ~ st.coach.days ~ ' ngày' }}{% endif %}</div></div>
           <a href="{{ url_for('coach.rewards') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">redeem</span>Gửi ưu đãi</a>
-          <a href="{{ url_for('coach.nutrition', peer=m.id) }}" class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[16px]">chat</span>Nhắc</a></div>
+          <form method="post" action="{{ url_for('coach.remind_student', uid=m.id) }}" class="inline">{{ ui.csrf() }}<button class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[16px]">notifications_active</span>Nhắc gia hạn</button></form></div>
         {% else %}{{ ui.empty('verified', 'Học viên của bạn đều còn hạn dài.') }}{% endfor %}
       </div>
     </div>

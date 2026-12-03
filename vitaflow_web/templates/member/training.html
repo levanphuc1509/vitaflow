@@ -1,68 +1,72 @@
 {% extends "layout.html" %}
-{% block title %}Tập luyện AI & Lịch tuần{% endblock %}
-{% block page_title %}Tập luyện AI &amp; Khóa biểu 7 ngày{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Bảng Khóa Biểu &amp; Lịch Tập 7 Ngày{% endblock %}
+{% block page_title %}Bảng Khóa Biểu &amp; Lịch Tập 7 Ngày{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto space-y-5">
-  <!-- Thanh tóm tắt 3 vòng (tham khảo) + liên kết nhanh -->
-  <div class="card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+  <!-- Stitch Body Metrics & Stream Navigation Strip -->
+  <div class="card p-4 bg-gradient-to-r from-[#ffd9e4]/40 via-white to-[#e9ddff]/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-3">
-      <div class="flex items-center gap-2 rounded-xl bg-soft/70 px-3.5 py-2">
-        <span class="material-symbols-outlined text-primary">straighten</span>
+      <div class="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-2.5 border border-line/70 shadow-sm">
+        <span class="material-symbols-outlined text-primary-dark">straighten</span>
         <div class="text-xs">
-          <div class="font-semibold">3 vòng (tham khảo):
+          <div class="font-bold text-ink">Chỉ số 3 vòng (tham khảo):
             {% if last_body and (last_body.bust_cm or last_body.waist_cm or last_body.hip_cm) %}
               Ngực {{ last_body.bust_cm or '—' }} · Eo {{ last_body.waist_cm or '—' }} · Mông {{ last_body.hip_cm or '—' }} cm
             {% else %}Chưa có số đo{% endif %}
           </div>
-          <div class="text-muted">
-            WHR: {{ last_body.whr if last_body and last_body.whr else '—' }} · WHtR: {{ last_body.whtr if last_body and last_body.whtr else '—' }}
-            {% if last_body and last_body.body_fat and last_body.body_fat_source == 'device' %}· Mỡ (thiết bị): {{ last_body.body_fat }}%{% endif %}
+          <div class="text-muted mt-0.5">
+            WHR: <strong>{{ last_body.whr if last_body and last_body.whr else '—' }}</strong> · WHtR: <strong>{{ last_body.whtr if last_body and last_body.whtr else '—' }}</strong>
+            {% if last_body and last_body.body_fat and last_body.body_fat_source == 'device' %} · Mỡ (thiết bị): <strong>{{ last_body.body_fat }}%</strong>{% endif %}
           </div>
         </div>
       </div>
-      <div class="text-xs text-muted">{{ body_disclaimer }}</div>
+      <span class="text-xs text-muted">{{ body_disclaimer }}</span>
     </div>
     <div class="flex items-center gap-2 shrink-0">
-      <a href="{{ url_for('member.nutrition') }}" class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[16px]">restaurant_menu</span>Luồng Dinh dưỡng</a>
-      <a href="{{ url_for('member.profile') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">tune</span>Cập nhật số đo</a>
+      <a href="{{ url_for('member.ai_suggest') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">auto_awesome</span>AI Gợi Ý</a>
+      <a href="{{ url_for('member.nutrition') }}" class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[16px]">nutrition</span>Luồng Dinh dưỡng</a>
+      <a href="{{ url_for('member.profile') }}" class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[16px]">tune</span>Chỉnh sửa số đo</a>
     </div>
   </div>
 
-  <!-- Khóa biểu 7 ngày (PC 7 cột) -->
+  <!-- 7-Day Schedule Grid -->
   <div class="card p-5">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <div>
-        <h2 class="font-head font-bold text-xl flex items-center gap-2"><span class="material-symbols-outlined text-primary">calendar_month</span>Khóa biểu tập 7 ngày</h2>
-        <p class="text-xs text-muted">{{ week_start.strftime('%d/%m') }} – {{ week_end.strftime('%d/%m/%Y') }} · Đồng bộ từ kế hoạch tập &amp; ca đã đặt</p>
+        <h2 class="font-head font-extrabold text-xl flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary-dark">calendar_month</span>Khóa Biểu &amp; Lịch Tập 7 Ngày
+        </h2>
+        <p class="text-xs text-muted">{{ week_start.strftime('%d/%m') }} – {{ week_end.strftime('%d/%m/%Y') }} · Kết hợp giáo án cá nhân &amp; ca đặt chỗ tại phòng tập</p>
       </div>
       <span class="pill bg-soft text-primary-dark text-xs">Cường độ gợi ý: {{ training_hints.intensity }}</span>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
       {% for wd in week_days %}
-      <div class="day-card rounded-2xl p-3.5 border flex flex-col justify-between min-h-[210px] {{ 'bg-primary text-white border-primary shadow-md' if wd.is_today else 'bg-soft/40 border-line' }}">
+      <div class="day-card rounded-2xl p-3.5 border flex flex-col justify-between min-h-[215px] transition {{ 'bg-gradient-to-b from-[#b10e6b] to-[#8455ef] text-white border-transparent shadow-lg' if wd.is_today else 'bg-surf-low/70 border-line hover:bg-white' }}">
         <div>
           <div class="flex items-center justify-between pb-2 border-b {{ 'border-white/25' if wd.is_today else 'border-line' }}">
             <div>
-              <div class="text-[11px] font-semibold uppercase {{ 'text-white/85' if wd.is_today else 'text-muted' }}">{{ wd.label }}</div>
+              <div class="text-[11px] font-bold uppercase {{ 'text-white/85' if wd.is_today else 'text-muted' }}">{{ wd.label }}</div>
               <div class="font-head text-lg font-extrabold leading-tight">{{ wd.day.strftime('%d/%m') }}</div>
             </div>
             {% if wd.is_today %}<span class="pill bg-white/20 text-white text-[10px]">Hôm nay</span>{% endif %}
           </div>
           <div class="mt-2.5 space-y-2 text-xs">
             {% for ts in wd.sessions[:2] %}
-            <div class="rounded-xl p-2 {{ 'bg-white/15' if wd.is_today else 'bg-white border border-line/70' }}">
-              <div class="font-bold uppercase text-[11px]">{{ ts.session_type }}{% if ts.focus_area %} · {{ ts.focus_area }}{% endif %}</div>
-              <div class="{{ 'text-white/85' if wd.is_today else 'text-muted' }} mt-0.5">{{ ts.duration_minutes or 45 }} phút{% if ts.location %} · {{ ts.location }}{% endif %}</div>
+            <div class="rounded-xl p-2.5 {{ 'bg-white/15 backdrop-blur-sm' if wd.is_today else 'bg-white border border-line/70 shadow-sm' }}">
+              <div class="font-extrabold uppercase text-[11px]">{{ ts.session_type }}{% if ts.focus_area %} · {{ ts.focus_area }}{% endif %}</div>
+              <div class="{{ 'text-white/85' if wd.is_today else 'text-muted' }} mt-0.5">{{ ts.duration_minutes or 45 }} phút · v{{ ts.version }}</div>
             </div>
             {% endfor %}
             {% for bk in wd.bookings[:2] %}
-            <div class="rounded-xl p-2 {{ 'bg-white/15' if wd.is_today else 'bg-white border border-line/70' }}">
-              <div class="font-semibold">{{ bk.shift.name }}</div>
+            <div class="rounded-xl p-2 {{ 'bg-white/15' if wd.is_today else 'bg-soft/60 text-primary-dark' }}">
+              <div class="font-bold">{{ bk.shift.name }}</div>
               <div class="{{ 'text-white/80' if wd.is_today else 'text-muted' }}">{{ bk.shift.start.strftime('%H:%M') }}–{{ bk.shift.end.strftime('%H:%M') }}</div>
             </div>
             {% endfor %}
             {% if not wd.sessions and not wd.bookings %}
-            <div class="text-[11px] {{ 'text-white/75' if wd.is_today else 'text-muted' }}">Chưa có buổi tập</div>
+            <div class="text-[11px] {{ 'text-white/75' if wd.is_today else 'text-muted' }}">Nghỉ phục hồi / Chưa có lịch</div>
             {% endif %}
           </div>
         </div>
@@ -71,18 +75,19 @@
     </div>
   </div>
 
-  <!-- Form tạo kế hoạch mới + Lịch sử phiên bản hôm nay -->
-  <div class="grid xl:grid-cols-[360px_1fr] gap-6">
+  <!-- Generator + Version History -->
+  <div class="grid xl:grid-cols-[370px_1fr] gap-6">
     <div class="space-y-4">
-      <form id="train-form" method="post" action="{{ url_for('member.training_generate') }}" class="card p-5 space-y-3" data-ai-consent="{{ 1 if ai_consent else 0 }}">{{ ui.csrf() }}
-        <h3 class="font-head font-bold text-lg flex items-center gap-2"><span class="material-symbols-outlined text-primary">fitness_center</span>Tạo kế hoạch tập mới</h3>
+      <form id="train-form" method="post" action="{{ url_for('member.training_generate') }}" class="card p-5 space-y-3.5" data-ai-consent="{{ 1 if ai_consent else 0 }}">
+        {{ ui.csrf() }}
+        <h3 class="font-head font-bold text-lg flex items-center gap-2"><span class="material-symbols-outlined text-primary-dark">fitness_center</span>Tạo Giáo Án Mới</h3>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="lbl">Loại tập</label>
+            <label class="lbl">Nhóm bài tập</label>
             <select name="session_type" class="input">
-              <option value="strength">Tăng cường (Strength)</option>
-              <option value="cardio">Tim mạch (Cardio)</option>
-              <option value="mobility">Giãn cơ (Mobility)</option>
+              <option value="strength">Tăng cơ &amp; S-Line (Strength)</option>
+              <option value="cardio">Đốt mỡ (Cardio)</option>
+              <option value="mobility">Giãn cơ &amp; Pilates (Mobility)</option>
             </select>
           </div>
           <div>
@@ -91,71 +96,66 @@
           </div>
         </div>
         <div>
-          <label class="lbl">Vùng tập trung (tuỳ chọn)</label>
+          <label class="lbl">Vùng trọng tâm</label>
           <select name="focus_area" class="input">
-            <option value="">Toàn thân</option>
-            <option value="upper_body">Thân trên</option>
-            <option value="lower_body">Thân dưới</option>
-            <option value="core">Lõi (Core)</option>
+            <option value="lower_body">Mông &amp; Đùi (Glutes &amp; Lower Body)</option>
+            <option value="core">Rãnh bụng &amp; Lõi (Core)</option>
+            <option value="upper_body">Thân trên &amp; Chống gù lưng</option>
+            <option value="">Toàn thân cân đối</option>
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="lbl">Dụng cụ</label>
-            <input name="equipment" type="text" class="input" placeholder="tạ đơn, thảm...">
-          </div>
-          <div>
-            <label class="lbl">Địa điểm</label>
-            <input name="location" type="text" class="input" placeholder="gym, nhà...">
-          </div>
+          <div><label class="lbl">Dụng cụ</label><input name="equipment" type="text" class="input" placeholder="Máy cáp, tạ đơn, thảm..."></div>
+          <div><label class="lbl">Địa điểm</label><input name="location" type="text" value="gym" class="input" placeholder="gym / nhà"></div>
         </div>
         <div>
-          <label class="lbl">Lưu ý chấn thương / khớp</label>
-          <textarea name="notes" rows="2" class="input" placeholder="vd: đau gối, mỏi lưng dưới..."></textarea>
+          <label class="lbl">Lưu ý khớp / thể trạng hôm nay</label>
+          <textarea name="notes" rows="2" class="input" placeholder="VD: Hơi mỏi gối, tránh bài nhảy..."></textarea>
         </div>
-        <p class="text-xs text-muted">
-          Gemini: {{ 'được phép theo consent của bạn' if ai_consent else 'đang tắt; hệ thống chỉ dùng gợi ý offline' }}. Đổi consent trong Hồ sơ.
-        </p>
+        <p class="text-xs text-muted">Chế độ AI: {{ 'Đang bật theo lựa chọn của bạn' if ai_consent else 'Đang tắt — dùng bộ giáo án chuẩn offline' }}.</p>
         <button class="btn btn-primary w-full" id="btn-gen-train"><span class="material-symbols-outlined text-[18px]">auto_awesome</span>Tạo kế hoạch tập</button>
       </form>
 
       {% if training_hints.hints %}
       <div class="card p-4 space-y-2 text-xs">
-        <div class="font-semibold text-sm flex items-center gap-1.5"><span class="material-symbols-outlined text-primary text-[18px]">health_and_safety</span>Gợi ý an toàn (tham khảo)</div>
+        <div class="font-bold text-sm flex items-center gap-1.5"><span class="material-symbols-outlined text-primary-dark text-[18px]">health_and_safety</span>Lưu ý vận động an toàn (tham khảo)</div>
         {% for h in training_hints.hints %}
-        <div class="rounded-xl bg-soft/60 p-2.5"><strong>{{ h.applies_when }}:</strong> {{ h.text }}</div>
+        <div class="rounded-xl bg-soft/55 p-2.5"><strong>{{ h.applies_when }}:</strong> {{ h.text }}</div>
         {% endfor %}
       </div>
       {% endif %}
     </div>
 
-    <div>
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="font-head font-bold text-xl">Lịch sử phiên bản tập hôm nay</h3>
-        <span class="text-xs text-muted">{{ sessions|length }} phiên bản</span>
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-head font-extrabold text-xl">Chi Tiết Phiên Bản Tập Hôm Nay</h3>
+        <span class="pill bg-surf-low text-muted">{{ sessions|length }} phiên bản đã lưu</span>
       </div>
       {% if sessions %}
-      <div class="space-y-3">
         {% for ts in sessions %}
-        <div class="card p-4 border border-line">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="font-semibold text-sm uppercase">{{ ts.session_type }}</span>
-            <span class="text-xs text-muted">{{ ts.day.strftime('%d/%m/%Y') }} · {{ ts.created_at.strftime('%H:%M') if ts.created_at else '' }}</span>
-            <span class="pill bg-soft text-primary-dark">{{ ts.duration_minutes or 45 }} phút</span>
+        <div class="card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="pill bg-soft text-primary-dark uppercase">{{ ts.session_type }}</span>
+              {% if ts.focus_area %}<span class="pill bg-surf-low text-ink">{{ ts.focus_area }}</span>{% endif %}
+              <span class="text-xs text-muted">Phiên bản #{{ ts.id }} (v{{ ts.version }})</span>
+            </div>
+            <span class="pill bg-surf-low text-primary-dark">{{ ts.duration_minutes or 45 }} phút · {{ 'AI' if ts.source == 'ai' else 'Offline' }}</span>
           </div>
-          {% if ts.focus_area %}<div class="text-sm mb-1"><span class="text-xs text-muted">Vùng tập trung:</span> <span class="font-medium">{{ ts.focus_area }}</span></div>{% endif %}
-          {% if ts.equipment %}<div class="text-sm mb-1"><span class="text-xs text-muted">Dụng cụ:</span> <span class="font-medium">{{ ts.equipment }}</span></div>{% endif %}
-          {% if ts.location %}<div class="text-sm mb-1"><span class="text-xs text-muted">Địa điểm:</span> <span class="font-medium">{{ ts.location }}</span></div>{% endif %}
-          {% if ts.notes %}<div class="text-sm mb-1"><span class="text-xs text-muted">Ghi chú:</span> <span class="font-medium">{{ ts.notes }}</span></div>{% endif %}
-          <div class="mt-2 text-xs text-muted">Phiên bản #{{ ts.id }} · Không ghi đè lịch sử cũ</div>
+          {% if ts.coach_feedback %}
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              <strong>Góp ý 1:1 của Coach:</strong> {{ ts.coach_feedback }}
+            </div>
+          {% endif %}
+          {% if ts.notes %}<div class="text-xs text-muted"><strong>Lưu ý cá nhân:</strong> {{ ts.notes }}</div>{% endif %}
+          <div class="text-xs text-muted">Khởi tạo lúc {{ ts.created_at.strftime('%H:%M · %d/%m/%Y') if ts.created_at else ts.day.strftime('%d/%m/%Y') }} · Không ghi đè lịch sử cũ</div>
         </div>
         {% endfor %}
-      </div>
       {% else %}
-      <div class="card p-6 text-center text-muted">
-        <span class="material-symbols-outlined text-[48px] block mx-auto text-line mb-2">fitness_center</span>
-        <p>Chưa có kế hoạch tập nào hôm nay. Hãy điền thông tin và bấm “Tạo kế hoạch tập” ở bên trái.</p>
-      </div>
+        <div class="card p-8 text-center text-muted">
+          <span class="material-symbols-outlined text-5xl opacity-40">fitness_center</span>
+          <p class="mt-2 text-sm">Chưa có buổi tập nào được tạo hôm nay. Chọn vùng tập trung bên trái để khởi tạo giáo án ngay nhé!</p>
+        </div>
       {% endif %}
     </div>
   </div>

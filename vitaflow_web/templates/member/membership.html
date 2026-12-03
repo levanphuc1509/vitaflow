@@ -1,30 +1,164 @@
 {% extends "layout.html" %}
-{% block title %}Gói tập của tôi{% endblock %}
-{% block page_title %}Quản lý gói tập{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Gói Tập &amp; Nạp Nhanh VietQR{% endblock %}
+{% block page_title %}Gói Tập &amp; Dịch Vụ Hội Viên{% endblock %}
 {% block content %}
-<div class="grid lg:grid-cols-2 gap-6 max-w-6xl mx-auto">
-  <div class="space-y-5">
-    {% for key, label, icon in (('gym','Gói Gym','fitness_center'),('coach','Gói Coach 1:1','sports')) %}{% set s = status[key] %}
-    <div class="card p-5"><div class="flex items-center justify-between"><h3 class="font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-primary">{{ icon }}</span>{{ label }}</h3>{{ ui.status_pill(s.state, s.days if s.state in ('active','expiring') else none) }}</div>
-      {% if s.expires %}<div class="mt-3 flex items-end justify-between"><div class="font-head text-4xl font-extrabold">{{ [s.days, 0]|max }}<span class="text-base font-semibold text-muted"> ngày còn lại</span></div><div class="text-xs text-muted text-right">Hết hạn<br><b class="text-ink">{{ s.expires.strftime('%d/%m/%Y') }}</b></div></div>
-        <div class="mt-3 h-2.5 rounded-full bg-soft overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-primary to-accent" style="width:{{ [100, ([s.days, 0]|max / 180 * 100)|round]|min }}%"></div></div>
-      {% else %}<p class="mt-3 text-sm text-muted">Bạn chưa đăng ký {{ label.lower() }}.</p>{% endif %}
-      <a href="{{ url_for('member.shop') }}" class="btn btn-ghost w-full mt-4"><span class="material-symbols-outlined text-[18px]">add_card</span>Gia hạn (cộng dồn ngày tập)</a></div>
-    {% endfor %}
-    {% if current_user.coach %}<div class="card p-4 flex items-center gap-3">{{ ui.avatar(current_user.coach, 44) }}<div><div class="text-xs text-muted">Coach phụ trách</div><div class="font-semibold">{{ current_user.coach.full_name }}</div></div><a class="btn btn-outline btn-sm ml-auto" href="{{ url_for('member.messages', peer=current_user.coach_id) }}">Nhắn tin</a></div>{% endif %}
-  </div>
-  <div class="space-y-5">
-    <form method="post" action="{{ url_for('member.freeze') }}" class="card p-5 space-y-3">{{ ui.csrf() }}
-      <h3 class="font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-primary">pause_circle</span>Xin bảo lưu thẻ</h3>
-      <p class="text-sm text-muted">Tạm dừng gói khi đi công tác, ốm hoặc nghỉ thai sản. Quản lý duyệt xong, ngày bảo lưu sẽ được cộng bù vào hạn gói.</p>
-      <div class="grid grid-cols-3 gap-3"><div><label class="lbl">Số ngày (7-60)</label><input name="days" type="number" min="7" max="60" value="14" class="input"></div><div class="col-span-2"><label class="lbl">Lý do</label><input name="reason" class="input" maxlength="300"></div></div>
-      <button class="btn btn-primary w-full" {{ 'disabled' if pending_freeze }}>{{ 'Đang chờ Quản lý duyệt…' if pending_freeze else 'Gửi yêu cầu bảo lưu' }}</button>
-      {% for f in freezes %}<div class="flex items-center justify-between text-sm"><span>{{ f.days }} ngày · {{ f.created_at.strftime('%d/%m') }}</span><span class="pill {{ {'pending':'bg-amber-100 text-amber-700','approved':'bg-emerald-100 text-emerald-700','rejected':'bg-red-100 text-red-700'}[f.status] }}">{{ {'pending':'Chờ duyệt','approved':'Đã duyệt','rejected':'Từ chối'}[f.status] }}</span></div>{% endfor %}
+<div class="max-w-6xl mx-auto space-y-6">
+  <!-- Current Subscription Hero -->
+  <section class="rounded-3xl p-6 sm:p-8 text-white bg-gradient-to-r from-[#3e0022] via-[#b10e6b] to-[#6b38d4] shadow-xl grid md:grid-cols-12 gap-6 items-center">
+    <div class="md:col-span-8 space-y-2">
+      <span class="pill bg-white/20 text-white uppercase tracking-wider">Trạng Thái Thẻ Hội Viên · {{ current_user.member_code }}</span>
+      <h2 class="font-head text-2xl sm:text-3xl font-extrabold">
+        {% if status.gym.days > 0 %}Còn {{ status.gym.days }} Ngày Hiệu Lực Phòng Tập{% else %}Chưa Có Gói Phòng Tập Đang Hoạt Động{% endif %}
+      </h2>
+      <div class="flex flex-wrap gap-4 text-xs sm:text-sm text-white/85 pt-1">
+        <span>Hạn Gym: <strong>{{ status.gym.expires.strftime('%d/%m/%Y') if status.gym.expires else '—' }}</strong></span>
+        <span>Gói Coach 1:1: <strong>{{ (status.coach.days ~ ' ngày (' ~ status.coach.expires.strftime('%d/%m/%Y') ~ ')') if status.coach.expires and status.coach.days > 0 else 'Chưa đăng ký' }}</strong></span>
+        {% if current_user.coach %}<span>HLV đồng hành: <strong>Coach {{ current_user.coach.full_name }}</strong></span>{% endif %}
+      </div>
+    </div>
+    <div class="md:col-span-4 flex flex-col gap-2.5">
+      <a href="#nap-nhanh" class="btn bg-white text-primary-dark font-extrabold py-3 shadow">
+        <span>Gia Hạn / Nạp Gói Nhanh (VietQR)</span><span class="material-symbols-outlined text-[18px]">arrow_downward</span>
+      </a>
+      <button type="button" data-modal-open="m-freeze" class="btn bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs">
+        <span class="material-symbols-outlined text-[18px]">pause_circle</span>Xin Bảo Lưu Thẻ (7–60 ngày)
+      </button>
+    </div>
+  </section>
+
+  <!-- Embedded Fast VietQR Top-Up (Stitch Gói Tập & Dịch Vụ) -->
+  <section id="nap-nhanh" class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-head text-xl font-extrabold flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-dark">qr_code_2</span>Nạp Gói Nhanh (VietQR Tự Động Cộng Dồn Ngày)
+      </h3>
+    </div>
+
+    <form method="post" action="{{ url_for('member.checkout') }}" id="shop" class="grid lg:grid-cols-[1fr_340px] gap-6">
+      {{ ui.csrf() }}
+      <div class="space-y-5 min-w-0">
+        <div class="card p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-head font-bold text-base">1. Chọn gói tập &amp; dịch vụ</h4>
+            <div class="flex gap-1 overflow-x-auto">
+              {% for k, l in (('all','Tất cả'),('combo','Combo VIP'),('gym','Gym & Pilates'),('coach','Coach 1:1')) %}
+                <button type="button" data-kind="{{ k }}" class="tab kind-tab {{ 'tab-active' if k == 'all' }}">{{ l }}</button>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="mt-4 grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {% for p in plans %}
+            <label class="plan-card relative cursor-pointer rounded-2xl border-2 border-line p-4 hover:border-primary/60 transition has-[:checked]:border-primary-dark has-[:checked]:bg-soft/50" data-kind="{{ p.kind }}">
+              <input type="radio" name="plan_id" value="{{ p.id }}" class="absolute top-3 right-3 accent-pink-600" required {{ 'checked' if (pre_plan == p.id or (not pre_plan and loop.first)) }}>
+              <span class="pill bg-soft text-primary-dark uppercase">{{ p.kind }}</span>
+              <div class="mt-2 font-head font-bold text-sm leading-snug">{{ p.name }}</div>
+              <div class="mt-1 font-head text-xl font-extrabold text-primary-dark">{{ p.price|vnd }}<span class="text-xs text-muted font-medium">đ</span></div>
+              <div class="text-xs text-muted mt-1">{{ p.days }} ngày · {{ p.perks }}</div>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <h4 class="font-head font-bold text-base">2. Cơ sở, Khung giờ &amp; Huấn luyện viên</h4>
+          <div class="mt-3 grid sm:grid-cols-3 gap-3">
+            <div><label class="lbl">Cơ sở</label><select name="branch_id" id="sel-branch" class="input" required>{% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if b.id == current_user.branch_id }}>{{ b.name }}</option>{% endfor %}</select></div>
+            <div><label class="lbl">Ca tập ưu tiên</label><select name="shift_id" id="sel-shift" class="input"></select></div>
+            <div><label class="lbl">Coach phụ trách</label><select name="coach_id" id="sel-coach" class="input"></select></div>
+          </div>
+          <p id="coach-hint" class="text-xs text-primary-dark font-semibold mt-2 hidden">* Gói có kèm 1:1 cần chọn Coach đồng hành.</p>
+        </div>
+
+        <div class="card p-5">
+          <h4 class="font-head font-bold text-base">3. Áp dụng Voucher ưu đãi</h4>
+          <div class="mt-3 space-y-2">
+            <label class="flex items-center gap-3 p-3 rounded-xl border border-line cursor-pointer has-[:checked]:bg-soft/50">
+              <input type="radio" name="voucher_id" value="" checked class="accent-pink-600"><span class="text-sm">Không dùng voucher</span>
+            </label>
+            {% for v in data.vouchers %}
+            <label class="flex items-center gap-3 p-3 rounded-xl border border-dashed border-primary cursor-pointer has-[:checked]:bg-soft/50">
+              <input type="radio" name="voucher_id" value="{{ v.id }}" data-percent="{{ v.percent }}" class="accent-pink-600">
+              <span class="text-sm flex-1 font-medium">{{ v.title }}</span>
+              <b class="pill bg-soft text-primary-dark">-{{ v.percent }}%</b>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <aside class="lg:sticky lg:top-24 h-fit">
+        <div class="card p-5 space-y-3.5">
+          <h4 class="font-head font-extrabold text-lg">Tóm tắt thanh toán</h4>
+          <div class="text-sm space-y-2">
+            <div class="flex justify-between gap-2"><span class="text-muted">Gói đã chọn</span><b id="sum-plan" class="text-right">—</b></div>
+            <div class="flex justify-between"><span class="text-muted">Giá niêm yết</span><span id="sum-price">0đ</span></div>
+            <div class="flex justify-between"><span class="text-muted">Ưu đãi Voucher</span><span id="sum-disc" class="text-emerald-600 font-semibold">0đ</span></div>
+            <div class="flex justify-between border-t border-line pt-2.5 text-base"><b>Thành tiền</b><b id="sum-total" class="font-head text-2xl text-primary-dark">0đ</b></div>
+          </div>
+          <div class="text-xs text-muted rounded-xl bg-surf-low p-3">Ngày tập mới được <strong>cộng dồn tự động</strong> vào hạn hiện tại ngay khi xác nhận chuyển khoản.</div>
+          <button type="submit" class="btn btn-primary w-full py-3.5">
+            <span class="material-symbols-outlined text-[18px]">qr_code_2</span>Tạo Mã VietQR Thanh Toán
+          </button>
+        </div>
+      </aside>
     </form>
-    <div class="card p-5"><h3 class="font-head font-bold">Lịch sử nạp gói</h3>
-      <div class="mt-3 divide-y divide-line">{% for o in orders %}<div class="py-2.5 flex items-center gap-3 text-sm"><div class="flex-1 min-w-0"><div class="font-semibold">{{ o.plan.name }}</div><div class="text-xs text-muted">{{ o.created_at.strftime('%d/%m/%Y %H:%M') }} · {{ o.amount|vnd }}đ</div></div>
-        {% if o.status == 'pending' %}<a href="{{ url_for('member.order', oid=o.id) }}" class="btn btn-primary btn-sm">Thanh toán</a>{% else %}<span class="pill {{ {'claimed':'bg-amber-100 text-amber-700','confirmed':'bg-emerald-100 text-emerald-700','rejected':'bg-red-100 text-red-700'}[o.status] }}">{{ {'claimed':'Chờ xác nhận','confirmed':'Đã xác nhận','rejected':'Từ chối'}[o.status] }}</span>{% endif %}</div>
-      {% else %}<p class="text-sm text-muted py-2">Chưa có giao dịch nào.</p>{% endfor %}</div></div>
+  </section>
+
+  <!-- Order History & Freeze History -->
+  <div class="grid lg:grid-cols-2 gap-6">
+    <section class="card p-5 space-y-3">
+      <h3 class="font-head font-bold text-base flex items-center gap-2"><span class="material-symbols-outlined text-primary-dark">receipt_long</span>Lịch Sử Đơn Gói Tập</h3>
+      <div class="space-y-2.5">
+        {% for o in orders %}
+        <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 flex items-center justify-between gap-3 text-sm">
+          <div>
+            <div class="font-bold">{{ o.plan.name }} · {{ o.amount|vnd }}đ</div>
+            <div class="text-xs text-muted">Mã CK: <strong>{{ o.transfer_code }}</strong> · {{ o.created_at.strftime('%d/%m/%Y') }}</div>
+          </div>
+          {% if o.status == 'confirmed' %}<span class="pill bg-emerald-100 text-emerald-700">Đã kích hoạt</span>
+          {% elif o.status == 'claimed' %}<span class="pill bg-amber-100 text-amber-800">Chờ duyệt</span>
+          {% elif o.status == 'pending' %}<a href="{{ url_for('member.order', oid=o.id) }}" class="btn btn-primary btn-sm">Mở QR</a>
+          {% else %}<span class="pill bg-rose-100 text-rose-700">Từ chối</span>{% endif %}
+        </div>
+        {% else %}
+          <p class="text-xs text-muted">Chưa có giao dịch nào.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card p-5 space-y-3">
+      <h3 class="font-head font-bold text-base flex items-center gap-2"><span class="material-symbols-outlined text-primary-dark">pause_circle</span>Yêu Cầu Bảo Lưu Thẻ</h3>
+      <div class="space-y-2.5">
+        {% for f in freezes %}
+        <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 flex items-center justify-between text-sm">
+          <div>
+            <div class="font-bold">Xin bảo lưu {{ f.days }} ngày</div>
+            <div class="text-xs text-muted">{{ f.reason or 'Không ghi chú' }} · {{ f.created_at.strftime('%d/%m/%Y') }}</div>
+          </div>
+          <span class="pill {{ 'bg-emerald-100 text-emerald-700' if f.status == 'approved' else ('bg-amber-100 text-amber-800' if f.status == 'pending' else 'bg-rose-100 text-rose-700') }}">
+            {{ {'approved':'Đã duyệt','pending':'Chờ duyệt','rejected':'Từ chối'}[f.status] }}
+          </span>
+        </div>
+        {% else %}
+          <p class="text-xs text-muted">Bạn chưa có yêu cầu bảo lưu nào.</p>
+        {% endfor %}
+      </div>
+    </section>
   </div>
 </div>
+
+{% call ui.modal('m-freeze', 'Gửi yêu cầu bảo lưu gói tập') %}
+  <form method="post" action="{{ url_for('member.freeze') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <p class="text-xs text-muted">Khi được Quản lý duyệt, số ngày bảo lưu (từ 7 đến 60 ngày) sẽ được cộng bù vào hạn gói tập của bạn.</p>
+    <div><label class="lbl">Số ngày xin bảo lưu (7–60 ngày)</label><input name="days" type="number" min="7" max="60" value="14" required class="input"></div>
+    <div><label class="lbl">Lý do (công tác, bận việc gia đình...)</label><input name="reason" maxlength="300" placeholder="Đi công tác xa 2 tuần" class="input"></div>
+    <button type="submit" class="btn btn-primary w-full">Gửi Yêu Cầu Xin Bảo Lưu</button>
+  </form>
+{% endcall %}
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="shop-data">{{ data|tojson }}</script>
+<script src="{{ url_for('static', filename='js/shop.js') }}"></script>
 {% endblock %}

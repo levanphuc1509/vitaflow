@@ -1,14 +1,18 @@
 {% extends "m/layout.html" %}
-{% set back_url = url_for('member.profile') %}
-{% block title %}Bảng vàng & Ví quà{% endblock %}
+{% block title %}Quà &amp; Thứ Hạng{% endblock %}
 {% block content %}
+<div class="chips mb-3">
+  <a href="{{ url_for('member.membership') }}" class="chip">Gói Tập &amp; VietQR</a>
+  <a href="{{ url_for('member.profile') }}" class="chip">Hồ Sơ &amp; Số Đo</a>
+  <a href="{{ url_for('member.rewards') }}" class="chip on">Quà &amp; Thứ Hạng</a>
+</div>
 <div class="m-hero">
   <div class="relative z-10 flex items-center justify-between"><div class="flex items-center gap-3">{{ ui.avatar(current_user, 52) }}<div><div class="font-head font-bold text-lg leading-tight">{{ current_user.full_name }}</div>{{ ui.rank_badge(mine.name) }}</div></div>
     <div class="text-right"><div class="font-head text-4xl font-extrabold">{{ mine.score }}</div><div class="text-xs text-white/85">điểm{% if position %} · Top {{ position }}{% endif %}</div></div></div>
   {% if nxt %}<div class="relative z-10 mt-4 flex justify-between text-xs"><span>Tiến tới {{ nxt }}</span><b>còn {{ need }} điểm</b></div>
     <div class="relative z-10 mt-1 h-2.5 rounded-full bg-white/25 overflow-hidden"><div class="h-full bg-white rounded-full" style="width:{{ [100, (mine.score / nxt_total * 100)|round]|min }}%"></div></div>
   {% else %}<div class="relative z-10 mt-3 text-sm font-semibold">🎉 Bạn đang ở hạng cao nhất!</div>{% endif %}
-  <div class="relative z-10 mt-2 text-[11px] text-white/80">10đ/buổi tập · 8đ/ngày streak · điểm “ăn chuẩn AI” · kết quả giảm cân</div>
+  <div class="relative z-10 mt-2 text-[11px] text-white/80">10đ/buổi tập · 8đ/ngày Streak · điểm thưởng chuyên cần</div>
 </div>
 <div class="m-sec"><h2>Ví voucher &amp; quà thưởng</h2></div>
 <div class="space-y-3">

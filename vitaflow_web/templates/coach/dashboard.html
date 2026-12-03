@@ -1,46 +1,165 @@
 {% extends "layout.html" %}
-{% block title %}Tổng quan Coach{% endblock %}
-{% block page_title %}Tổng quan của Coach{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Tổng Quan &amp; Nhịp Sống Học Viên{% endblock %}
+{% block page_title %}Tổng Quan Ca Trực &amp; Nhịp Sống Học Viên{% endblock %}
 {% block content %}
-<div class="mb-6"><span class="pill bg-soft text-primary-dark px-3 py-1 uppercase tracking-wider">{{ current_user.specialty or 'Huấn luyện viên' }}</span>
-  <h2 class="mt-2 font-head text-3xl font-extrabold tracking-tight">Chào {{ current_user.first_name }}, hôm nay thật năng lượng! 🔥</h2></div>
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Stitch Coach Greeting & KPI Strip -->
+  <section class="card p-6 bg-gradient-to-r from-[#ffe4dc]/65 via-white to-[#fef3c7]/55 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="space-y-1">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-primary-dark text-xs font-extrabold shadow-sm">
+        <span class="material-symbols-outlined text-[16px]">bolt</span>
+        {{ current_user.coach_code or 'COACH' }} · {{ current_user.specialty or 'Huấn luyện viên chuyên trách' }}
+      </div>
+      <h2 class="font-head text-2xl font-extrabold text-ink">
+        Chào Coach {{ current_user.first_name }}! Hôm nay có {{ shifts|length }} ca trực &amp; {{ kpi.students }} học viên phụ trách
+      </h2>
+      <p class="text-sm text-muted">
+        {% if focus %}Ca trọng tâm: <strong class="text-ink">{{ focus.label }}</strong> ({{ {'live':'Đang diễn ra','upcoming':'Sắp tới','done':'Đã kết thúc'}[focus_state] }}){% endif %}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <button type="button" data-modal-open="m-coach-post" class="btn btn-primary">
+        <span class="material-symbols-outlined text-[18px]">campaign</span>+ Đăng bài khích lệ
+      </button>
+      <a href="{{ url_for('coach.checkin') }}" class="btn btn-outline">
+        <span class="material-symbols-outlined text-[18px]">qr_code_scanner</span>Mở Trạm QR Ca Tập
+      </a>
+    </div>
+  </section>
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-  {{ ui.stat('groups', 'Học viên phụ trách', kpi.students) }}
-  {{ ui.stat('how_to_reg', 'Đã tập hôm nay', kpi.present, 'trên ' ~ kpi.students ~ ' học viên') }}
-  {{ ui.stat('hourglass_top', 'Cần nhắc gia hạn', kpi.expiring) }}
-  <a href="{{ url_for('coach.nutrition') }}">{{ ui.stat('chat', 'Tin nhắn chưa đọc', kpi.unread) }}</a>
-</div>
-
-<div class="mt-6 grid lg:grid-cols-3 gap-6">
-  <div class="card p-5 h-fit">
-    <h3 class="font-head font-bold text-lg">{{ 'Ca đang trực' if focus_state == 'live' else 'Ca kế tiếp' }}</h3>
-    {% if focus %}
-      <div class="mt-3 rounded-2xl p-4 bg-primary text-white relative overflow-hidden">
-        <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/15"></div>
-        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">{% if focus_state == 'live' %}<span class="live-dot !bg-white"></span>Đang diễn ra{% else %}Sắp tới{% endif %}</div>
-        <div class="font-head text-2xl font-extrabold mt-1">{{ focus.name }} · {{ focus.start.strftime('%H:%M') }}-{{ focus.end.strftime('%H:%M') }}</div>
-        <div class="text-sm text-white/90 mt-1">{{ focus.title }}</div>
-        <div class="text-xs text-white/80 mt-2">{{ focus.branch.name }}</div></div>
-      <a href="{{ url_for('coach.checkin', shift=focus.id) }}" class="btn btn-primary w-full mt-3"><span class="material-symbols-outlined text-[18px]">qr_code_scanner</span>Mở trạm điểm danh</a>
-      <div class="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Ca của tôi</div>
-      <div class="mt-2 space-y-2">{% for s in shifts %}<div class="flex items-center justify-between text-sm"><span>{{ s.name }} · {{ s.start.strftime('%H:%M') }}</span><span class="pill {{ {'live':'bg-red-100 text-red-600','done':'bg-slate-100 text-slate-500','upcoming':'bg-amber-100 text-amber-700'}[states[s.id]] }}">{{ {'live':'Đang diễn ra','done':'Đã xong','upcoming':'Sắp tới'}[states[s.id]] }}</span></div>{% endfor %}</div>
-    {% else %}{{ ui.empty('event_busy', 'Bạn chưa được gán ca nào. Liên hệ Quản lý.') }}{% endif %}
+  <!-- 4 KPI Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    {{ ui.stat('groups', 'Học viên phụ trách', kpi.students) }}
+    {{ ui.stat('how_to_reg', 'Đã đi tập hôm nay', kpi.present) }}
+    {{ ui.stat('notification_important', 'Sắp / đã hết gói', kpi.expiring) }}
+    {{ ui.stat('chat_bubble', 'Tin nhắn chưa đọc', kpi.unread) }}
   </div>
 
-  <div class="lg:col-span-2 card p-5">
-    <div class="flex items-center justify-between"><h3 class="font-head font-bold text-lg">Học viên của tôi</h3><a class="text-sm font-semibold text-primary-dark" href="{{ url_for('coach.progress') }}">Xem tiến độ</a></div>
-    <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-      {% for r in rows %}
-      <button type="button" data-card-url="{{ url_for('coach.student_card', uid=r.user.id) }}" class="group flex flex-col items-center text-center p-3 rounded-2xl hover:bg-soft/60 transition">
-        <span class="relative">
-          <span class="block rounded-full p-[3px] {{ 'bg-gradient-to-tr from-primary to-accent' if r.today else 'bg-line' }}"><span class="block rounded-full bg-white p-[2px]">{{ ui.avatar(r.user, 64) }}</span></span>
-          {% if r.status.gym.state in ('expiring','expired','none') %}<span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full grid place-items-center text-white text-[11px] font-bold {{ 'bg-red-500' if r.status.gym.state != 'expiring' else 'bg-amber-500' }}">!</span>{% endif %}
-        </span>
-        <span class="mt-2 text-sm font-semibold leading-tight">{{ r.user.full_name }}</span>
-        <span class="mt-1">{{ ui.rank_badge(r.rank.name) }}</span>
-      </button>{% else %}<div class="col-span-full">{{ ui.empty('groups', 'Bạn chưa có học viên nào được phân công.') }}</div>{% endfor %}
+  <!-- 2-Column Workspace: Left (Remind Alerts + Student Feed), Right (Today Shifts + Student Rank/Streak) -->
+  <div class="grid lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-7 space-y-5">
+      <!-- Cảnh Báo Học Viên Cần Nhắc Nhở -->
+      <section class="card p-5 space-y-3 border-l-4 !border-l-primary">
+        <div class="flex items-center justify-between">
+          <h3 class="font-head font-extrabold text-base flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary-dark">notification_important</span>Cảnh Báo Học Viên Cần Nhắc Nhở
+          </h3>
+          <span class="pill bg-soft text-primary-dark">{{ remind_list|length }} học viên</span>
+        </div>
+        {% for r in remind_list %}
+        <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            {{ ui.avatar(r.user, 40) }}
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate">{{ r.user.full_name }} <span class="text-xs text-muted">{{ r.user.member_code }}</span></div>
+              <div class="text-xs text-muted">
+                {% if r.status.state in ('expiring', 'expired') %}Gói tập còn {{ r.status.gym.days }} ngày · {% endif %}
+                Streak {{ r.user.streak or 0 }} 🔥
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <form method="post" action="{{ url_for('coach.remind_student', uid=r.user.id) }}">
+              {{ ui.csrf() }}
+              <button class="btn btn-primary btn-sm">Nhắc lịch ngay</button>
+            </form>
+            <a href="{{ url_for('coach.progress', uid=r.user.id) }}" class="btn btn-outline btn-sm">Theo dõi 1:1</a>
+          </div>
+        </div>
+        {% else %}
+          <p class="text-xs text-muted py-2">Tuyệt vời! Tất cả học viên phụ trách đều duy trì lịch tập đều đặn.</p>
+        {% endfor %}
+      </section>
+
+      <!-- Nhịp Sống Học Viên Phụ Trách -->
+      <section class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-head font-extrabold text-lg">Nhịp Sống Học Viên Phụ Trách</h3>
+          <button type="button" data-modal-open="m-coach-post" class="text-xs font-bold text-primary-dark hover:underline">+ Viết bài động viên</button>
+        </div>
+        {% for p in feed_posts %}
+        <article class="card p-5 space-y-3">
+          <div class="flex items-center gap-3">
+            {{ ui.avatar(p.user, 40) }}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="font-head font-bold text-sm truncate">{{ p.user.full_name }}</span>
+                <span class="pill bg-soft text-primary-dark">{{ ROLE_LABEL[p.user.role] }}</span>
+              </div>
+              <div class="text-xs text-muted">{{ p.created_at|time_ago }}</div>
+            </div>
+          </div>
+          {% if p.body %}<p class="text-sm whitespace-pre-line">{{ p.body }}</p>{% endif %}
+          {% if p.image_url %}<img src="{{ p.image_url }}" alt="" class="w-full max-h-80 object-cover rounded-2xl">{% endif %}
+          <div class="pt-2 border-t border-line/60 flex items-center gap-4 text-xs font-semibold">
+            <button type="button" data-like="{{ p.id }}" class="inline-flex items-center gap-1.5 {{ 'text-primary-dark' if p.id in liked else 'text-muted' }}">
+              <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' {{ 1 if p.id in liked else 0 }}">favorite</span>
+              <span>Thả tim (<span class="like-count">{{ p.likes|length }}</span>)</span>
+            </button>
+            <span class="text-muted">{{ p.comments|length }} bình luận</span>
+          </div>
+          <form data-feed-comment="{{ p.id }}" class="flex gap-2">
+            <input name="body" required maxlength="500" placeholder="Khen ngợi nhanh học viên..." class="input !py-1.5 text-xs">
+            <button class="btn btn-ghost btn-sm">Khen ngợi</button>
+          </form>
+        </article>
+        {% else %}
+          <div class="card">{{ ui.empty('feed', 'Chưa có bài đăng mới từ học viên.') }}</div>
+        {% endfor %}
+      </section>
+    </div>
+
+    <!-- Right Column: Shifts Today + Student Streak List -->
+    <div class="lg:col-span-5 space-y-5">
+      <section class="card p-5 space-y-3">
+        <h3 class="font-head font-extrabold text-base flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary-dark">schedule</span>Ca Tập Phụ Trách Hôm Nay
+        </h3>
+        {% for s in shifts %}
+        <a href="{{ url_for('coach.checkin', shift=s.id) }}" class="p-3.5 rounded-2xl border border-line hover:border-primary/50 flex items-center justify-between transition block bg-surf-low/50">
+          <div>
+            <div class="font-head font-bold text-sm">{{ s.name }} · {{ s.start.strftime('%H:%M') }}–{{ s.end.strftime('%H:%M') }}</div>
+            <div class="text-xs text-muted">{{ s.title or s.branch.name }}</div>
+          </div>
+          <span class="pill {{ {'live':'bg-red-100 text-red-600','upcoming':'bg-amber-100 text-amber-800','done':'bg-slate-200 text-slate-600'}[states[s.id]] }}">
+            {{ {'live':'Đang trực','upcoming':'Sắp tới','done':'Đã xong'}[states[s.id]] }}
+          </span>
+        </a>
+        {% else %}
+          <p class="text-xs text-muted">Hôm nay bạn chưa có ca trực nào.</p>
+        {% endfor %}
+      </section>
+
+      <section class="card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-head font-extrabold text-base">Thứ Hạng &amp; Streak Học Viên</h3>
+          <a href="{{ url_for('coach.progress') }}" class="text-xs font-bold text-primary-dark">Theo dõi 1:1 →</a>
+        </div>
+        <div class="divide-y divide-line/60">
+          {% for r in rows %}
+          <div class="py-2.5 flex items-center gap-3" data-card-url="{{ url_for('coach.student_card', uid=r.user.id) }}">
+            {{ ui.avatar(r.user, 38) }}
+            <div class="min-w-0 flex-1">
+              <a href="{{ url_for('coach.progress', uid=r.user.id) }}" class="font-bold text-sm hover:text-primary-dark truncate block">{{ r.user.full_name }}</a>
+              <div class="text-xs text-muted">{{ r.user.member_code }} · 🔥 {{ r.user.streak or 0 }} ngày</div>
+            </div>
+            {{ ui.rank_badge(r.rank.name) }}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
     </div>
   </div>
 </div>
+
+{% call ui.modal('m-coach-post', 'Đăng bài khích lệ học viên') %}
+  <form method="post" action="{{ url_for('coach.coach_post') }}" enctype="multipart/form-data" class="space-y-3">
+    {{ ui.csrf() }}
+    <textarea name="body" rows="3" required placeholder="Gửi lời chúc mừng hoặc mẹo tập luyện ngắn cho các học viên hôm nay..." class="input"></textarea>
+    <input type="file" name="image" accept="image/*" class="input text-xs">
+    <button type="submit" class="btn btn-primary w-full">Đăng lên Nhịp Sống</button>
+  </form>
+{% endcall %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/feed.js') }}"></script>{% endblock %}

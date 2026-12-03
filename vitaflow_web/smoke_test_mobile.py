@@ -44,11 +44,14 @@ def sweep(c, urls, mobile=True):
         ok = r.status_code == 200 and (("is-mobile" in t) == mobile)
         check(f"{'M' if mobile else 'D'} {u} -> {r.status_code}", ok, (t[:200] if r.status_code >= 500 else f"is-mobile={'is-mobile' in t}"))
 
-MGR = ["/manager/", "/manager/staff", "/manager/staff?q=mai", "/manager/members", "/manager/members?rank=Gold&coach=2", "/manager/shifts", "/manager/shifts?shift=3",
+MGR = ["/manager/", "/manager/community", "/manager/staff", "/manager/staff?tab=members", "/manager/staff?q=mai",
+       "/manager/members", "/manager/members?rank=Gold&coach=2", "/manager/shifts", "/manager/shifts?shift=3",
        "/manager/communications", "/manager/communications?peer=5", "/manager/rewards", "/manager/rewards?tab=expiring",
        "/manager/rewards?tab=freeze", "/manager/rewards?tab=gift"]
-COACH = ["/coach/", "/coach/progress", "/coach/checkin", "/coach/checkin?shift=3", "/coach/nutrition", "/coach/nutrition?peer=5", "/coach/nutrition?shift=3", "/coach/rewards"]
-MEMBER = ["/app/", "/app/profile", "/app/schedule", "/app/schedule?m=2026-12&d=2026-12-05", "/app/nutrition", "/app/qr", "/app/messages", "/app/messages?peer=2",
+COACH = ["/coach/", "/coach/progress", "/coach/checkin", "/coach/checkin?shift=3", "/coach/messages",
+         "/coach/nutrition", "/coach/nutrition?peer=5", "/coach/nutrition?shift=3", "/coach/rewards"]
+MEMBER = ["/app/", "/app/ai-suggest", "/app/training", "/app/profile", "/app/schedule", "/app/schedule?m=2026-12&d=2026-12-05",
+          "/app/nutrition", "/app/qr", "/app/messages", "/app/messages?peer=2",
           "/app/messages?shift=3", "/app/rewards", "/app/membership", "/app/shop", "/app/shop?plan=6"]
 
 print("PUBLIC")
@@ -64,7 +67,7 @@ c2 = app.test_client(); c2.environ_base["HTTP_USER_AGENT"] = DESKTOP; c2.get("/l
 check("?view=mobile ép giao diện mobile trên PC", "is-mobile" in c2.get("/login").get_data(as_text=True))
 
 print("MANAGER (mobile)"); m = client("manager@vitaflow.vn", "manager123", IPHONE); sweep(m, MGR)
-t = m.get("/manager/").get_data(as_text=True); check("Bottom nav quản lý có 5 mục", nav_ok(t, ("Tổng Quan", "Nhân Sự", "Hội Viên", "Ca Tập", "Chat &amp; Quà")))
+t = m.get("/manager/").get_data(as_text=True); check("Bottom nav quản lý đủ 6 mục Stitch", nav_ok(t, ("Tổng quan", "Nhịp sống", "Nhân sự", "Ca tập", "Gói &amp; Quà", "Escalate")))
 check("Chat thread ẩn bottom nav", 'class="m-nav"' not in m.get("/manager/communications?peer=5").get_data(as_text=True))
 check("Quản lý vẫn bị chặn khỏi /coach (mobile)", m.get("/coach/").status_code == 302)
 check("Popup hồ sơ hội viên", "Mai Phương" in m.get("/manager/members/5/card").get_data(as_text=True))
@@ -78,7 +81,7 @@ t = c.get("/coach/nutrition?peer=5").get_data(as_text=True); check("Coach chat c
 t = c.get("/coach/checkin").get_data(as_text=True); check("Coach QR: đủ phần tử cho checkin.js", all(x in t for x in ('id="checkin-root"', 'id="qr-holder"', 'id="privacy"', 'id="btn-camera"', 'id="manual-form"', 'id="m-exit"', 'id="exit-form"')))
 check("Coach không xem học viên của coach khác", c.get("/coach/students/6/card").status_code == 403)
 print("MEMBER (mobile)"); u = client("mai.phuong@gmail.com", "member123", IPHONE); sweep(u, MEMBER)
-t = u.get("/app/").get_data(as_text=True); check("Bottom nav hội viên + nút QR giữa", nav_ok(t, ("Bảng Tin", "Lịch Ca", "Quét QR", "AI Coach", "Hồ Sơ &amp; Nạp")) and "fab" in t)
+t = u.get("/app/").get_data(as_text=True); check("Bottom nav hội viên Stitch + nút QR giữa", nav_ok(t, ("Nhịp Sống", "Lịch Ca", "Quét QR", "AI Gợi Ý", "Gói &amp; Hồ Sơ")) and "fab" in t)
 t = u.get("/app/shop").get_data(as_text=True); check("Shop: có đủ id cho shop.js", all(x in t for x in ('id="sel-branch"', 'id="sum-total"', 'id="shop-data"', 'name="plan_id"')))
 t = u.get("/app/shop?plan=6").get_data(as_text=True); check("Shop ?plan= chọn sẵn gói", re.search(r'value="6"[^>]*checked', t) is not None)
 check("Member bị chặn khỏi /manager (mobile)", u.get("/manager/").status_code == 302)

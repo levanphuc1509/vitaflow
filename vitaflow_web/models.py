@@ -35,8 +35,10 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now)
 
     # Coach
+    coach_code = db.Column(db.String(20))      # HLV-01
     title = db.Column(db.String(120))          # chức danh
     specialty = db.Column(db.String(160))      # chuyên môn
+    bio = db.Column(db.String(500))            # giới thiệu & lịch rảnh coach
 
     # Member
     member_code = db.Column(db.String(20), unique=True)   # HV-102
@@ -91,6 +93,20 @@ class Shift(db.Model):
     @property
     def label(self):
         return f"{self.name}: {self.start:%H:%M} - {self.end:%H:%M}"
+
+
+class ShiftOverride(db.Model):
+    """Duyệt mở rộng sĩ số đặc biệt cho một ca trong ngày cụ thể."""
+    id = db.Column(db.Integer, primary_key=True)
+    shift_id = db.Column(db.Integer, db.ForeignKey("shift.id"), nullable=False, index=True)
+    day = db.Column(db.Date, default=date.today, nullable=False, index=True)
+    extra_slots = db.Column(db.Integer, default=1, nullable=False)
+    reason = db.Column(db.String(200))
+    approved_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    __table_args__ = (db.UniqueConstraint("shift_id", "day", name="uq_shift_override_shift_day"),)
+    shift = db.relationship("Shift")
+    approved_by = db.relationship("User", foreign_keys=[approved_by_id])
 
 
 class Plan(db.Model):
@@ -193,6 +209,7 @@ class BodyRecord(db.Model):
     body_fat_source = db.Column(db.String(10))
     lbm_kg = db.Column(db.Float)
     note = db.Column(db.String(200))
+    user = db.relationship("User")
 
 
 class ProgressPhoto(db.Model):
@@ -206,10 +223,12 @@ class ProgressPhoto(db.Model):
 class Post(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), index=True, nullable=False)
-    kind = db.Column(db.String(10), default="general")  # checkin|meal|general|invite
+    kind = db.Column(db.String(10), default="general")  # checkin|meal|general|invite|notice|event|praise
     body = db.Column(db.Text)
     image_url = db.Column(db.String(300))
     shift_id = db.Column(db.Integer, db.ForeignKey("shift.id"))
+    event_title = db.Column(db.String(160))
+    event_date = db.Column(db.String(80))
     created_at = db.Column(db.DateTime, default=datetime.now, index=True)
     user = db.relationship("User")
     shift = db.relationship("Shift")
@@ -309,15 +328,21 @@ class Message(db.Model):
 
 
 class Escalation(db.Model):
-    """Coach chuyển tiếp một vấn đề của học viên lên Quản lý."""
+    """Coach chuyển tiếp một vấn đề vận hành của học viên lên Quản lý."""
     id = db.Column(db.Integer, primary_key=True)
     coach_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     member_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    category = db.Column(db.String(30), default="support")  # freeze|schedule|facility|membership|coach_change|support
+    title = db.Column(db.String(200))
     reason = db.Column(db.String(500), nullable=False)
-    status = db.Column(db.String(10), default="open")  # open | resolved
+    manager_note = db.Column(db.String(500))
+    handled_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    status = db.Column(db.String(15), default="open")  # open | in_progress | resolved
     created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, onupdate=datetime.now)
     coach = db.relationship("User", foreign_keys=[coach_id])
     member = db.relationship("User", foreign_keys=[member_id])
+    handled_by = db.relationship("User", foreign_keys=[handled_by_id])
 
 
 class Notification(db.Model):
@@ -373,6 +398,12 @@ class TrainingSession(db.Model):
     equipment = db.Column(db.String(200), nullable=True)     # comma-separated
     location = db.Column(db.String(200), nullable=True)      # gym | home | outdoors
     notes = db.Column(db.Text, nullable=True)                # chan thuong / benh ly
+    plan_data = db.Column(db.Text, nullable=True)            # JSON bai tap chi tiet
+    source = db.Column(db.String(12), default="offline")     # ai | offline
+    version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    coach_feedback = db.Column(db.String(500), nullable=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, onupdate=datetime.now)
 
@@ -380,4 +411,31 @@ class TrainingSession(db.Model):
         db.Index("ix_training_session_user_day", "user_id", "day"),
     )
 
+    user = db.relationship("User", foreign_keys=[user_id])
+    reviewed_by = db.relationship("User", foreign_keys=[reviewed_by_id])
+
+
+class ConsultationLead(db.Model):
+    """Khách đăng ký tư vấn / đặt lịch trải nghiệm từ trang giới thiệu."""
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(120), nullable=False)
+    phone = db.Column(db.String(30), nullable=False)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branch.id"))
+    goal_topic = db.Column(db.String(160))
+    preferred_time = db.Column(db.String(100))
+    status = db.Column(db.String(15), default="new", index=True)  # new | contacted | done
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    branch = db.relationship("Branch")
+
+
+class ReceptionRequest(db.Model):
+    """Yêu cầu phục vụ nhanh tại phòng tập (khăn, tủ, bình nước, hỗ trợ quét QR)."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branch.id"))
+    kind = db.Column(db.String(20), nullable=False)  # towel | locker | water | camera_help
+    note = db.Column(db.String(200))
+    status = db.Column(db.String(12), default="pending", index=True)  # pending | done
+    created_at = db.Column(db.DateTime, default=datetime.now)
     user = db.relationship("User")
+    branch = db.relationship("Branch")

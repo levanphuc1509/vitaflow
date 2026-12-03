@@ -1,4 +1,26 @@
 {% extends "layout.html" %}
-{% block title %}Tin nhắn{% endblock %}
-{% block page_title %}Tin nhắn{% endblock %}
-{% block content %}{% include "partials/chat.html" %}{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Nhóm Chat &amp; Trao Đổi Coach{% endblock %}
+{% block page_title %}Nhóm Chat &amp; Trao Đổi Trực Tiếp{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-4">
+  {% if assigned_coach and not current_user.coach_share_consent %}
+  <div class="card p-4 bg-soft/45 border-primary/30 flex flex-wrap items-center justify-between gap-3 text-sm">
+    <div class="flex items-center gap-3">
+      <span class="material-symbols-outlined text-primary-dark text-[24px]">privacy_tip</span>
+      <div>
+        <strong>Trò chuyện 1:1 cùng Coach {{ assigned_coach.full_name }} đang tạm khóa</strong>
+        <p class="text-xs text-muted">Theo chính sách bảo mật sức khỏe, bạn cần bật quyền chia sẻ với Coach phụ trách để mở kênh nhắn tin &amp; gửi ảnh bữa ăn 1:1.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('member.profile_consent') }}">
+      {{ ui.csrf() }}
+      <input type="hidden" name="consent" value="coach_share_consent">
+      <input type="hidden" name="enabled" value="1">
+      <button type="submit" class="btn btn-primary btn-sm">Bật chia sẻ &amp; Nhắn Coach ngay</button>
+    </form>
+  </div>
+  {% endif %}
+  {% include "partials/chat.html" %}
+</div>
+{% endblock %}

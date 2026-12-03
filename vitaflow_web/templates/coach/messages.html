@@ -1,0 +1,69 @@
+{% extends "layout.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Tin Nhắn 1:1 &amp; Chuyển Tiếp Quản Lý{% endblock %}
+{% block page_title %}Tin Nhắn 1:1 &amp; Chuyển Tiếp Vận Hành{% endblock %}
+{% block topbar_extra %}
+<button type="button" data-modal-open="m-coach-escalate" class="btn btn-primary btn-sm">
+  <span class="material-symbols-outlined text-[16px]">forward_to_inbox</span>Chuyển tiếp Quản Lý
+</button>
+{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-5">
+  {% if blocked_peer %}
+  <div class="card p-4 bg-amber-50 border-amber-200 flex items-center justify-between gap-3 text-sm">
+    <span>Học viên <strong>{{ blocked_peer.full_name }}</strong> chưa bật chia sẻ dữ liệu 1:1 với Coach.</span>
+    <form method="post" action="{{ url_for('coach.remind_student', uid=blocked_peer.id) }}">
+      {{ ui.csrf() }}<button class="btn btn-primary btn-sm">Nhắc học viên bật chia sẻ</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% include "partials/chat.html" %}
+
+  {% if my_escalations %}
+  <section class="card p-5 space-y-3">
+    <h3 class="font-head font-bold text-base flex items-center gap-2">
+      <span class="material-symbols-outlined text-primary-dark">forward_to_inbox</span>Hồ Sơ Đã Chuyển Tiếp Lên Quản Lý
+    </h3>
+    <div class="grid md:grid-cols-2 gap-3">
+      {% for e in my_escalations %}
+      <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 space-y-1 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <strong class="text-ink">#ESC-{{ e.id }} · {{ e.title or e.member.full_name }}</strong>
+          <span class="pill {{ 'bg-emerald-100 text-emerald-700' if e.status == 'resolved' else ('bg-amber-100 text-amber-800' if e.status == 'in_progress' else 'bg-soft text-primary-dark') }}">
+            {{ {'open':'Chờ xử lý','in_progress':'Đang xử lý','resolved':'Đã hoàn tất'}.get(e.status, e.status) }}
+          </span>
+        </div>
+        <div class="text-muted">{{ e.reason }}</div>
+        {% if e.manager_note %}<div class="text-emerald-800 font-medium pt-1">↳ Phản hồi QL: {{ e.manager_note }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{% call ui.modal('m-coach-escalate', 'Chuyển tiếp yêu cầu vận hành lên Quản Lý') %}
+  <form method="post" action="{{ url_for('coach.escalate_create') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <p class="text-xs text-muted">Chỉ chuyển tiếp các vấn đề vận hành (bảo lưu thẻ, đổi ca, đổi Coach, cơ sở vật chất). Không ghi thông tin y tế/sức khỏe nhạy cảm.</p>
+    <div>
+      <label class="lbl">Học viên cần hỗ trợ *</label>
+      <select name="member_id" class="input" required>
+        {% for s in students %}<option value="{{ s.id }}" {{ 'selected' if peer and peer.id == s.id }}>{{ s.full_name }} ({{ s.member_code }})</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="lbl">Phân loại vận hành *</label>
+      <select name="category" class="input" required>
+        {% for k, lbl in esc_categories.items() %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="lbl">Tóm tắt yêu cầu vận hành</label>
+      <textarea name="summary" rows="2" maxlength="300" placeholder="VD: Học viên xin hỗ trợ bảo lưu 14 ngày do đi công tác..." class="input"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary w-full">Gửi Hàng Chờ Quản Lý</button>
+  </form>
+{% endcall %}
+{% endblock %}

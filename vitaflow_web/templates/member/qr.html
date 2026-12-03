@@ -1,16 +1,125 @@
 {% extends "layout.html" %}
-{% block title %}Mã QR của tôi{% endblock %}
-{% block page_title %}Mã QR điểm danh cá nhân{% endblock %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Thẻ Hội Viên Điện Tử &amp; QR Vào Phòng{% endblock %}
+{% block page_title %}Thẻ Hội Viên Điện Tử &amp; Trạm QR{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto">
-  <div class="card p-6 text-center">
-    <div class="flex items-center gap-3 text-left">{{ ui.avatar(current_user, 52) }}<div><div class="font-head font-bold">{{ current_user.full_name }}</div><div class="text-sm text-muted">{{ current_user.member_code }}</div></div>
-      <div class="ml-auto">{{ ui.status_pill(status.gym.state, status.gym.days if status.gym.state in ('active','expiring') else none) }}</div></div>
-    <div class="mt-5 mx-auto w-64 max-w-full p-4 rounded-3xl bg-gradient-to-br from-primary/20 to-accent/25"><div class="qr-box bg-white rounded-2xl p-3">{{ svg|safe }}</div></div>
-    <p class="mt-4 text-sm text-muted">Đưa mã này cho Coach quét tại quầy lễ tân, hoặc dùng camera điện thoại quét mã QR của ca tập đang hiển thị ở phòng tập.</p>
-    {% if today_ck %}<div class="mt-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm p-3 flex items-center justify-center gap-2"><span class="material-symbols-outlined text-[20px]">check_circle</span>Đã điểm danh lúc {{ today_ck.at.strftime('%H:%M') }} hôm nay</div>{% endif %}
-    {% if status.gym.state in ('expired','none') %}<div class="mt-4 rounded-xl bg-red-50 text-red-700 text-sm p-3">Gói tập đã hết hạn — mã QR sẽ không điểm danh được. <a class="font-semibold underline" href="{{ url_for('member.shop') }}">Nạp gói</a></div>{% endif %}
-    <div class="mt-4 text-xs text-muted">Mã hội viên nhập tay: <b class="font-mono text-ink">{{ current_user.member_code }}</b></div>
+<div class="max-w-5xl mx-auto grid lg:grid-cols-12 gap-6 items-start">
+  <!-- Left: Virtual Member Card + Anti-Screenshot Live QR (7 cols) -->
+  <div class="lg:col-span-7 space-y-5">
+    {% if today_ck %}
+    <div class="card p-4 bg-emerald-50 border-emerald-200 flex items-center gap-3 text-sm text-emerald-900">
+      <span class="material-symbols-outlined text-emerald-600 text-[24px]" style="font-variation-settings:'FILL' 1">verified</span>
+      <div>
+        <strong>ĐÃ XÁC NHẬN CÓ MẶT HÔM NAY · {{ today_ck.at.strftime('%H:%M') }}</strong>
+        <div class="text-xs text-emerald-700">{{ today_ck.shift.label if today_ck.shift else 'Điểm danh tại quầy' }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card p-6 sm:p-8 text-center space-y-5 relative overflow-hidden">
+      <div class="flex items-center justify-between text-xs font-bold">
+        <span class="pill bg-soft text-primary-dark"><span class="material-symbols-outlined text-[14px]">verified_user</span>Mã chống chụp màn hình</span>
+        <span class="pill bg-surf-low text-muted">Tự làm mới sau <strong id="qr-ttl" class="text-primary-dark ml-0.5">30</strong>s</span>
+      </div>
+
+      <div id="member-qr-svg" class="qr-box w-64 h-64 mx-auto p-4 rounded-3xl bg-white border-2 border-primary/20 shadow-lg">
+        {{ svg|safe }}
+      </div>
+
+      <div>
+        <div class="font-head text-xl font-extrabold text-ink">{{ current_user.full_name }}</div>
+        <div class="text-sm font-bold text-primary-dark mt-0.5">{{ current_user.member_code or ('HV-' ~ current_user.id) }} · {{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</div>
+        <div class="mt-2">{{ ui.status_pill(status.gym.state, status.gym.days) }}</div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+        <button type="button" id="btn-scan-shift" class="btn btn-primary">
+          <span class="material-symbols-outlined text-[18px]">photo_camera</span>Bật Camera Quét Mã Kiosk Ca Tập
+        </button>
+        <a href="{{ url_for('member.qr_svg_download') }}" class="btn btn-outline">
+          <span class="material-symbols-outlined text-[18px]">download_for_offline</span>Tải ảnh mã QR
+        </a>
+        <button type="button" data-modal-open="m-barcode" class="btn btn-ghost">
+          <span class="material-symbols-outlined text-[18px]">barcode_scanner</span>Mã dự phòng
+        </button>
+      </div>
+
+      <div id="shift-reader" class="hidden mx-auto max-w-xs rounded-2xl overflow-hidden border border-line"></div>
+      <p id="shift-scan-msg" class="text-xs text-rose-600 empty:hidden"></p>
+    </div>
+  </div>
+
+  <!-- Right: Virtual Pass Card + Instant Reception Amenities (5 cols) -->
+  <div class="lg:col-span-5 space-y-5">
+    <div class="rounded-3xl p-6 text-white bg-gradient-to-br from-[#3e0022] via-[#b10e6b] to-[#5516be] shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/80">VIRTUAL MEMBER PASS</span>
+        <span class="material-symbols-outlined text-white/90">diamond</span>
+      </div>
+      <div>
+        <div class="font-head text-2xl font-extrabold">{{ current_user.full_name }}</div>
+        <div class="text-xs text-white/80 mt-0.5">Mã định danh: <strong>{{ current_user.member_code or ('HV-' ~ current_user.id) }}</strong></div>
+      </div>
+      <div class="pt-3 border-t border-white/20 flex items-center justify-between text-xs">
+        <span>Hạn gói Gym: <strong>{{ status.gym.expires.strftime('%d/%m/%Y') if status.gym.expires else 'Chưa kích hoạt' }}</strong></span>
+        <span>Streak: <strong>{{ current_user.streak or 0 }} 🔥</strong></span>
+      </div>
+    </div>
+
+    <div class="card p-5 space-y-3.5">
+      <h3 class="font-head font-extrabold text-base flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-dark">room_service</span>Tiện Ích Tiếp Đón Cá Nhân
+      </h3>
+      <p class="text-xs text-muted">Bấm yêu cầu nhanh — lễ tân và Coach trực ca sẽ nhận thông báo tức thì.</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        {% for k, icon, short_lbl in [
+          ('towel', 'dry_cleaning', 'Cần Khăn Tập'),
+          ('locker', 'key', 'Hỗ Trợ Tủ Đồ'),
+          ('water', 'local_drink', 'Bình Nước Detox'),
+          ('camera_help', 'contact_support', 'Báo Lỗi Quét QR')
+        ] %}
+        <form method="post" action="{{ url_for('member.qr_request') }}">
+          {{ ui.csrf() }}
+          <input type="hidden" name="kind" value="{{ k }}">
+          <button type="submit" class="w-full p-3 rounded-2xl bg-surf-low hover:bg-soft border border-line/70 text-left transition space-y-1">
+            <span class="material-symbols-outlined text-primary-dark text-[22px]">{{ icon }}</span>
+            <div class="font-head font-bold text-xs text-ink">{{ short_lbl }}</div>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
   </div>
 </div>
+
+{% call ui.modal('m-barcode', 'Mã định danh dự phòng tại quầy') %}
+  <div class="text-center space-y-3">
+    <p class="text-xs text-muted">Đọc hoặc đưa mã định danh dưới đây cho Coach/Lễ tân nhập tay khi camera bị chói sáng:</p>
+    <div class="py-4 px-6 rounded-2xl bg-surf-low border border-dashed border-primary font-head text-3xl font-extrabold tracking-widest text-primary-dark">
+      {{ current_user.member_code or ('HV-' ~ current_user.id) }}
+    </div>
+    <button type="button" data-copy="{{ current_user.member_code or ('HV-' ~ current_user.id) }}" class="btn btn-primary w-full">Sao chép mã hội viên</button>
+  </div>
+{% endcall %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/memberscan.js') }}"></script>
+<script>
+  (function () {
+    let left = 30;
+    const ttlEl = document.getElementById('qr-ttl'), box = document.getElementById('member-qr-svg');
+    setInterval(async () => {
+      left -= 1;
+      if (left <= 0) {
+        left = 30;
+        try {
+          const r = await fetch('/api/member/qr-refresh', { headers: { Accept: 'application/json' } });
+          const j = await r.json();
+          if (j.ok && box) box.innerHTML = j.svg;
+        } catch (e) {}
+      }
+      if (ttlEl) ttlEl.textContent = left;
+    }, 1000);
+  })();
+</script>
 {% endblock %}

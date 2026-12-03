@@ -9,12 +9,27 @@ from flask import current_app
 from sqlalchemy import and_, func, or_
 
 from extensions import db
-from models import (DeviceToken, Report, UserBlock, Booking, BodyRecord, Checkin, Escalation, FreezeRequest, HealthProfile, MealLog,
+from models import (ConsultationLead, DeviceToken, ReceptionRequest, Report, ShiftOverride, TrainingSession, UserBlock,
+                    Booking, BodyRecord, Checkin, Escalation, FreezeRequest, HealthProfile, MealLog,
                     Message, MenuHistory, Notification, Order, Post, PostComment, PostLike, ProgressPhoto,
                     Shift, User, Voucher, WaterLog, shift_coaches)
 
 RANK_ORDER = ["Diamond", "Gold", "Silver", "Bronze"]
 MEAL_LABELS = {"bua_sang": "Bữa sáng", "bua_trua": "Bữa trưa", "bua_toi": "Bữa tối"}
+ESCALATION_CATEGORIES = {
+    "freeze": "Bảo lưu gói tập",
+    "schedule": "Đổi lịch / Đổi ca tập",
+    "coach_change": "Đề xuất đổi Coach phụ trách",
+    "membership": "Gia hạn / Đối soát gói tập",
+    "facility": "Cơ sở vật chất & Tiện ích",
+    "support": "Hỗ trợ vận hành khác",
+}
+RECEPTION_LABELS = {
+    "towel": "Cần khăn tập / Hỗ trợ tủ đồ",
+    "locker": "Mở khóa / Hỗ trợ tủ đồ cá nhân",
+    "water": "Nhận bình nước Detox tại quầy",
+    "camera_help": "Báo lỗi quét QR tại Kiosk",
+}
 
 
 # ------------------------------------------------------------------ thông báo
@@ -113,6 +128,44 @@ def shift_state(shift, now=None):
     if shift.start <= now.time() < shift.end:
         return "live"
     return "done" if now.time() >= shift.end else "upcoming"
+
+
+def shift_extra_slots(shift_id, day=None):
+    day = day or date.today()
+    ov = ShiftOverride.query.filter_by(shift_id=shift_id, day=day).first()
+    return ov.extra_slots if ov else 0
+
+
+def effective_shift_capacity(shift, day=None):
+    if not shift:
+        return 0
+    return (shift.capacity or 0) + shift_extra_slots(shift.id, day)
+
+
+def community_posts(viewer, filter_kind="all", limit=30):
+    """Bảng tin Nhịp Sống & Cộng Đồng theo quyền xem:
+    - Mọi bài viết do thành viên/coach/quản lý tự nguyện đăng lên bảng tin đều hiển thị,
+      TRỪ bài kind='meal' đối với Quản lý (bảo vệ dữ liệu dinh dưỡng cá nhân).
+    """
+    blocked = {b.blocked_id for b in UserBlock.query.filter_by(user_id=viewer.id)}
+    q = Post.query
+    if blocked:
+        q = q.filter(~Post.user_id.in_(blocked))
+    if viewer.role == "manager":
+        q = q.filter(Post.kind != "meal")
+    if filter_kind == "notice":
+        q = q.filter(Post.kind.in_(["notice", "event"]))
+    elif filter_kind == "coach":
+        coach_ids = db.session.query(User.id).filter_by(role="coach")
+        q = q.filter(or_(Post.user_id.in_(coach_ids), Post.kind == "praise"))
+    elif filter_kind == "member":
+        member_ids = db.session.query(User.id).filter_by(role="member")
+        q = q.filter(Post.user_id.in_(member_ids))
+    elif filter_kind == "students" and viewer.role == "coach":
+        student_ids = db.session.query(User.id).filter_by(role="member", coach_id=viewer.id)
+        mgr_ids = db.session.query(User.id).filter_by(role="manager")
+        q = q.filter(or_(Post.user_id.in_(student_ids), Post.user_id == viewer.id, Post.user_id.in_(mgr_ids)))
+    return q.order_by(Post.created_at.desc(), Post.id.desc()).limit(limit).all()
 
 
 def register_checkin(user, shift_id=None, method="qr"):
@@ -282,6 +335,9 @@ def delete_user(u):
         s.coach_id = None
     Voucher.query.filter_by(granted_by_id=uid).update({"granted_by_id": None})
     Order.query.filter_by(coach_id=uid).update({"coach_id": None})
+    ShiftOverride.query.filter_by(approved_by_id=uid).update({"approved_by_id": None})
+    Escalation.query.filter_by(handled_by_id=uid).update({"handled_by_id": None})
+    TrainingSession.query.filter_by(reviewed_by_id=uid).update({"reviewed_by_id": None})
     db.session.execute(shift_coaches.delete().where(shift_coaches.c.coach_id == uid))
     Message.query.filter(or_(Message.sender_id == uid, Message.recipient_id == uid)).delete(synchronize_session=False)
     Escalation.query.filter(or_(Escalation.coach_id == uid, Escalation.member_id == uid)).delete(synchronize_session=False)
@@ -294,7 +350,8 @@ def delete_user(u):
     for p in Post.query.filter_by(user_id=uid).all():
         db.session.delete(p)
     for model in (PostLike, PostComment, Notification, Voucher, Order, Booking, Checkin, BodyRecord,
-                  ProgressPhoto, WaterLog, MealLog, HealthProfile, MenuHistory, FreezeRequest):
+                  ProgressPhoto, WaterLog, MealLog, HealthProfile, MenuHistory, FreezeRequest,
+                  TrainingSession, ReceptionRequest):
         col = model.owner_id if model is Voucher else model.user_id
         model.query.filter(col == uid).delete(synchronize_session=False)
     db.session.delete(u)
@@ -305,6 +362,13 @@ def next_member_code():
     codes = [int(m.group(1)) for (c,) in db.session.query(User.member_code).filter(User.member_code.isnot(None))
              if (m := re.search(r"(\d+)$", c))]
     return f"HV-{(max(codes) + 1) if codes else 101}"
+
+
+def next_coach_code():
+    codes = [int(m.group(1)) for (c,) in db.session.query(User.coach_code).filter(User.coach_code.isnot(None))
+             if (m := re.search(r"(\d+)$", c))]
+    nxt = (max(codes) + 1) if codes else (User.query.filter_by(role="coach").count() + 1)
+    return f"HLV-{nxt:02d}"
 
 
 def transfer_code(user, plan):
@@ -402,6 +466,34 @@ def today_menu(user_id):
     return MenuHistory.query.filter_by(user_id=user_id, day=date.today()).order_by(MenuHistory.id.desc()).first()
 
 
+def today_training(user_id):
+    return TrainingSession.query.filter_by(user_id=user_id, day=date.today()).order_by(TrainingSession.id.desc()).first()
+
+
+def parse_training_exercises(ts):
+    """Trích xuất danh sách bài tập từ TrainingSession.plan_data (nếu có)."""
+    if not ts or not ts.plan_data:
+        return []
+    try:
+        data = json.loads(ts.plan_data)
+    except (ValueError, TypeError):
+        return []
+    items = data.get("main_exercises") or []
+    if not items and data.get("sessions"):
+        items = data["sessions"][0].get("exercises") or []
+    out = []
+    for ex in items[:6]:
+        sets = ex.get("sets", "")
+        reps = ex.get("reps") or ex.get("duration") or ""
+        sets_str = f"{sets} hiệp × {reps}".strip(" ×") if sets or reps else ""
+        out.append({
+            "name": ex.get("name", "Bài tập"),
+            "sets": sets_str,
+            "caution": ex.get("caution") or ex.get("focus") or "Giữ nhịp thở đều, kiểm soát chuyển động.",
+        })
+    return out
+
+
 def water_today(user_id):
     w = WaterLog.query.filter_by(user_id=user_id, day=date.today()).first()
     return w.ml if w else 0
@@ -432,7 +524,8 @@ def calculate_physical_indices(user_id):
 
     # Tính WHtR (Waist-to-Height Ratio)
     whtr = None
-    height = last.height_cm or (last.user.health_profile.height_cm if last.user.health_profile else None)
+    owner = db.session.get(User, user_id)
+    height = last.height_cm or (owner.health_profile.height_cm if owner and owner.health_profile else None)
     if last.waist_cm is not None and height is not None and height > 0:
         whtr = round(last.waist_cm / height, 3)
 
