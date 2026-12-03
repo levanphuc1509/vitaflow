@@ -1,4 +1,4 @@
-﻿ID,TenMon,Calo,Protein,Carb,Fat,TheLoai
+ID,TenMon,Calo,Protein,Carb,Fat,TheLoai
 1,Cơm trắng (1 chén ~150g),188,4,42,0.5,Tinh bột
 2,Cơm gạo lứt (1 chén ~150g),182,4,38,1.5,Tinh bột
 3,Xôi xéo (1 gói ~150g),322,8,50,10,Tinh bột
@@ -94,3 +94,103 @@
 93,Hạt điều (30g),191,5,9,15,Ăn vặt
 94,Đậu phộng rang (30g),187,8,5,15,Ăn vặt
 95,Bánh flan (1 cái),174,5,25,6,Ăn vặt
+96,Bánh mì nguyên cám kẹp trứng luộc (1 phần),247,14,32,7,Tinh bột
+97,Bánh mì đen bơ đậu phộng chuối (1 phần),299,10,40,11,Tinh bột
+98,Yến mạch qua đêm sữa chua Hy Lạp (1 hũ),278,18,38,6,Tinh bột
+99,Cháo yến mạch ức gà nấm hương (1 tô),268,24,34,4,Món nước
+100,Cháo cá lóc rau đắng (1 tô),268,22,36,4,Món nước
+101,Cháo đậu xanh thịt nạc (1 tô),268,16,42,4,Món nước
+102,Bánh cuốn trứng chả lụa (1 đĩa),333,17,46,9,Tinh bột
+103,Xôi đậu đen mè rang (1 gói ~140g),282,9,48,6,Tinh bột
+104,Xôi gấc chả nạc (1 gói ~140g),295,12,46,7,Tinh bột
+105,Khoai lang mật nướng (1 củ ~150g),141,2.5,32,0.3,Tinh bột
+106,Bánh ướt thịt nạc giá trụng (1 đĩa),301,16,48,5,Tinh bột
+107,Bún mọc sườn non ít mỡ (1 tô),376,24,52,8,Món nước
+108,Bún cá rô đồng (1 tô),355,23,50,7,Món nước
+109,Bún thang gà xé trứng (1 tô),368,26,48,8,Món nước
+110,Miến gà ta măng khô (1 tô),309,22,44,5,Món nước
+111,Miến lươn trộn (1 tô),361,24,46,9,Món nước
+112,Phở cuốn thịt bò rau sống (4 cuốn),269,20,36,5,Mặn
+113,Trứng chần bánh mì nguyên cám (1 phần),244,15,28,8,Tinh bột
+114,Bánh hỏi thịt nạc luộc (1 phần),310,20,44,6,Tinh bột
+115,Súp gà ngô non nấm tuyết (1 tô),212,18,26,4,Món nước
+116,Cơm tấm sườn cốt lết bỏ mỡ (1 đĩa),476,30,62,12,Mặn
+117,Cơm gạo lứt cá hồi áp chảo (1 phần),397,28,42,13,Hải sản
+118,Cơm gạo lứt ức gà xé phay (1 phần),341,34,40,5,Mặn
+119,Cơm gà Hội An ít da (1 đĩa),425,28,58,9,Mặn
+120,Cơm chiên gạo lứt trứng tôm (1 đĩa),378,22,50,10,Hải sản
+121,Bún gạo lứt thịt bò xào giá (1 tô),359,26,48,7,Mặn
+122,Bún đậu hũ nướng rau thơm (1 tô),344,18,50,8,Chay
+123,Bún cá lóc bông điên điển (1 tô),342,24,48,6,Món nước
+124,Bún mắm nêm thịt luộc (1 tô),402,24,54,10,Mặn
+125,Mì rau củ xào tôm cải thìa (1 đĩa),335,22,46,7,Hải sản
+126,Nui gạo lứt nấu thịt bằm cà rốt (1 tô),318,20,46,6,Món nước
+127,Hủ tiếu khô tôm thịt nạc (1 tô),392,24,56,8,Món nước
+128,Bánh canh cua thịt nạc (1 tô),371,25,52,7,Món nước
+129,Bánh canh cá lóc (1 tô),346,23,50,6,Món nước
+130,Gỏi ngó sen tôm thịt (1 đĩa),214,18,22,6,Hải sản
+131,Gỏi gà bắp cải rau răm (1 đĩa),223,26,14,7,Mặn
+132,Gỏi bưởi tôm khô thịt nạc (1 đĩa),192,19,20,4,Hải sản
+133,Bò bía cuốn rau củ trứng (4 cuốn),222,12,30,6,Ăn vặt
+134,Cơm cuộn rong biển cá ngừ (6 khoanh),269,18,38,5,Hải sản
+135,Bánh tráng cuốn thịt heo luộc (1 phần),329,24,38,9,Mặn
+136,Ức gà áp chảo tiêu chanh (120g),184,36,1,4,Mặn
+137,Ức gà nướng mật ong tỏi (120g),208,34,8,4.5,Mặn
+138,Ức gà xào bông cải nấm đông cô (1 phần),222,32,10,6,Mặn
+139,Thăn bò áp chảo măng tây (120g),221,30,5,9,Mặn
+140,Thịt bò xào cần tây cà chua (1 phần),208,26,8,8,Mặn
+141,Thịt bò hầm củ cải cà rốt (1 phần),249,28,14,9,Mặn
+142,Thăn heo áp chảo sả nghệ (120g),191,29,3,7,Mặn
+143,Thịt nạc vai rang gừng (100g),201,26,4,9,Mặn
+144,Chả ức gà hấp nấm mèo (100g),156,25,5,4,Mặn
+145,Trứng hấp thịt bằm nấm hương (1 chén),169,18,4,9,Mặn
+146,Trứng cuộn rau củ không dầu (2 quả),158,13,4,10,Mặn
+147,Cá hồi áp chảo sốt chanh dây (120g),254,26,6,14,Hải sản
+148,Cá diêu hồng hấp gừng hành (120g),140,24,2,4,Hải sản
+149,Cá chẽm nướng giấy bạc (120g),153,25,2,5,Hải sản
+150,Cá ngừ đại dương áp chảo (120g),147,30,0,3,Hải sản
+151,Tôm sú hấp nước dừa (120g),130,26,3,1.5,Hải sản
+152,Tôm xào đậu hà lan cà rốt (1 phần),173,22,10,5,Hải sản
+153,Mực ống hấp gừng sả (120g),118,22,3,2,Hải sản
+154,Đậu hũ non hấp trứng tôm (1 phần),159,18,6,7,Hải sản
+155,Tempeh áp chảo nước tương gừng (100g),202,19,9,10,Chay
+156,Canh rong biển đậu hũ thịt nạc (1 chén),86,11,5,2.5,Món nước
+157,Canh bầu nấu tôm tươi (1 chén),78,10,6,1.5,Món nước
+158,Canh mướp đắng nhồi thịt nạc (1 chén),129,14,7,5,Món nước
+159,Canh rau ngót thịt bằm (1 chén),78,9,5,2.5,Món nước
+160,Canh cải bó xôi nấu tôm (1 chén),70,10,4,1.5,Món nước
+161,Canh bí đỏ đậu phộng chay (1 chén),120,5,16,4,Chay
+162,Canh nấm thập cẩm đậu hũ (1 chén),87,8,7,3,Chay
+163,Canh tần ô cá thác lác (1 chén),82,12,4,2,Món nước
+164,Canh mồng tơi cua đồng (1 chén),74,9,5,2,Món nước
+165,Canh súp lơ cà rốt sườn non (1 chén),112,11,8,4,Món nước
+166,Salad ức gà sốt mè rang ít béo (1 đĩa),215,26,12,7,Mặn
+167,Salad cá ngừ bơ trứng luộc (1 đĩa),244,24,10,12,Hải sản
+168,Salad tôm xoài xanh rau mầm (1 đĩa),180,20,16,4,Hải sản
+169,Salad đậu gà dưa leo cà chua bi (1 đĩa),185,11,24,5,Chay
+170,Cải thìa luộc chấm xì dầu tỏi (150g),30,2.5,4,0.5,Rau củ
+171,Đậu bắp luộc (120g),45,2.5,8,0.3,Rau củ
+172,Su su cà rốt luộc (150g),51,2,10,0.3,Rau củ
+173,Măng tây áp chảo tỏi (120g),59,3,5,3,Rau củ
+174,Bí ngồi áp chảo tiêu đen (150g),59,2,6,3,Rau củ
+175,Rau lang luộc (150g),46,3.5,7,0.4,Rau củ
+176,Sữa chua Hy Lạp không đường (100g),74,10,4,2,Đồ uống
+177,Sữa chua không đường hạt chia (1 hũ),88,5,8,4,Đồ uống
+178,Sữa hạnh nhân không đường (250ml),41,1.5,2,3,Đồ uống
+179,Sữa đậu nành không đường (250ml),84,8,4,4,Đồ uống
+180,Sinh tố chuối yến mạch sữa hạt (1 ly),200,7,34,4,Đồ uống
+181,Sinh tố dâu tây sữa chua không đường (1 ly),114,6,18,2,Đồ uống
+182,Nước ép cần tây táo xanh (250ml),62,1,14,0.2,Đồ uống
+183,Nước ép ổi không đường (250ml),81,1.5,18,0.3,Đồ uống
+184,Trà xanh không đường chanh tươi (300ml),8,0,2,0,Đồ uống
+185,Whey protein pha nước lọc (1 muỗng 30g),118,24,2,1.5,Đồ uống
+186,Bưởi da xanh (200g),80,1.5,18,0.2,Trái cây
+187,Dâu tây tươi (150g),52,1,11,0.4,Trái cây
+188,Kiwi xanh (1 quả ~80g),56,1,12,0.4,Trái cây
+189,Lê tươi (1 quả ~160g),100,0.6,24,0.2,Trái cây
+190,Mận hậu (150g),75,1,17,0.3,Trái cây
+191,Dứa tươi (150g),81,0.8,19,0.2,Trái cây
+192,Hạnh nhân rang mộc (20g),123,4.2,4,10,Ăn vặt
+193,Óc chó tách vỏ (20g),140,3,2.8,13,Ăn vặt
+194,Đậu nành lông Nhật luộc Edamame (100g),125,11,9,5,Ăn vặt
+195,Bánh gạo lứt không đường (2 cái ~20g),76,1.6,16,0.6,Ăn vặt

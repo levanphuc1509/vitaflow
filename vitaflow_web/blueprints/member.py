@@ -20,6 +20,7 @@ from utils import float_or, int_or, is_mobile, member_required, render_template,
 from throttle import clear, key_for, locked_for, register
 from security import owned_record, resolve_member_target, scope_to_user
 from ai_engine.dietary import DIETARY_OPTIONS, normalize_preferences
+from ai_engine import body_metrics
 
 bp = Blueprint("member", __name__, url_prefix="/app")
 
@@ -164,44 +165,39 @@ def profile():
                            total_checkins=Checkin.query.filter_by(user_id=me.id).count(), ratios=ratios)
 
 
+_RECORD_BACK = {"nutrition": "member.nutrition", "profile": "member.profile"}
+
+
+def _body_record_from(clean, user):
+    """Tạo BodyRecord từ số đo đã validate. WHR/WHtR chỉ lưu cho số đo thật (manual/device);
+    body_fat/LBM chỉ có khi nguồn là thiết bị. Không đụng tới mục tiêu calo."""
+    measured = clean["source"] in ("manual", "device")
+    height = clean.get("height_cm") or (user.health_profile.height_cm if user.health_profile else None)
+    whr = body_metrics.whr(clean.get("waist_cm"), clean.get("hip_cm")) if measured else None
+    whtr = body_metrics.whtr(clean.get("waist_cm"), height) if measured else None
+    comp = body_metrics.composition(clean["weight_kg"], height, clean.get("body_fat"), clean["source"])
+    return BodyRecord(user_id=user.id, day=clean["measured_at"].date(), weight_kg=clean["weight_kg"],
+                      height_cm=clean.get("height_cm"), bust_cm=clean.get("bust_cm"),
+                      waist_cm=clean.get("waist_cm"), hip_cm=clean.get("hip_cm"),
+                      body_fat=clean.get("body_fat"), body_fat_source="device" if comp else None,
+                      lbm_kg=comp["value"]["lbm_kg"] if comp else None,
+                      whr=whr["value"] if whr else None, whtr=whtr["value"] if whtr else None,
+                      source=clean["source"], measured_at=clean["measured_at"],
+                      note=request.form.get("note", "").strip()[:200])
+
+
 @bp.post("/profile/record")
 @member_required
 def profile_record():
-    f = request.form
-    source = f.get("source")
-    w, waist, hip = float_or(f.get("weight_kg")), float_or(f.get("waist_cm")), float_or(f.get("hip_cm"))
-    bust, height = float_or(f.get("bust_cm")), float_or(f.get("height_cm"))
-    body_fat = float_or(f.get("body_fat"))
-    measured_at_raw = f.get("measured_at", "").strip()
-    try:
-        measured_at = datetime.fromisoformat(measured_at_raw) if measured_at_raw else datetime.now()
-    except ValueError:
-        measured_at = None
-    valid_optional = (
-        (waist is None or 40 <= waist <= 200)
-        and (hip is None or 40 <= hip <= 200)
-        and (bust is None or 50 <= bust <= 200)
-        and (height is None or 100 <= height <= 250)
-    )
-    if source not in ("manual", "device") or w is None or not 25 <= w <= 300 or not valid_optional:
-        flash("Vui lòng nhập cân nặng (25-300kg) và vòng eo hợp lệ.", "error")
-        return redirect(url_for("member.profile"))
-    if measured_at is None or measured_at.tzinfo is not None or measured_at > datetime.now() + timedelta(minutes=5):
-        flash("Thời điểm đo không hợp lệ.", "error")
-        return redirect(url_for("member.profile"))
-    if source != "device" and body_fat is not None:
-        flash("Chỉ nhập tỷ lệ mỡ khi nguồn là thiết bị đo.", "error")
-        return redirect(url_for("member.profile"))
-    if body_fat is not None and not 0 < body_fat <= 100:
-        flash("Tỷ lệ mỡ từ thiết bị phải lớn hơn 0 và không quá 100%.", "error")
-        return redirect(url_for("member.profile"))
-    db.session.add(BodyRecord(user_id=current_user.id, day=date.today(), weight_kg=w, waist_cm=waist,
-                              hip_cm=hip, bust_cm=bust, height_cm=height, body_fat=body_fat,
-                              source=source, measured_at=measured_at,
-                              note=f.get("note", "").strip()[:200]))
+    back = url_for(_RECORD_BACK.get(request.form.get("back"), "member.profile"))
+    clean, errors = body_metrics.validate_measurements(request.form)
+    if errors:
+        flash(next(iter(errors.values())), "error")
+        return redirect(back)
+    db.session.add(_body_record_from(clean, current_user))
     db.session.commit()
     flash("Đã cập nhật số đo mới. Cố lên nhé! 💗", "success")
-    return redirect(url_for("member.profile"))
+    return redirect(back)
 
 
 @bp.post("/profile/consent")
@@ -399,9 +395,11 @@ def nutrition():
         dietary_preferences = normalize_preferences(json.loads(prof.dietary_preferences or "[]"))
     except (ValueError, TypeError):
         dietary_preferences = ()
+    last_body = body_summary(me.id)["last"]
     return render_template("member/nutrition.html", prof=prof, stats=stats, water=water_today(me.id),
                            dietary_preferences=dietary_preferences, dietary_options=DIETARY_OPTIONS,
-                           goal=current_app.config["WATER_GOAL_ML"], **_menu_ctx(me))
+                           goal=current_app.config["WATER_GOAL_ML"], last_body=last_body,
+                           body_disclaimer=body_metrics.DISCLAIMER, **_menu_ctx(me))
 
 
 @bp.post("/nutrition/generate")
@@ -542,16 +540,103 @@ def nutrition_photo():
 
 
 # ======================================================================= Tập luyện AI (luồng độc lập, không nhồi vào thực đơn)
+_WEEKDAY_LABELS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật")
+_WEEKDAY_SHORT = ("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+
+def _load_exercises_for(session_type, focus_area=None, location=None):
+    """Lọc tối đa 4 bài tập phù hợp từ data/exercise_catalog.json."""
+    from pathlib import Path
+    cat_path = Path(current_app.root_path) / "data" / "exercise_catalog.json"
+    if not cat_path.is_file():
+        return []
+    try:
+        cat = json.loads(cat_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    is_gym = (location or "").lower() in ("gym", "phòng tập", "phong tap")
+    pool = (cat.get("gym_strength", []) if is_gym and session_type == "strength"
+            else cat.get("home_bodyweight_cardio_mobility", []) + cat.get("gym_strength", []))
+    matched = [e for e in pool if e.get("type") == session_type and (not focus_area or e.get("focus") == focus_area)]
+    if not matched:
+        matched = [e for e in pool if e.get("type") == session_type]
+    return [{"name": e["name"], "sets": e.get("sets", ""), "caution": e.get("caution", "")} for e in matched[:4]]
+
+
 @bp.route("/training")
 @member_required
 def training():
-    """Xem ke hoach tap luyen hom nay (luong tap, rieng biet khoi dinh duong)."""
+    """Xem kế hoạch tập luyện tuần & hôm nay (luồng tập, riêng biệt khỏi dinh dưỡng)."""
     me = current_user
     from models import TrainingSession
     today = date.today()
+    monday = today - timedelta(days=today.weekday())
+    sunday = monday + timedelta(days=6)
+
     sessions = TrainingSession.query.filter_by(user_id=me.id, day=today).order_by(TrainingSession.id.desc()).all()
-    return render_template("member/training.html", sessions=sessions, status=sub_status(me),
-                           ai_consent=bool(me.ai_consent))
+    week_sessions = (TrainingSession.query
+                     .filter(TrainingSession.user_id == me.id, TrainingSession.day.between(monday, sunday))
+                     .order_by(TrainingSession.id.desc()).all())
+    week_bookings = (Booking.query
+                     .filter(Booking.user_id == me.id, Booking.day.between(monday, sunday), Booking.status == "booked")
+                     .all())
+
+    by_day_ts = {}
+    for ts in week_sessions:
+        by_day_ts.setdefault(ts.day, []).append(ts)
+    by_day_bk = {}
+    for bk in week_bookings:
+        by_day_bk.setdefault(bk.day, []).append(bk)
+
+    week_days, tools_days = [], []
+    for i in range(7):
+        d = monday + timedelta(days=i)
+        day_ts = by_day_ts.get(d, [])
+        day_bk = by_day_bk.get(d, [])
+        week_days.append({
+            "day": d,
+            "label": _WEEKDAY_LABELS[i],
+            "is_today": d == today,
+            "sessions": day_ts,
+            "bookings": day_bk,
+        })
+        first_ts = day_ts[0] if day_ts else None
+        tools_days.append({
+            "label": _WEEKDAY_LABELS[i],
+            "short": _WEEKDAY_SHORT[i],
+            "dateStr": d.strftime("%d/%m"),
+            "isToday": d == today,
+            "title": (f"{first_ts.session_type.upper()}" + (f" · {first_ts.focus_area}" if first_ts.focus_area else ""))
+            if first_ts else (day_bk[0].shift.name if day_bk else "Chưa có buổi tập"),
+            "duration": first_ts.duration_minutes if first_ts else 0,
+            "location": first_ts.location if first_ts else "",
+            "exercises": _load_exercises_for(first_ts.session_type, first_ts.focus_area, first_ts.location) if first_ts else [],
+        })
+
+    last_body = body_summary(me.id)["last"]
+    latest_notes = sessions[0].notes if sessions else ""
+    body_map = {}
+    if last_body:
+        body_map = {
+            "weight_kg": last_body.weight_kg,
+            "height_cm": last_body.height_cm or (me.health_profile.height_cm if me.health_profile else None),
+            "bust_cm": last_body.bust_cm,
+            "waist_cm": last_body.waist_cm,
+            "hip_cm": last_body.hip_cm,
+            "body_fat": last_body.body_fat,
+            "source": last_body.source,
+        }
+    t_hints = body_metrics.training_hints(body_metrics.summarize(body_map), notes=latest_notes)
+    tools_data = {
+        "weekDays": tools_days,
+        "water": {"ml": water_today(me.id), "goal": current_app.config["WATER_GOAL_ML"]},
+        "aiConsent": bool(me.ai_consent),
+        "hints": t_hints.get("hints", []),
+    }
+    return render_template("member/training.html", sessions=sessions, week_days=week_days,
+                           week_start=monday, week_end=sunday, last_body=last_body,
+                           body_disclaimer=body_metrics.DISCLAIMER, training_hints=t_hints,
+                           tools_data=tools_data, status=sub_status(me), ai_consent=bool(me.ai_consent))
 
 
 @bp.post("/training/generate")

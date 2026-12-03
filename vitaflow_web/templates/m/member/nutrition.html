@@ -15,6 +15,31 @@
 <div class="card mt-3 p-4"><div class="flex items-center justify-between"><span class="font-semibold flex items-center gap-1.5"><span class="material-symbols-outlined text-sky-500 text-[20px]">water_drop</span>Nước hôm nay</span><span class="text-sm font-semibold">{{ water }}/{{ goal }}ml</span></div>
   <div class="mt-2 h-2.5 rounded-full bg-sky-100 overflow-hidden"><div class="h-full bg-sky-400" style="width:{{ [100, (water / goal * 100)|round]|min }}%"></div></div></div>
 
+<form method="post" action="{{ url_for('member.profile_record') }}" class="card mt-3 p-4 space-y-2.5">{{ ui.csrf() }}
+  <input type="hidden" name="back" value="nutrition">
+  <div class="flex items-center justify-between">
+    <span class="font-semibold flex items-center gap-1.5"><span class="material-symbols-outlined text-primary text-[20px]">straighten</span>Số đo 3 vòng</span>
+    <span class="pill bg-soft text-primary-dark text-[11px]">tham khảo</span>
+  </div>
+  {% if last_body and (last_body.whr or last_body.whtr) %}
+  <div class="grid grid-cols-2 gap-2 text-xs">
+    <div class="rounded-xl bg-soft/60 p-2"><span class="text-muted block">WHR (tham khảo)</span><strong class="font-head">{{ last_body.whr if last_body.whr else '—' }}</strong></div>
+    <div class="rounded-xl bg-soft/60 p-2"><span class="text-muted block">WHtR (tham khảo)</span><strong class="font-head">{{ last_body.whtr if last_body.whtr else '—' }}</strong></div>
+  </div>
+  {% endif %}
+  <div class="grid grid-cols-3 gap-2">
+    <div><label class="lbl">Ngực (cm)</label><input name="bust_cm" type="number" inputmode="decimal" step="0.1" min="50" max="200" class="input" value="{{ last_body.bust_cm if last_body and last_body.bust_cm else '' }}"></div>
+    <div><label class="lbl">Eo (cm)</label><input name="waist_cm" type="number" inputmode="decimal" step="0.1" min="40" max="200" class="input" value="{{ last_body.waist_cm if last_body and last_body.waist_cm else '' }}"></div>
+    <div><label class="lbl">Mông (cm)</label><input name="hip_cm" type="number" inputmode="decimal" step="0.1" min="40" max="200" class="input" value="{{ last_body.hip_cm if last_body and last_body.hip_cm else '' }}"></div>
+  </div>
+  <div class="grid grid-cols-2 gap-2">
+    <div><label class="lbl">Cân nặng (kg)</label><input name="weight_kg" type="number" inputmode="decimal" step="0.1" min="25" max="300" required class="input" value="{{ last_body.weight_kg if last_body and last_body.weight_kg else prof.weight_kg }}"></div>
+    <div><label class="lbl">Nguồn đo</label><select name="source" class="input"><option value="manual">Tự đo (manual)</option><option value="device">Thiết bị (device)</option></select></div>
+  </div>
+  <p class="text-[11px] text-muted">{{ body_disclaimer }}</p>
+  <button class="btn btn-outline btn-sm w-full"><span class="material-symbols-outlined text-[16px]">save</span>Lưu số đo 3 vòng</button>
+</form>
+
 <div class="m-sec"><h2>Mâm cơm 3 bữa hôm nay</h2>{% if current_user.coach %}<a href="{{ url_for('member.messages', peer=current_user.coach_id) }}" class="text-sm font-semibold text-primary-dark">Hỏi Coach {{ current_user.coach.first_name }}</a>{% endif %}</div>
 <div id="menu-area">
   {% if menu %}{% set editable = true %}{% include "partials/menu_card.html" %}

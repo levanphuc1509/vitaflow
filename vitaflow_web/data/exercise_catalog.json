@@ -1,0 +1,380 @@
+{
+  "version": 1,
+  "disclaimer": "Danh mục bài tập tham khảo. Nếu có đau nhói khớp, chóng mặt hoặc bệnh lý nền, hãy dừng tập và hỏi ý kiến bác sĩ/HLV.",
+  "home_bodyweight_cardio_mobility": [
+    {
+      "id": "bw_glute_bridge",
+      "name": "Glute Bridge (Nâng hông)",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "3×15",
+      "cue": "Siết cơ mông ở đỉnh, không ưỡn thắt lưng.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Tránh đẩy quá cao gây võng lưng dưới."
+    },
+    {
+      "id": "bw_wall_sit",
+      "name": "Wall Sit (Ngồi tựa tường)",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "không cần"
+      ],
+      "sets": "3×30-45s",
+      "cue": "Lưng áp sát tường, gối thẳng hàng mũi chân.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Nếu đau gối trước, giữ góc gối > 100°."
+    },
+    {
+      "id": "bw_bodyweight_squat",
+      "name": "Bodyweight Squat (Squat không tạ)",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "không cần"
+      ],
+      "sets": "3×12-15",
+      "cue": "Đẩy hông ra sau, giữ ngực mở, gót chân chạm sàn.",
+      "knee_friendly": false,
+      "back_friendly": true,
+      "caution": "Tránh xuống quá sâu nếu đau khớp gối."
+    },
+    {
+      "id": "bw_incline_pushup",
+      "name": "Incline Push-up (Chống đẩy nghiêng)",
+      "type": "strength",
+      "focus": "upper_body",
+      "equipment": [
+        "ghế/bàn vững"
+      ],
+      "sets": "3×10-12",
+      "cue": "Khuỷu tay mở 45°, giữ thân thẳng từ đầu đến gót.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Dùng tay nắm nếu đau cổ tay."
+    },
+    {
+      "id": "bw_dead_bug",
+      "name": "Dead Bug (Ổn định Core)",
+      "type": "strength",
+      "focus": "core",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "3×10/bên",
+      "cue": "Ép nhẹ thắt lưng sát thảm, thở ra khi duỗi tay chân đối diện.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Rất an toàn cho người hay mỏi lưng dưới."
+    },
+    {
+      "id": "bw_bird_dog",
+      "name": "Bird-Dog (Cân bằng lưng & Core)",
+      "type": "strength",
+      "focus": "core",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "3×10/bên",
+      "cue": "Giữ hông cân bằng, không xoay chậu khi duỗi chân.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Lót khăn dưới gối nếu thấy cấn khớp gối."
+    },
+    {
+      "id": "bw_forearm_plank",
+      "name": "Forearm Plank (Plank khuỷu tay)",
+      "type": "strength",
+      "focus": "core",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "3×30-45s",
+      "cue": "Siết bụng và mông, mắt nhìn xuống thảm.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Dừng ngay khi lưng dưới bắt đầu võng."
+    },
+    {
+      "id": "cardio_brisk_walk",
+      "name": "Đi bộ nhanh Zone 2",
+      "type": "cardio",
+      "focus": "full_body",
+      "equipment": [
+        "giày thể thao"
+      ],
+      "sets": "25-40 phút",
+      "cue": "Nhịp thở đều, vẫn nói được câu ngắn (RPE 5-6/10).",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Phù hợp cho người mới hoặc đang bảo vệ khớp gối."
+    },
+    {
+      "id": "cardio_step_touch",
+      "name": "Low-Impact Step Touch & Arm Swing",
+      "type": "cardio",
+      "focus": "full_body",
+      "equipment": [
+        "không cần"
+      ],
+      "sets": "4×45s (nghỉ 15s)",
+      "cue": "Bước ngang nhịp nhàng, không bật nhảy.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Thay thế an toàn cho Jumping Jacks."
+    },
+    {
+      "id": "cardio_cycling_easy",
+      "name": "Đạp xe nhịp đều (Low-Impact)",
+      "type": "cardio",
+      "focus": "lower_body",
+      "equipment": [
+        "xe đạp tập"
+      ],
+      "sets": "20-35 phút",
+      "cue": "Chỉnh yên ngang hông để gối không gập quá gắt.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Giữ kháng lực vừa phải nếu mới phục hồi gối."
+    },
+    {
+      "id": "mob_cat_cow",
+      "name": "Cat-Cow (Giãn linh hoạt cột sống)",
+      "type": "mobility",
+      "focus": "core",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "2×10 nhịp",
+      "cue": "Chuyển động chậm theo nhịp hít vào - thở ra.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Biên độ vừa phải, không ép đau lưng."
+    },
+    {
+      "id": "mob_hip_flexor",
+      "name": "Half-Kneeling Hip Flexor Stretch",
+      "type": "mobility",
+      "focus": "lower_body",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "2×30s/bên",
+      "cue": "Cuộn nhẹ xương chậu, đẩy hông tới trước nhẹ nhàng.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Đặt đệm mềm dưới đầu gối tiếp sàn."
+    },
+    {
+      "id": "mob_thoracic_open",
+      "name": "Open Book Thoracic Rotation",
+      "type": "mobility",
+      "focus": "upper_body",
+      "equipment": [
+        "thảm"
+      ],
+      "sets": "2×8/bên",
+      "cue": "Nằm nghiêng mở ngực, giữ gối cố định trên sàn.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Giúp giảm cứng vai gáy dân văn phòng."
+    },
+    {
+      "id": "mob_foam_roll",
+      "name": "Foam Rolling đùi ngoài & lưng trên",
+      "type": "mobility",
+      "focus": "full_body",
+      "equipment": [
+        "con lăn foam"
+      ],
+      "sets": "8-10 phút",
+      "cue": "Lăn chậm, dừng 20s ở điểm căng cơ.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Không lăn trực tiếp lên đốt sống thắt lưng hoặc khớp gối."
+    }
+  ],
+  "gym_strength": [
+    {
+      "id": "gym_hip_thrust",
+      "name": "Barbell / Smith Hip Thrust",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "tạ đòn",
+        "ghế tập",
+        "đệm hông"
+      ],
+      "sets": "4×10-12",
+      "cue": "Cằm thu nhẹ, đẩy qua gót chân, khóa mông ở đỉnh.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Không ngửa cổ hay ưỡn lưng dưới ở đỉnh động tác."
+    },
+    {
+      "id": "gym_rdl_db",
+      "name": "Dumbbell Romanian Deadlift (RDL)",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "tạ đơn"
+      ],
+      "sets": "3×10-12",
+      "cue": "Gập bản lề hông, tạ trượt sát đùi, lưng luôn trung lập.",
+      "knee_friendly": true,
+      "back_friendly": false,
+      "caution": "Giảm tạ hoặc đổi sang Glute Bridge nếu đau lưng dưới."
+    },
+    {
+      "id": "gym_leg_press",
+      "name": "Seated Leg Press",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "máy Leg Press"
+      ],
+      "sets": "3×12",
+      "cue": "Không khóa thẳng khớp gối ở đỉnh, đặt bàn chân rộng bằng vai.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Giữ mông và thắt lưng áp sát ghế suốt động tác."
+    },
+    {
+      "id": "gym_bulgarian_split",
+      "name": "Bulgarian Split Squat (Tạ đơn)",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "tạ đơn",
+        "ghế tập"
+      ],
+      "sets": "3×10/chân",
+      "cue": "Đổ nhẹ thân trên về trước để ưu tiên mông, kiểm soát gối.",
+      "knee_friendly": false,
+      "back_friendly": true,
+      "caution": "Bỏ tạ hoặc đổi sang Step-up thấp nếu đau gối."
+    },
+    {
+      "id": "gym_cable_kickback",
+      "name": "Cable Glute Kickback",
+      "type": "strength",
+      "focus": "lower_body",
+      "equipment": [
+        "máy kéo cáp",
+        "dây cổ chân"
+      ],
+      "sets": "3×15/chân",
+      "cue": "Đá chân ra sau có kiểm soát, không vung lưng.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Chọn mức tạ vừa để tránh gồng thắt lưng."
+    },
+    {
+      "id": "gym_lat_pulldown",
+      "name": "Lat Pulldown (Kéo xô máy)",
+      "type": "strength",
+      "focus": "upper_body",
+      "equipment": [
+        "máy kéo xô"
+      ],
+      "sets": "3×12",
+      "cue": "Hạ vai xuống trước khi kéo thanh về phía ngực trên.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Không kéo thanh ra sau cổ để bảo vệ khớp vai."
+    },
+    {
+      "id": "gym_seated_row",
+      "name": "Seated Cable Row (Chèo cáp ngồi)",
+      "type": "strength",
+      "focus": "upper_body",
+      "equipment": [
+        "máy kéo cáp"
+      ],
+      "sets": "3×12",
+      "cue": "Ép bả vai về sau, giữ thân ổn định không đung đưa.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Giữ ngực thẳng, tránh gù lưng dưới."
+    },
+    {
+      "id": "gym_db_incline_press",
+      "name": "Incline Dumbbell Chest Press",
+      "type": "strength",
+      "focus": "upper_body",
+      "equipment": [
+        "tạ đơn",
+        "ghế dốc 30°"
+      ],
+      "sets": "3×10-12",
+      "cue": "Khuỷu tay góc 45° so với thân, hạ tạ có kiểm soát.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Giảm góc nghiêng hoặc biên độ nếu đau vai trước."
+    },
+    {
+      "id": "gym_db_shoulder_press",
+      "name": "Seated Dumbbell Shoulder Press",
+      "type": "strength",
+      "focus": "upper_body",
+      "equipment": [
+        "tạ đơn",
+        "ghế tựa"
+      ],
+      "sets": "3×10",
+      "cue": "Đẩy thẳng lên trong mặt phẳng vai, không ưỡn lưng.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Tránh đẩy qua đầu nếu đang đau/viêm khớp vai."
+    },
+    {
+      "id": "gym_face_pull",
+      "name": "Cable Face Pull",
+      "type": "strength",
+      "focus": "upper_body",
+      "equipment": [
+        "máy kéo cáp",
+        "dây thừng"
+      ],
+      "sets": "3×15",
+      "cue": "Kéo dây về ngang trán, xoay ngoài khớp vai.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Bài tập tốt để ổn định vai và cải thiện tư thế."
+    },
+    {
+      "id": "gym_pallof_press",
+      "name": "Cable Pallof Press (Chống xoay Core)",
+      "type": "strength",
+      "focus": "core",
+      "equipment": [
+        "máy kéo cáp"
+      ],
+      "sets": "3×12/bên",
+      "cue": "Đẩy tay thẳng trước ngực, giữ thân không bị kéo xoay.",
+      "knee_friendly": true,
+      "back_friendly": true,
+      "caution": "Thay thế tuyệt vời cho gập bụng khi đau lưng dưới."
+    },
+    {
+      "id": "gym_cable_crunch",
+      "name": "Kneeling Cable Crunch",
+      "type": "strength",
+      "focus": "core",
+      "equipment": [
+        "máy kéo cáp",
+        "dây thừng"
+      ],
+      "sets": "3×12-15",
+      "cue": "Cuộn thân bằng cơ bụng, giữ hông cố định.",
+      "knee_friendly": false,
+      "back_friendly": false,
+      "caution": "Thay bằng Pallof Press hoặc Dead Bug nếu đau lưng/gối."
+    }
+  ]
+}
