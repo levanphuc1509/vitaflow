@@ -1,30 +1,19 @@
-VITAFLOW — BÀN GIAO GIAI ĐOẠN 2 CHO CLINE
+VITAFLOW — TRẠNG THÁI & VIỆC TIẾP THEO
+Cập nhật: 2026-12-02
 
-TRẠNG THÁI HIỆN TẠI
-- Codebase sản phẩm duy nhất: vitaflow_web/ (Flask backend + responsive PC/mobile).
-- Giai đoạn 1 đã hoàn thành, commit 19a883f.
-- Kiểm tra đã đạt: pytest 26/26, smoke PC/mobile, Alembic upgrade trên SQLite tạm.
-- Không sử dụng database thật vitaflow_web/instance/vitaflow.db cho test hoặc migration.
-- Không sửa hoặc mở rộng sang Giai đoạn 2 cho đến khi Cline bắt đầu theo yêu cầu bàn giao.
+TRẠNG THÁI
+- Ứng dụng web chính: vitaflow_web/ (Flask + responsive PC/mobile).
+- DB demo vitaflow_web/instance/vitaflow.db đã nâng cấp đến Alembic revision aa0bb1cce2d3.
+- Backup trước migration: D:\DevWorkspace\Temp\vitaflow_pre_migration_20261202_145758.db.
+- Dữ liệu chính được bảo toàn: user 16, body_record 96, health_profile 12, menu_history 2, training_session 0.
+- SQLite integrity_check và foreign_key_check đều sạch.
+- pytest -q tests: 35 passed trên SQLite tạm trong %TEMP% (8 deprecation warnings).
+- Luồng startup đã phân biệt DB trống với DB hiện hữu; lỗi Alembic không còn bị che bởi fallback create_all; upgrade DB hiện hữu không tự seed.
+- Server chưa được khởi chạy và smoke test sau migration chưa chạy.
+- Các hướng dẫn bàn giao Giai đoạn 2 cho Cline trong tài liệu cũ không còn là việc tiếp theo hiện tại.
 
-ĐẦU VIỆC GIAI ĐOẠN 2
-1. Tách luồng Member Dinh dưỡng và Tập luyện thành trải nghiệm/API độc lập.
-2. Với thực đơn, tạo phiên bản mới; không xóa/ghi đè lịch sử cũ khi tạo lại.
-3. Thiết kế lưu lịch sử giáo án tập luyện riêng, phù hợp mục tiêu và các ràng buộc được xác nhận.
-4. Kiểm tra/validate đầu ra AI bằng schema và quy tắc an toàn ở server trước khi hiển thị hoặc lưu.
-5. Luôn có fallback offline khi không có AI consent, Gemini lỗi/timeout hoặc kết quả không hợp lệ.
-6. Giữ payload gửi nhà cung cấp ở mức tối thiểu, không định danh; duy trì consent và RBAC hiện hành.
-7. Kiểm thử mọi migration trên SQLite tạm trong %TEMP%; cấu hình AUTO_CREATE_DB=0 và SEED_DEMO=0 khi kiểm tra Alembic.
-8. Chạy pytest và smoke test liên quan trên DB tạm; tuyệt đối không chạy migration/test trên
-   vitaflow_web/instance/vitaflow.db. Không đổi/reset DB và không commit .db, .env hoặc credentials.
-9. Chưa triển khai Coach Co-pilot; đó là Giai đoạn 4, sau khi các luồng Member ổn định.
-
-PROMPT BÀN GIAO CHO CLINE
-“Đọc PROJECT_MEMORY.md, PROGRESS_REPORT.md và NEXT_STEPS.txt trước khi làm việc.
-Giai đoạn 1 đã hoàn tất tại commit 19a883f. Chỉ triển khai Giai đoạn 2 sau khi rà soát
-code hiện hành: tách luồng Dinh dưỡng và Tập luyện độc lập; versioning thực đơn/giáo án
-không xóa lịch sử cũ; validate đầu ra AI ở server; fallback offline và giữ nguyên RBAC,
-consent, payload tối thiểu. Dùng Alembic cho thay đổi schema. Chỉ test/migrate trên SQLite
-tạm trong %TEMP% với AUTO_CREATE_DB=0 và SEED_DEMO=0; tuyệt đối không đụng
-vitaflow_web/instance/vitaflow.db. Không commit database, .env hoặc credentials. Báo kế
-hoạch và các khác biệt/rủi ro trước khi mở rộng phạm vi.”
+VIỆC TIẾP THEO
+1. Khởi động app bằng .\CHAY_SERVER.ps1 từ vitaflow_web và kiểm tra trang đăng nhập/trang chính.
+2. Nếu có lỗi runtime, lưu traceback và sửa đúng nguyên nhân.
+3. Với mọi lần chạy pytest/migration tiếp theo, dùng SQLite tạm trong %TEMP%; không trỏ test vào instance/vitaflow.db.
+4. Không xóa/reset DB demo hoặc backup; không commit .db, .env hay credentials.

@@ -77,7 +77,8 @@ def _init_db(app):
         db.create_all()
         stamp(revision="head")
         print("[OK] Initialized empty database at Alembic head.")
-        if app.config.get("SEED_DEMO", app.config["APP_ENV"] != "production"):
+        # Không bao giờ nạp demo ở production (SEED_DEMO được đọc lúc import Config nên có thể lệch APP_ENV).
+        if app.config["APP_ENV"] != "production" and app.config.get("SEED_DEMO", False):
             from seed import seed_demo
             seed_demo()
     else:

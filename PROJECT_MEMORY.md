@@ -1,5 +1,14 @@
 ﻿# VITAFLOW — HỒ SƠ KIẾN TRÚC & TIẾN ĐỘ TỔNG HỢP
 
+## CẬP NHẬT TRẠNG THÁI MỚI NHẤT (2026-12-02)
+- Bản ghi bên dưới vẫn giữ lịch sử các giai đoạn trước; các dòng hướng dẫn “bàn giao Giai đoạn 2 cho Cline” không còn là trạng thái hiện tại.
+- Đã sửa an toàn luồng khởi tạo/nâng cấp Alembic, đồng bộ model với schema hiện hành và thêm `vitaflow_web/tests/test_db_startup.py`.
+- DB demo `vitaflow_web/instance/vitaflow.db` đã được nâng cấp thành công từ `93ea6a3be5fc` lên `aa0bb1cce2d3`. Consent columns hiện diện; số dòng `user` (16), `body_record` (96), `health_profile` (12), `menu_history` (2), `training_session` (0) không đổi. SQLite integrity và foreign-key checks đều sạch.
+- Backup trước migration: `D:\DevWorkspace\Temp\vitaflow_pre_migration_20261202_145758.db`.
+- Kiểm thử cuối: `pytest -q tests` — **35 passed** trên SQLite tạm trong `%TEMP%` (8 deprecation warnings từ `migrations/env.py`, không làm test thất bại).
+- Không chạy server sau migration. Các thay đổi code/tài liệu đang ở worktree, chưa xác nhận commit.
+- Việc tiếp theo: có thể khởi động app bằng `vitaflow_web\CHAY_SERVER.ps1`; nếu phát sinh lỗi runtime, ghi lại traceback để xử lý. Tiếp tục giữ test/migration trên DB tạm, không reset hoặc ghi đè DB demo.
+
 ## 1. CẤU TRÚC DỰ ÁN & MÔI TRƯỜNG
 - **Thư mục gốc:** `D:\DevWorkspace\Projects\vitaflow`
 - **Codebase sản phẩm duy nhất:** `vitaflow_web/` (Flask backend + giao diện responsive PC/mobile). Thư mục `vitaflow/` cũ và `mobile-app/` đã dọn dẹp; database cũ lưu dự phòng tại `D:\DevWorkspace\Projects\_Archive_Cu\vitaflow_old_db\vitaflow.db`.

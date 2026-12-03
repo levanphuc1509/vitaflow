@@ -24,7 +24,7 @@ copy .env.example .env         # (cp trên macOS/Linux) rồi điền khoá nế
 python app.py                  # mở http://127.0.0.1:5000
 ```
 Để mở trên điện thoại cùng Wi-Fi, chạy `powershell -NoProfile -ExecutionPolicy Bypass -File .\CHAY_SERVER.ps1` (hoặc `CHAY_SERVER.bat`). Script tìm địa chỉ mạng, mở web trên PC và in URL LAN để mở bằng trình duyệt điện thoại. Nếu Windows Firewall hỏi, cho phép mạng Private.
-Lần chạy đầu tự tạo `instance/vitaflow.db` và nạp dữ liệu demo. Tạo lại từ đầu: `python seed.py --reset`.
+Lần chạy đầu trên DB trống sẽ tạo schema và nạp dữ liệu demo. Khi chạy với DB đã tồn tại, ứng dụng dùng Alembic để nâng cấp schema và không seed lại dữ liệu. Không dùng `python seed.py --reset` với DB đang chứa dữ liệu cần giữ.
 Kiểm thử toàn bộ route + phân quyền: `python smoke_test.py`.
 
 **Tài khoản demo** chỉ dùng phát triển/test (có nút điền nhanh ở trang đăng nhập)
@@ -57,7 +57,9 @@ Quản lý chỉ xem dữ liệu vận hành; không đọc số đo, thực đ�
 - **AI dinh dưỡng:** tham số công thức BMR/TDEE do hội viên tự chọn; có thể bỏ qua. WHR/WHtR (nếu được hiển thị) chỉ là chỉ số tham khảo. Gemini chỉ được gọi khi có `ai_consent`; không có API key vẫn chạy bằng thực đơn gợi ý offline.
 
 ## Cấu hình `.env`
-`SECRET_KEY`, `GEMINI_API_KEY` (tuỳ chọn), `BANK_ID`/`BANK_ACCOUNT`/`BANK_ACCOUNT_NAME` (QR chuyển khoản), `DATABASE_URL` (mặc định `instance/vitaflow.db`). Không đổi hoặc reset database hiện có. Dùng database tạm riêng cho mọi test.
+`SECRET_KEY`, `GEMINI_API_KEY` (tuỳ chọn), `BANK_ID`/`BANK_ACCOUNT`/`BANK_ACCOUNT_NAME` (QR chuyển khoản), `DATABASE_URL` (mặc định `instance/vitaflow.db`). Không đổi hoặc reset database hiện có. Dùng database SQLite tạm trong `%TEMP%` cho mọi test và migration kiểm chứng. Có thể đặt `AUTO_CREATE_DB=0` và `SEED_DEMO=0` khi cần kiểm tra migration độc lập; không chạy pytest trỏ vào `instance/vitaflow.db`.
+
+**Trạng thái DB demo (2026-12-02):** Đã ở Alembic revision `aa0bb1cce2d3`. Backup trước migration được lưu ngoài repository tại `D:\DevWorkspace\Temp\vitaflow_pre_migration_20261202_145758.db`. Test cuối trên DB tạm: `pytest -q tests` — 35 passed.
 
 ## Lưu ý
 - Tailwind, font, icon, Chart.js, thời tiết (Open-Meteo), VietQR và thư viện quét QR đều tải qua internet.

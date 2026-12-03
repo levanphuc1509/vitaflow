@@ -1,5 +1,15 @@
 # Báo cáo tiến độ — AI Coach VitaFlow
 
+## Trạng thái hiện tại — 2026-12-02
+
+- **Database demo:** Đã nâng cấp `vitaflow_web/instance/vitaflow.db` lên Alembic revision `aa0bb1cce2d3`.
+- **Bảo toàn dữ liệu:** Số dòng trước/sau không đổi: `user` 16, `body_record` 96, `health_profile` 12, `menu_history` 2, `training_session` 0. `PRAGMA integrity_check` trả `ok`; `PRAGMA foreign_key_check` không có lỗi.
+- **Backup:** `D:\DevWorkspace\Temp\vitaflow_pre_migration_20261202_145758.db`.
+- **Test:** `pytest -q tests` đạt **35 passed** trên SQLite tạm trong `%TEMP%`; có 8 deprecation warnings trong Alembic env, không ảnh hưởng kết quả.
+- **Migration startup:** DB trống được bootstrap rồi stamp Alembic head; DB hiện hữu được nâng bằng Alembic và lỗi không bị fallback `db.create_all()` che đi. DB hiện hữu không bị seed lại.
+- **Server:** Chưa khởi chạy/smoke test sau migration. Bước vận hành kế tiếp là khởi động server và kiểm tra đăng nhập/trang chính; không cần chạy migration thủ công lần nữa nếu DB đã ở head.
+- Các mục “bàn giao Giai đoạn 2 cho Cline” bên dưới là ghi chép lịch sử, không còn phản ánh trạng thái hiện tại.
+
 ## Giai đoạn 1: Hoàn thành
 
 Giai đoạn 1 trên codebase hợp nhất `vitaflow_web/` đã hoàn tất và được commit:

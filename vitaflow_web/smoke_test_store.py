@@ -1,6 +1,8 @@
 """Kiểm thử các yêu cầu để lên CH Play / App Store:  python smoke_test_store.py"""
 import os, re, subprocess, sys, tempfile, warnings, sqlite3
 warnings.filterwarnings("ignore")
+# Cô lập khỏi môi trường/DB thật: script tự dùng SQLite tạm và cần tự kiểm tra thiếu SECRET_KEY.
+for _k in ("DATABASE_URL", "SECRET_KEY", "SEED_DEMO", "AUTO_CREATE_DB", "APP_ENV"): os.environ.pop(_k, None)
 from app import create_app
 
 tmp = tempfile.mkdtemp(); fails = []
@@ -42,8 +44,10 @@ check("Không tự báo cáo bài của mình", post(a, f"/app/post/{pid}/report
 j = post(b, f"/app/post/{pid}/report", {"reason": "Phản cảm"}).get_json(); check("Báo cáo bài viết", j["ok"])
 post(b, f"/app/post/{pid}/report", {"reason": "Phản cảm"})
 with app.app_context(): check("Không nhân đôi báo cáo", Report.query.filter_by(post_id=pid, status="open").count() == 1)
-t = mg.get("/manager/reports").get_data(as_text=True); check("Quản lý thấy báo cáo (PC)", "Nội dung xấu cần gỡ" in t and "Phản cảm" in t)
-mgm = login("manager@vitaflow.vn", "manager123", IPHONE); t = mgm.get("/manager/reports").get_data(as_text=True); check("Quản lý thấy báo cáo (mobile)", "Nội dung xấu cần gỡ" in t and "is-mobile" in t)
+# Chính sách riêng tư: Manager thấy thẻ báo cáo + nút xử lý nhưng KHÔNG thấy nội dung/lý do.
+with app.app_context(): _rid = Report.query.filter_by(post_id=pid, status="open").first().id
+t = mg.get("/manager/reports").get_data(as_text=True); check("Quản lý thấy báo cáo (PC)", f"/manager/reports/{_rid}/suspend" in t and "Nội dung xấu cần gỡ" not in t and "Phản cảm" not in t)
+mgm = login("manager@vitaflow.vn", "manager123", IPHONE); t = mgm.get("/manager/reports").get_data(as_text=True); check("Quản lý thấy báo cáo (mobile)", f"/manager/reports/{_rid}/suspend" in t and "Nội dung xấu cần gỡ" not in t and "is-mobile" in t)
 check("Dashboard có thẻ báo cáo", "Báo cáo vi phạm" in mg.get("/manager/").get_data(as_text=True))
 check("Hội viên không vào được /manager/reports", b.get("/manager/reports").status_code == 302)
 j = post(b, f"/app/user/{aid}/block").get_json(); check("Chặn người dùng", j["ok"])
@@ -68,7 +72,7 @@ post(mg, f"/manager/reports/{rid2}/dismiss")
 with app.app_context(): check("Bỏ qua báo cáo", Report.query.get(rid2).status == "dismissed")
 
 print("XOÁ TÀI KHOẢN")
-n = login("new1@x.vn", "abcdef"); post(n, "/app/post", {"body": "bài của n", "kind": "general"}); post(n, "/app/profile/record", {"weight_kg": 55, "waist_cm": 65})
+n = login("new1@x.vn", "abcdef"); post(n, "/app/post", {"body": "bài của n", "kind": "general"}); post(n, "/app/profile/record", {"weight_kg": 55, "waist_cm": 65, "source": "manual"})
 post(n, "/api/device/register", {"token": "T" * 40, "platform": "android"})
 with app.app_context(): nid = User.query.filter_by(email="new1@x.vn").first().id; check("Có dữ liệu trước khi xoá", Post.query.filter_by(user_id=nid).count() == 1 and BodyRecord.query.filter_by(user_id=nid).count() == 1 and DeviceToken.query.filter_by(user_id=nid).count() == 1)
 t = n.get("/app/profile").get_data(as_text=True); check("Hồ sơ có mục Xoá tài khoản", "m-delete" in t and "/app/account/delete" in t)
@@ -125,7 +129,10 @@ for k in ("APNS_KEY_PATH", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_BUNDLE_ID", "APN
 sent.clear(); push.dispatch(app, [(uid, "x", "/")])
 check("Chưa cấu hình FCM/APNs -> không gửi gì, không lỗi", not sent)
 os.environ["FIREBASE_CREDENTIALS"] = "/tmp/x.json"; captured = []; orig = push.dispatch_async; push.dispatch_async = lambda ap, items: captured.extend(items)
-c2 = login("mai.phuong@gmail.com", "member123"); post(c2, "/api/chat/send", {"peer": 2, "body": "alo coach"})
+c2 = login("mai.phuong@gmail.com", "member123")
+check("Chưa consent chia sẻ -> không chat được với Coach", post(c2, "/api/chat/send", {"peer": 2, "body": "x"}).status_code == 403)
+post(c2, "/app/profile/consent", {"consent": "coach_share_consent", "enabled": "1"}); captured.clear()
+post(c2, "/api/chat/send", {"peer": 2, "body": "alo coach"})
 check("Gửi chat -> xếp hàng push cho Coach", any(i[0] == 2 and "alo coach" in i[1] for i in captured), str(captured))
 captured.clear(); post(c2, "/app/water", {"ml": 250}); check("Không có thông báo thì không push", not captured)
 push.dispatch_async = orig; os.environ.pop("FIREBASE_CREDENTIALS")

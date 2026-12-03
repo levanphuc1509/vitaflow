@@ -4,6 +4,8 @@
 - **Thư mục gốc:** `D:\DevWorkspace\Projects\vitaflow`
 - **`vitaflow_web/`:** Codebase duy nhất: backend Flask, giao diện Web PC + Mobile responsive và các API hiện có.
 - **Database đích:** `vitaflow_web/instance/vitaflow.db`, cấu hình mặc định trong `vitaflow_web/config.py`; không đổi tên, reset hay trỏ sang database khác nếu chưa được duyệt.
+- **Trạng thái database (2026-12-02):** Đã nâng cấp DB demo lên Alembic revision `aa0bb1cce2d3`; các hàng dữ liệu hiện có được giữ nguyên. Backup trước migration nằm tại `D:\DevWorkspace\Temp\vitaflow_pre_migration_20261202_145758.db`. `pytest -q tests` đạt 35 passed trên SQLite tạm trong `%TEMP%`; SQLite integrity và foreign-key checks trên DB demo đều sạch.
+- **Migration khi khởi động:** DB trống được khởi tạo và stamp Alembic head; DB đã có schema chạy `flask db upgrade`, lỗi migration được hiển thị thay vì bị che bởi `create_all()`. Chỉ seed DB mới/trống; nâng cấp DB hiện có không seed lại.
 - **Native app:** Chưa có trong codebase này. Nếu xây sau, đó sẽ là ứng dụng riêng gọi API; không giả định đã có `/api/v1/`.
 - Database cũ của `vitaflow/` được lưu riêng tại `D:\DevWorkspace\Projects\_Archive_Cu\vitaflow_old_db\vitaflow.db`; không gộp tự động với database đích.
 
@@ -23,7 +25,8 @@
 - Ảnh từ ComfyUI/Figma lưu tại `static/images/`, không dùng link ảnh chết bên ngoài.
 
 ## 4. AN TOÀN DỮ LIỆU
-- Không dùng dữ liệu sức khỏe thật trong test; test phải trỏ tới database tạm.
-- Mọi thay đổi schema cần migration Alembic, sao lưu theo quy trình hiện có và thử trên database tạm trước.
+- Không dùng dữ liệu sức khỏe thật trong test; test phải trỏ tới database tạm trong `%TEMP%`.
+- Mọi thay đổi schema cần migration Alembic, sao lưu và thử trên database tạm trước. DB demo hiện đã ở revision `aa0bb1cce2d3`; không chạy lại migration/pytest trỏ vào DB thật để kiểm thử.
+- Khi kiểm thử, đặt `AUTO_CREATE_DB=0` và `SEED_DEMO=0` khi cần xác minh migration độc lập; không dùng `db.create_all()` để thay migration trên DB hiện hữu.
 - Không dùng `User.period_mode` để suy luận chu kỳ hoặc tình trạng sức khỏe.
 - Nội dung `ui_test/` và các ZIP chỉ là mockup tham khảo, không phải cam kết chức năng sản phẩm.
