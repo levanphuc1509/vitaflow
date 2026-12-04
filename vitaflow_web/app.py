@@ -14,15 +14,18 @@ import throttle  # noqa
 
 NAV = {
     "manager": [("manager.dashboard", "Tổng Quan Vận Hành", "dashboard"),
-                ("manager.community", "Nhịp Sống & Cộng Đồng", "feed"),
+                ("manager.community", "Nhịp Sống & Quảng Bá", "campaign"),
+                ("manager.ai_coach", "AI Coach Cá Nhân", "auto_awesome"),
                 ("manager.staff", "Nhân Sự & Thành Viên", "corporate_fare"),
                 ("manager.shifts", "Ca Tập & Giám Sát", "event_available"),
                 ("manager.rewards", "Gói Tập, Nạp & Quà", "payments"),
-                ("manager.communications", "Tin Nhắn & Chuyển Tiếp", "forward_to_inbox")],
-    "coach": [("coach.dashboard", "Tổng Quan & Nhịp Sống", "dashboard"),
+                ("manager.communications", "Tin Nhắn & Escalate", "forward_to_inbox")],
+    "coach": [("coach.dashboard", "Tổng Quan & Lịch Dạy", "calendar_month"),
+              ("coach.community", "Nhịp Sống Cộng Đồng", "feed"),
+              ("coach.ai_coach", "AI Coach Cá Nhân", "auto_awesome"),
               ("coach.progress", "Học Viên & 1:1", "groups"),
               ("coach.checkin", "Điểm Danh & QR", "qr_code_scanner"),
-              ("coach.messages", "Tin Nhắn 1:1", "chat_bubble"),
+              ("coach.messages", "Tin Nhắn & Escalate", "forum"),
               ("coach.rewards", "Thưởng & Hồ Sơ", "workspace_premium")],
     "member": [("member.feed", "Nhịp Sống", "feed"),
                ("member.ai_suggest", "AI Gợi Ý", "auto_awesome"),
@@ -37,13 +40,13 @@ NAV = {
 }
 NAV_MOBILE = {  # (endpoint khớp, nhãn, icon, nút giữa nổi bật)
     "manager": [(("manager.dashboard",), "Tổng quan", "dashboard", False),
-                (("manager.community", "manager.reports"), "Nhịp sống", "feed", False),
+                (("manager.community", "manager.reports", "manager.ai_coach"), "Nhịp sống", "feed", False),
                 (("manager.staff", "manager.members"), "Nhân sự", "corporate_fare", False),
                 (("manager.shifts",), "Ca tập", "event_available", False),
                 (("manager.rewards",), "Gói & Quà", "payments", False),
                 (("manager.communications",), "Escalate", "forward_to_inbox", False)],
-    "coach": [(("coach.dashboard",), "Tổng Quan", "dashboard", False),
-              (("coach.progress", "coach.nutrition", "coach.training"), "Học Viên", "groups", False),
+    "coach": [(("coach.dashboard", "coach.community"), "Tổng Quan", "dashboard", False),
+              (("coach.progress", "coach.nutrition", "coach.training", "coach.ai_coach"), "Học Viên", "groups", False),
               (("coach.checkin",), "Quét QR", "qr_code_scanner", True),
               (("coach.messages",), "Chat 1:1", "chat_bubble", False),
               (("coach.rewards",), "Thưởng & HS", "workspace_premium", False)],
@@ -142,7 +145,7 @@ def create_app(config=None):
 
         for meal in meal_logs:
             owner = db.session.get(User, meal.user_id)
-            if owner and current_user.role == "member" and owner.id == current_user.id:
+            if owner and owner.id == current_user.id:
                 return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
             if owner and current_user.role == "coach" and owner.coach_id == current_user.id \
                     and owner.coach_share_consent:

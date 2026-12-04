@@ -191,3 +191,97 @@ def feed_comment(pid):
 def member_qr_refresh():
     tok = member_token(current_user)
     return jsonify(ok=True, token=tok, svg=qr_svg(tok, scale=7), ttl=30)
+
+
+# ---------------------------------------------------------------- AI Coach dùng chung (cá nhân người đăng nhập)
+@bp.post("/ai-coach/meal-swap")
+@api_login_required()
+def ai_coach_meal_swap():
+    import json
+    from ai_engine.dietary import normalize_preferences
+    from services import MEAL_LABELS, similar_food, today_menu
+
+    row = today_menu(current_user.id)
+    meal = request.form.get("meal", "")
+    idx = request.form.get("index", 0, type=int)
+    if not row or meal not in MEAL_LABELS:
+        return json_error(400, "Chưa có thực đơn hôm nay. Hãy bấm Phân tích & Tạo lộ trình trước.")
+    menu = json.loads(row.menu_data)
+    items = menu.get(meal, [])
+    if not items:
+        return json_error(400, "Bữa ăn chưa có món.")
+    idx = idx if 0 <= idx < len(items) else 0
+    prof = current_user.health_profile
+    try:
+        prefs = normalize_preferences(json.loads(prof.dietary_preferences or "[]")) if prof else ()
+    except (ValueError, TypeError):
+        prefs = ()
+    food_notes = (prof.food_notes or "") if prof else ""
+    cur = items[idx]
+    new_item = similar_food(cur["ten_mon"], cur["calo"], dietary_preferences=prefs, food_notes=food_notes)
+    if not new_item:
+        return json_error(400, "Chưa tìm thấy món thay thế phù hợp với bộ lọc kiêng/dị ứng của bạn.")
+    items[idx] = new_item
+    row.menu_data = json.dumps(menu, ensure_ascii=False)
+    db.session.commit()
+    meal_calo = sum(it["calo"] for it in items)
+    meal_summary = " + ".join(f"{it['ten_mon']} ({it['dinh_luong_g']}g)" for it in items)
+    return jsonify(ok=True, item=new_item, meal_calo=meal_calo, meal_summary=meal_summary)
+
+
+@bp.post("/ai-coach/meal-followed")
+@api_login_required()
+def ai_coach_meal_followed():
+    from datetime import date
+    from models import MealLog
+    from services import MEAL_LABELS
+
+    meal = request.form.get("meal", "")
+    if meal not in MEAL_LABELS:
+        return json_error(400, "Bữa ăn không hợp lệ.")
+    log = MealLog.query.filter_by(user_id=current_user.id, day=date.today(), meal_key=meal).first()
+    if not log:
+        log = MealLog(user_id=current_user.id, day=date.today(), meal_key=meal)
+        db.session.add(log)
+    gained = 0
+    if not log.followed_ai:
+        log.followed_ai = True
+        current_user.bonus_points = (current_user.bonus_points or 0) + 5
+        gained = 5
+    db.session.commit()
+    return jsonify(ok=True, gained=gained, followed=True)
+
+
+@bp.post("/ai-coach/exercise-toggle")
+@api_login_required()
+def ai_coach_exercise_toggle():
+    from services import toggle_exercise_done
+    ex_key = (request.form.get("key") or "").strip()[:40]
+    if not ex_key:
+        return json_error(400, "Thiếu mã bài tập.")
+    done, total = toggle_exercise_done(current_user, ex_key)
+    return jsonify(ok=True, done=done, completed_count=total)
+
+
+@bp.post("/ai-coach/exercise-swap")
+@api_login_required()
+def ai_coach_exercise_swap():
+    from services import swap_exercise_joint_safe
+    ex_key = (request.form.get("key") or "").strip()[:40]
+    if not ex_key:
+        return json_error(400, "Thiếu mã bài tập.")
+    swapped = swap_exercise_joint_safe(current_user, ex_key)
+    if not swapped:
+        return json_error(404, "Không tìm thấy bài tập cần đổi.")
+    return jsonify(ok=True, exercise=swapped)
+
+
+@bp.post("/ai-coach/quick-chat")
+@api_login_required()
+def ai_coach_quick_chat():
+    from services import ai_coach_quick_adjust
+    msg = (request.form.get("message") or "").strip()
+    if not msg:
+        return json_error(400, "Hãy nhập câu hỏi hoặc yêu cầu điều chỉnh.")
+    reply = ai_coach_quick_adjust(current_user, msg)
+    return jsonify(ok=True, reply=reply)

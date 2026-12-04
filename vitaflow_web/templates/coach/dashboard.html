@@ -19,10 +19,13 @@
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-      <button type="button" data-modal-open="m-coach-post" class="btn btn-primary">
-        <span class="material-symbols-outlined text-[18px]">campaign</span>+ Đăng bài khích lệ
+      <button type="button" data-modal-open="m-shift-req" class="btn btn-outline">
+        <span class="material-symbols-outlined text-[18px]">event_busy</span>Xin nghỉ / Đổi ca dạy
       </button>
-      <a href="{{ url_for('coach.checkin') }}" class="btn btn-outline">
+      <a href="{{ url_for('coach.ai_coach') }}" class="btn btn-ghost">
+        <span class="material-symbols-outlined text-[18px]">auto_awesome</span>AI Coach Cá Nhân
+      </a>
+      <a href="{{ url_for('coach.checkin') }}" class="btn btn-primary">
         <span class="material-symbols-outlined text-[18px]">qr_code_scanner</span>Mở Trạm QR Ca Tập
       </a>
     </div>
@@ -129,6 +132,22 @@
         {% else %}
           <p class="text-xs text-muted">Hôm nay bạn chưa có ca trực nào.</p>
         {% endfor %}
+        {% if my_shift_requests %}
+        <div class="pt-3 border-t border-line/60 space-y-2">
+          <div class="text-xs font-extrabold text-muted uppercase">Đơn xin nghỉ / đổi ca gần đây</div>
+          {% for sr in my_shift_requests[:4] %}
+          <div class="p-2.5 rounded-xl bg-surf-low text-xs flex items-center justify-between gap-2">
+            <div>
+              <strong>{{ 'Xin nghỉ' if sr.req_type == 'leave' else 'Xin đổi ca' }} · {{ sr.shift.name }} ({{ sr.day.strftime('%d/%m') }})</strong>
+              {% if sr.manager_note %}<div class="text-muted">QL: {{ sr.manager_note }}</div>{% endif %}
+            </div>
+            <span class="pill {{ 'bg-emerald-100 text-emerald-700' if sr.status == 'approved' else ('bg-rose-100 text-rose-700' if sr.status == 'rejected' else 'bg-amber-100 text-amber-800') }}">
+              {{ {'pending':'Chờ duyệt','approved':'Đã duyệt','rejected':'Từ chối'}.get(sr.status, sr.status) }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
       </section>
 
       <section class="card p-5 space-y-3">
@@ -156,9 +175,35 @@
 {% call ui.modal('m-coach-post', 'Đăng bài khích lệ học viên') %}
   <form method="post" action="{{ url_for('coach.coach_post') }}" enctype="multipart/form-data" class="space-y-3">
     {{ ui.csrf() }}
+    <input type="hidden" name="back" value="dashboard">
     <textarea name="body" rows="3" required placeholder="Gửi lời chúc mừng hoặc mẹo tập luyện ngắn cho các học viên hôm nay..." class="input"></textarea>
     <input type="file" name="image" accept="image/*" class="input text-xs">
     <button type="submit" class="btn btn-primary w-full">Đăng lên Nhịp Sống</button>
+  </form>
+{% endcall %}
+
+{% call ui.modal('m-shift-req', 'Xin nghỉ / Đổi ca dạy gửi Quản Lý') %}
+  <form method="post" action="{{ url_for('coach.shift_request_create') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <div>
+      <label class="lbl">Chọn ca phụ trách *</label>
+      <select name="shift_id" class="input" required>
+        {% for s in shifts %}<option value="{{ s.id }}">{{ s.label }} — {{ s.branch.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl">Ngày áp dụng *</label><input type="date" name="day" value="{{ today().isoformat() }}" required class="input"></div>
+      <div><label class="lbl">Hình thức *</label><select name="req_type" class="input"><option value="leave">Xin nghỉ phép ca</option><option value="swap">Đề xuất đổi ca dạy</option></select></div>
+    </div>
+    <div>
+      <label class="lbl">Đề xuất Coach dạy thay (tuỳ chọn)</label>
+      <select name="substitute_coach_id" class="input">
+        <option value="0">-- Để Quản lý sắp xếp --</option>
+        {% for oc in other_coaches %}<option value="{{ oc.id }}">{{ oc.full_name }} ({{ oc.coach_code or 'HLV' }})</option>{% endfor %}
+      </select>
+    </div>
+    <div><label class="lbl">Lý do</label><input name="reason" placeholder="VD: Bận lịch khám định kỳ / Đổi ca cùng HLV..." class="input"></div>
+    <button type="submit" class="btn btn-primary w-full">Gửi Đơn Lên Quản Lý</button>
   </form>
 {% endcall %}
 {% endblock %}

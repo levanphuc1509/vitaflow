@@ -7,7 +7,8 @@ import pytest
 
 from app import create_app
 from extensions import db
-from models import (Booking, Branch, ConsultationLead, Escalation, Order, Plan, Post,
+from models import (Booking, BodyRecord, Branch, CoachShiftRequest, ConsultationLead, Escalation,
+                    HealthProfile, MenuHistory, Order, Plan, Post,
                     ReceptionRequest, Shift, ShiftOverride, TrainingSession, User)
 
 IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1"
@@ -221,3 +222,116 @@ def test_ai_suggest_hub_qr_refresh_ics_and_landing_lead(stitch_env, ua):
         "csrf_token": ca.tok, "feedback": "Giữ lưng thẳng khi Squat nhé!",
     }).status_code == 302
     assert "Giữ lưng thẳng" in mb.get("/app/ai-suggest").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("ua", [None, IPHONE_UA])
+def test_phase4_ai_coach_4row_allergen_filter_7day_and_role_parity(stitch_env, ua):
+    """Kiểm thử form AI Coach 4 hàng chuẩn (lọc dị ứng hải sản, ăn chay, số đo 3 vòng -> 7 ngày),
+    AI Coach riêng cho Coach & Manager, đơn nghỉ/đổi ca Coach, bài quảng bá ghim + CRUD Quản lý."""
+    import json
+    app, ids = stitch_env
+    mb = _login(app, "mb@vf.vn", ua=ua)
+    ca = _login(app, "ca@vf.vn", ua=ua)
+    mgr = _login(app, "mgr@vf.vn", ua=ua)
+
+    # 1. Member gửi form 4 hàng chuẩn: dị ứng hải sản + thích khoai lang
+    r = mb.post("/app/ai-suggest/analyze", data={
+        "csrf_token": mb.tok,
+        "has_consent_toggles": "1",
+        "age": "27",
+        "weight": "56",
+        "height": "162",
+        "bust_cm": "86",
+        "waist_cm": "65",
+        "hip_cm": "93",
+        "source": "manual",
+        "sex": "female",
+        "goal": "giam_can",
+        "activity": "vua",
+        "food_notes": "Dị ứng hải sản, đậu phộng, thích khoai lang",
+        "coach_share_present": "1",
+        "coach_share_consent": "1",
+    })
+    assert r.status_code == 302
+
+    with app.app_context():
+        hp = HealthProfile.query.filter_by(user_id=ids["mb"]).one()
+        assert hp.formula_parameter == "minus_161"
+        assert "hải sản" in hp.food_notes.lower()
+        br = BodyRecord.query.filter_by(user_id=ids["mb"]).order_by(BodyRecord.id.desc()).first()
+        assert (br.bust_cm, br.waist_cm, br.hip_cm) == (86.0, 65.0, 93.0)
+        mh = MenuHistory.query.filter_by(user_id=ids["mb"]).order_by(MenuHistory.id.desc()).first()
+        menu_str = mh.menu_data.lower()
+        for banned in ("tôm", "cua", "mực", "hàu", "nghêu", "đậu phộng"):
+            assert banned not in menu_str
+        # Đủ 7 buổi TrainingSession trong tuần
+        assert TrainingSession.query.filter_by(user_id=ids["mb"]).count() >= 7
+
+    # Tick hoàn thành bài tập, đổi bài giảm tải khớp & hỏi nhanh AI Coach
+    assert mb.post("/api/ai-coach/exercise-toggle", data={"key": "d0_e0"}).get_json()["ok"] is True
+    assert mb.post("/api/ai-coach/exercise-swap", data={"key": "d0_e0"}).get_json()["ok"] is True
+    qchat = mb.post("/api/ai-coach/quick-chat", data={"message": "Hôm nay hơi mỏi gối"}).get_json()
+    assert qchat["ok"] is True and "khớp" in qchat["reply"]
+
+    # 2. Coach có Nhịp Sống Cộng Đồng + AI Coach riêng (lưu mẫu) + Xin nghỉ/đổi ca
+    assert ca.get("/coach/community").status_code == 200
+    assert ca.post("/coach/post", data={"csrf_token": ca.tok, "kind": "tip", "body": "Mẹo tập mông đùi an toàn"}).status_code == 302
+    assert ca.get("/coach/ai-coach").status_code == 200
+    assert ca.post("/coach/ai-coach/analyze", data={
+        "csrf_token": ca.tok, "age": "29", "weight": "53", "height": "164",
+        "bust_cm": "85", "waist_cm": "62", "hip_cm": "92", "sex": "female",
+        "vegetarian": "1", "save_as_template": "1",
+    }).status_code == 302
+    with app.app_context():
+        tpl = TrainingSession.query.filter_by(user_id=ids["ca"], is_template=True).first()
+        assert tpl is not None
+        tpl_id = tpl.id
+
+    # Coach áp dụng lịch mẫu cho học viên mb
+    assert ca.post(f"/coach/student/{ids['mb']}/apply-plan", data={
+        "csrf_token": ca.tok, "template_id": str(tpl_id), "coach_feedback": "Áp dụng giáo án mẫu tuần này",
+    }).status_code == 302
+
+    # Coach gửi đơn xin nghỉ ca -> Manager duyệt
+    assert ca.post("/coach/shift-request", data={
+        "csrf_token": ca.tok, "shift_id": ids["shift"], "day": date.today().isoformat(),
+        "req_type": "leave", "substitute_coach_id": ids["cb"], "reason": "Đi khám định kỳ",
+    }).status_code == 302
+    with app.app_context():
+        sreq = CoachShiftRequest.query.filter_by(coach_id=ids["ca"]).one()
+        sreq_id = sreq.id
+    assert mgr.post(f"/manager/shifts/requests/{sreq_id}/approve", data={
+        "csrf_token": mgr.tok, "substitute_coach_id": ids["cb"],
+    }).status_code == 302
+    with app.app_context():
+        assert db.session.get(CoachShiftRequest, sreq_id).status == "approved"
+
+    # 3. Manager có AI Coach riêng + Tạo Thông báo/Quảng bá ghim đầu bảng + CRUD Gói tập/Chi nhánh/Tài khoản quầy
+    assert mgr.get("/manager/ai-coach").status_code == 200
+    assert mgr.post("/manager/ai-coach/analyze", data={
+        "csrf_token": mgr.tok, "age": "34", "weight": "58", "height": "165",
+        "sex": "female", "goal": "can_bang", "activity": "vua",
+    }).status_code == 302
+
+    assert mgr.post("/manager/community/post", data={
+        "csrf_token": mgr.tok, "kind": "promo", "event_title": "Ưu Đãi Hè Giảm 25%",
+        "event_date": "Tháng 12", "cta_type": "membership", "pinned": "1",
+        "body": "Đăng ký sớm nhận quà ngay!",
+    }).status_code == 302
+    member_feed = mb.get("/app/").get_data(as_text=True)
+    assert "Ưu Đãi Hè Giảm 25%" in member_feed and "Xem gói ưu đãi" in member_feed
+
+    assert mgr.post("/manager/plans/save", data={
+        "csrf_token": mgr.tok, "code": "VIP6T", "name": "VIP 6 Tháng", "kind": "combo", "days": "180", "price": "9500000",
+    }).status_code == 302
+    assert mgr.post("/manager/branches/save", data={
+        "csrf_token": mgr.tok, "name": "Cơ sở 3 - Vinh", "address": "TP. Vinh",
+    }).status_code == 302
+    assert mgr.post("/manager/members/create", data={
+        "csrf_token": mgr.tok, "role": "member", "full_name": "Hội Viên Quầy",
+        "email": "quay@vf.vn", "password": "pw123456", "branch_id": ids["branch"],
+    }).status_code == 302
+    with app.app_context():
+        assert Plan.query.filter_by(code="VIP6T").count() == 1
+        assert Branch.query.filter_by(name="Cơ sở 3 - Vinh").count() == 1
+        assert User.query.filter_by(email="quay@vf.vn", role="member").count() == 1

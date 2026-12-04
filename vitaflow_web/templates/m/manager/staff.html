@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-3.5">
   <div class="grid grid-cols-2 gap-2">
-    <button type="button" data-modal-open="m-madd" class="btn btn-primary btn-sm text-xs">+ Thêm Coach</button>
+    <button type="button" data-modal-open="m-mcounter" class="btn btn-primary btn-sm text-xs">+ Tạo Tại Quầy</button>
     <button type="button" data-modal-open="m-mpromote" class="btn btn-outline btn-sm text-xs">Bổ Nhiệm HV</button>
   </div>
 
@@ -46,27 +46,33 @@
   {% else %}
     <div class="space-y-2">
       {% for r in member_rows %}
-      <div class="card p-3.5 flex items-center justify-between gap-2.5" data-card-url="{{ url_for('manager.member_card', uid=r.user.id) }}">
-        <div class="flex items-center gap-2.5 min-w-0">
-          {{ ui.avatar(r.user, 38) }}
-          <div class="min-w-0"><div class="font-bold text-xs truncate">{{ r.user.full_name }}</div><div class="text-[11px] text-muted">{{ r.user.member_code }}</div></div>
+      <div class="card p-3.5 space-y-2 {{ 'opacity-65' if not r.user.active }}">
+        <div class="flex items-center justify-between gap-2.5" data-card-url="{{ url_for('manager.member_card', uid=r.user.id) }}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            {{ ui.avatar(r.user, 38) }}
+            <div class="min-w-0"><div class="font-bold text-xs truncate">{{ r.user.full_name }}</div><div class="text-[11px] text-muted">{{ r.user.member_code }} · {{ r.user.coach.first_name if r.user.coach else 'Chưa HLV' }}</div></div>
+          </div>
+          {% if not r.user.active %}<span class="pill bg-rose-100 text-rose-700">Đã khoá</span>
+          {% else %}{{ ui.status_pill(r.status.gym.state, r.status.gym.days) }}{% endif %}
         </div>
-        {{ ui.status_pill(r.status.gym.state, r.status.gym.days) }}
+        <div class="flex justify-end">
+          <form method="post" action="{{ url_for('manager.member_toggle', uid=r.user.id) }}">{{ ui.csrf() }}<button class="btn btn-outline btn-sm text-[11px]">{{ 'Khoá TK' if r.user.active else 'Mở khoá' }}</button></form>
+        </div>
       </div>
       {% endfor %}
     </div>
   {% endif %}
 </div>
 
-{% call ui.modal('m-madd', 'Thêm Coach mới') %}
-  <form method="post" action="{{ url_for('manager.staff_add') }}" class="space-y-2.5">
+{% call ui.modal('m-mcounter', 'Tạo tài khoản tại quầy') %}
+  <form method="post" action="{{ url_for('manager.member_create_at_counter') }}" class="space-y-2.5">
     {{ ui.csrf() }}
-    <input name="full_name" required placeholder="Họ và tên *" class="input">
-    <input name="email" type="email" required placeholder="Email *" class="input">
-    <input name="password" type="password" minlength="6" required placeholder="Mật khẩu (≥6 ký tự) *" class="input">
-    <input name="specialty" placeholder="Chuyên môn" class="input">
-    <select name="branch_id" class="input">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
-    <button class="btn btn-primary w-full">Tạo Coach</button>
+    <select name="role" class="input text-xs"><option value="member">Thành viên (Học viên mới)</option><option value="coach">Huấn luyện viên (Coach)</option></select>
+    <input name="full_name" required placeholder="Họ và tên *" class="input text-xs">
+    <input name="email" type="email" required placeholder="Email *" class="input text-xs">
+    <input name="password" type="password" minlength="6" required value="vitaflow123" class="input text-xs">
+    <select name="branch_id" class="input text-xs">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+    <button class="btn btn-primary w-full">Tạo tài khoản</button>
   </form>
 {% endcall %}
 

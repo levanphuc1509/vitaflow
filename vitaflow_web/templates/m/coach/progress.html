@@ -36,6 +36,30 @@
         </form>
       </div>
     {% else %}
+      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surf-low text-[11px] font-bold">
+        <a href="{{ url_for('coach.progress', uid=sel_student.id, tab='metrics') }}" class="py-1.5 text-center rounded-lg {{ 'bg-white text-primary-dark shadow-xs' if tab == 'metrics' else 'text-muted' }}">Chỉ số</a>
+        <a href="{{ url_for('coach.progress', uid=sel_student.id, tab='workout') }}" class="py-1.5 text-center rounded-lg {{ 'bg-white text-primary-dark shadow-xs' if tab == 'workout' else 'text-muted' }}">Lịch 7 ngày</a>
+        <a href="{{ url_for('coach.progress', uid=sel_student.id, tab='meals') }}" class="py-1.5 text-center rounded-lg {{ 'bg-white text-primary-dark shadow-xs' if tab == 'meals' else 'text-muted' }}">Bữa ăn</a>
+      </div>
+
+      {% if tab == 'workout' %}
+      <section class="card p-4 space-y-2.5">
+        <h2 class="font-head font-bold text-sm">Lộ trình 7 ngày &amp; Duyệt giáo án</h2>
+        {% for d in detail.week_days[:4] %}
+          <div class="p-2.5 rounded-xl bg-surf-low text-xs"><b class="text-primary-dark">{{ d.title }}</b></div>
+        {% endfor %}
+        <form method="post" action="{{ url_for('coach.student_apply_plan', uid=sel_student.id) }}" class="space-y-2 pt-1">
+          {{ ui.csrf() }}
+          <select name="template_id" class="input text-xs">
+            <option value="0">-- Tạo mới theo chỉ số HV --</option>
+            {% for tpl in saved_templates %}<option value="{{ tpl.id }}">Mẫu #{{ tpl.id }}</option>{% endfor %}
+          </select>
+          <input name="coach_feedback" placeholder="Lời dặn giáo án 7 ngày..." class="input text-xs">
+          <button class="btn btn-primary btn-sm w-full">Duyệt &amp; Cập nhật lịch 7 ngày</button>
+        </form>
+      </section>
+      {% endif %}
+
       <section class="card p-4 space-y-2.5">
         <div class="flex items-center justify-between">
           <h2 class="font-head font-bold text-sm">Lịch tập hôm nay</h2>

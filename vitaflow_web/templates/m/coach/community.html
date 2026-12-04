@@ -1,0 +1,66 @@
+{% extends "m/layout.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Coach — Nhịp Sống Cộng Đồng{% endblock %}
+{% block content %}
+<div class="space-y-4">
+  <form method="post" action="{{ url_for('coach.coach_post') }}" enctype="multipart/form-data" class="card p-4 space-y-2.5">
+    {{ ui.csrf() }}
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-head font-extrabold text-sm">Nhịp Sống Cộng Đồng</span>
+      <select name="kind" class="rounded-xl border border-[#ffd9e4] bg-[#fff9fb] px-2.5 py-1 text-[11px] font-extrabold text-[#b60051]">
+        <option value="general">Chia sẻ thường</option>
+        <option value="tip">Mẹo tập &amp; Dinh dưỡng</option>
+        <option value="praise">Vinh danh HV</option>
+      </select>
+    </div>
+    <textarea name="body" rows="2" placeholder="Chia sẻ mẹo tập, dinh dưỡng hoặc vinh danh học viên..." class="input text-xs"></textarea>
+    <div class="flex items-center justify-between gap-2">
+      <label class="px-3 py-1.5 rounded-xl bg-[#e9ddff] text-[#5516be] text-xs font-bold inline-flex items-center gap-1 cursor-pointer">
+        <span class="material-symbols-outlined text-[16px]">image</span><span>Ảnh</span>
+        <input type="file" name="image" accept="image/*" class="hidden">
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm">Đăng bài</button>
+    </div>
+  </form>
+
+  <div class="flex gap-1.5 overflow-x-auto pb-1">
+    {% for fk, flbl in [('all','Tất cả'), ('students','Học viên'), ('coach','Mẹo Coach'), ('notice','Thông báo')] %}
+      <a href="{{ url_for('coach.community', kind=fk) }}" class="pill py-1.5 px-3 shrink-0 {{ 'bg-primary text-white' if f_kind == fk else 'bg-white border border-line text-muted' }}">{{ flbl }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="space-y-3.5">
+    {% for p in posts %}
+    <article class="card p-4 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          {{ ui.avatar(p.user, 36) }}
+          <div class="min-w-0">
+            <div class="font-bold text-xs truncate">{{ p.user.full_name }}</div>
+            <div class="text-[10px] text-muted">{{ p.created_at|time_ago }}</div>
+          </div>
+        </div>
+        {% if p.kind == 'tip' %}<span class="pill bg-[#e9ddff] text-[#5516be] text-[10px]">Mẹo tập</span>
+        {% elif p.kind == 'praise' %}<span class="pill bg-[#ffd9e4] text-[#b60051] text-[10px]">Vinh danh</span>
+        {% elif p.kind in ('notice','promo','event') %}<span class="pill bg-amber-100 text-amber-800 text-[10px]">Thông báo</span>{% endif %}
+      </div>
+      {% if p.event_title %}<div class="p-2.5 rounded-xl bg-soft/60 text-xs font-bold text-primary-dark">{{ p.event_title }}</div>{% endif %}
+      {% if p.body %}<p class="text-xs leading-relaxed whitespace-pre-line">{{ p.body }}</p>{% endif %}
+      {% if p.image_url %}<img src="{{ p.image_url }}" alt="" class="w-full max-h-72 object-cover rounded-2xl">{% endif %}
+      <div class="pt-2 border-t border-line/60 flex items-center gap-4 text-xs font-bold">
+        <button type="button" data-like="{{ p.id }}" class="inline-flex items-center gap-1 {{ 'text-[#b60051]' if p.id in liked else 'text-muted' }}">
+          <span class="material-symbols-outlined text-[17px]" style="font-variation-settings:'FILL' {{ 1 if p.id in liked else 0 }}">favorite</span>
+          <span class="like-count">{{ p.likes|length }}</span>
+        </button>
+        <span class="text-muted">💬 {{ p.comments|length }}</span>
+      </div>
+      <form data-feed-comment="{{ p.id }}" class="flex gap-2">
+        <input name="body" required maxlength="500" placeholder="Bình luận..." class="input !py-1.5 text-xs">
+        <button class="btn btn-ghost btn-sm">Gửi</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/feed.js') }}"></script>{% endblock %}

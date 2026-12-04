@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Quản Lý — AI Coach Cá Nhân{% endblock %}
+{% block page_title %}AI Coach Cá Nhân (Quản Lý){% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto">
+  {% include "partials/ai_coach_hub.html" %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/ai_coach.js') }}"></script>{% endblock %}

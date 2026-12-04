@@ -70,6 +70,16 @@
       <div><label class="lbl">Ảnh đại diện mới (tuỳ chọn)</label><input type="file" name="avatar" accept="image/*" class="input text-xs"></div>
       <button type="submit" class="btn btn-outline w-full">Lưu Hồ Sơ Cá Nhân Coach</button>
     </form>
+
+    <form method="post" action="{{ url_for('coach.password_change') }}" class="card p-6 space-y-3">
+      {{ ui.csrf() }}
+      <h3 class="font-head font-bold text-base flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-dark">lock_reset</span>Đổi Mật Khẩu Tài Khoản
+      </h3>
+      <div><label class="lbl">Mật khẩu hiện tại</label><input type="password" name="old_password" required class="input"></div>
+      <div><label class="lbl">Mật khẩu mới (tối thiểu 6 ký tự)</label><input type="password" name="new_password" minlength="6" required class="input"></div>
+      <button type="submit" class="btn btn-ghost w-full">Cập Nhật Mật Khẩu</button>
+    </form>
   </div>
 </div>
 {% endblock %}

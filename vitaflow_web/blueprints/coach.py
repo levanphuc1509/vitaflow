@@ -7,12 +7,14 @@ from flask_login import current_user
 
 from blueprints.manager import member_card_ctx
 from extensions import db
-from models import Booking, Checkin, Escalation, MealLog, Message, Post, PostLike, Shift, TrainingSession, User, Voucher
-from services import (ESCALATION_CATEGORIES, body_summary, can_chat, can_group, checked_in_ids, community_posts,
+from models import (Booking, Checkin, CoachShiftRequest, Escalation, MealLog, Message, Post, PostLike,
+                    ProgressPhoto, Shift, TrainingSession, User, Voucher)
+from services import (ESCALATION_CATEGORIES, MEAL_LABELS, ai_coach_context, body_summary, build_7day_workout_plan,
+                      can_chat, can_group, checked_in_ids, community_posts,
                       contacts_for, current_shift, expiring_members, generate_training_plan, grant_voucher,
                       groups_for, notify, parse_member_token, parse_training_exercises, qr_svg, rank_info,
-                      ranked_members, register_checkin, shift_state, shift_token, students_of, sub_status,
-                      today_menu, today_training, unread_count)
+                      ranked_members, register_checkin, run_personal_ai_coach, shift_state, shift_token,
+                      students_of, sub_status, today_menu, today_training, unread_count)
 from utils import coach_required, int_or, is_mobile, render_template, save_image
 from security import ensure_member_access, ensure_member_health_access, shift_access, student_access
 
@@ -54,12 +56,104 @@ def dashboard():
     kpi = {"students": len(students), "present": sum(1 for r in rows if r["today"]),
            "expiring": len(expiring_members(students)), "unread": unread_count(current_user),
            "shifts_today": len(shifts)}
-    feed_posts = community_posts(current_user, filter_kind="students", limit=20)
+    feed_posts = community_posts(current_user, filter_kind="students", limit=12)
     liked = {l.post_id for l in PostLike.query.filter_by(user_id=current_user.id).all()}
+    my_shift_requests = (CoachShiftRequest.query.filter_by(coach_id=current_user.id)
+                         .order_by(CoachShiftRequest.id.desc()).limit(8).all())
+    other_coaches = (User.query.filter(User.role == "coach", User.active.is_(True), User.id != current_user.id)
+                     .order_by(User.full_name).all())
     return render_template("coach/dashboard.html", rows=rows, remind_list=remind_list[:6],
                            focus=focus, focus_state=shift_state(focus) if focus else None,
                            shifts=shifts, kpi=kpi, states={s.id: shift_state(s) for s in shifts},
-                           feed_posts=feed_posts, liked=liked)
+                           feed_posts=feed_posts, liked=liked, my_shift_requests=my_shift_requests,
+                           other_coaches=other_coaches)
+
+
+@bp.post("/shift-request")
+@coach_required
+def shift_request_create():
+    f = request.form
+    s = db.session.get(Shift, int_or(f.get("shift_id"), 0)) or abort(404)
+    if current_user not in s.coaches:
+        abort(403)
+    try:
+        req_day = date.fromisoformat(f.get("day") or date.today().isoformat())
+    except ValueError:
+        req_day = date.today()
+    req_type = f.get("req_type", "leave")
+    if req_type not in ("leave", "swap"):
+        req_type = "leave"
+    sub_id = int_or(f.get("substitute_coach_id")) or None
+    reason = (f.get("reason") or "").strip()[:300] or "Xin điều chỉnh lịch dạy ca"
+    db.session.add(CoachShiftRequest(
+        coach_id=current_user.id, shift_id=s.id, day=req_day,
+        req_type=req_type, substitute_coach_id=sub_id, reason=reason, status="pending",
+    ))
+    label = "xin nghỉ ca" if req_type == "leave" else "xin đổi ca"
+    for mgr in User.query.filter_by(role="manager", active=True).all():
+        notify(mgr.id, f"Coach {current_user.full_name} gửi đơn {label} ({s.name} · {req_day:%d/%m})", "/manager/shifts", "event_busy")
+    db.session.commit()
+    flash(f"Đã gửi đơn {label} {s.name} ngày {req_day:%d/%m} lên Ban Quản Lý.", "success")
+    return redirect(url_for("coach.dashboard"))
+
+
+@bp.route("/community")
+@coach_required
+def community():
+    f_kind = request.args.get("kind", "all")
+    posts = community_posts(current_user, filter_kind=f_kind, limit=30)
+    liked = {l.post_id for l in PostLike.query.filter_by(user_id=current_user.id).all()}
+    ranks = {}
+    for p in posts:
+        if p.user_id not in ranks:
+            ranks[p.user_id] = rank_info(p.user)["name"] if p.user.role == "member" else ROLE_TAG(p.user.role)
+    events = Post.query.filter(Post.kind.in_(["event", "promo", "notice"])).order_by(Post.pinned.desc(), Post.id.desc()).limit(4).all()
+    return render_template("coach/community.html", posts=posts, liked=liked, ranks=ranks,
+                           f_kind=f_kind, events=events)
+
+
+def ROLE_TAG(role):
+    return {"coach": "COACH", "manager": "QUẢN LÝ"}.get(role, "MEMBER")
+
+
+@bp.route("/ai-coach")
+@coach_required
+def ai_coach():
+    ctx = ai_coach_context(current_user)
+    saved_templates = (TrainingSession.query.filter_by(user_id=current_user.id, is_template=True)
+                       .order_by(TrainingSession.id.desc()).limit(6).all())
+    return render_template("coach/ai_coach.html", role_mode="coach", saved_templates=saved_templates, **ctx)
+
+
+@bp.post("/ai-coach/analyze")
+@coach_required
+def ai_coach_analyze():
+    ok, msg = run_personal_ai_coach(current_user, request.form)
+    if request.form.get("save_as_template") == "1" and ok:
+        msg = "Đã cập nhật lộ trình cá nhân & lưu vào thư viện lịch mẫu tham khảo cho học viên!"
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("coach.ai_coach"))
+
+
+@bp.post("/ai-coach/photo")
+@coach_required
+def ai_coach_photo():
+    meal = request.form.get("meal", "bua_trua")
+    url = save_image(request.files.get("image"))
+    if meal not in MEAL_LABELS or not url:
+        flash("Vui lòng chọn ảnh bữa ăn hợp lệ.", "error")
+        return redirect(url_for("coach.ai_coach"))
+    log = MealLog.query.filter_by(user_id=current_user.id, day=date.today(), meal_key=meal).first()
+    if not log:
+        log = MealLog(user_id=current_user.id, day=date.today(), meal_key=meal)
+        db.session.add(log)
+    log.photo_url = url
+    if request.form.get("share"):
+        db.session.add(Post(user_id=current_user.id, kind="tip", image_url=url,
+                            body=f"Thực đơn giữ dáng của Coach ({MEAL_LABELS[meal]}) 🥗"))
+    db.session.commit()
+    flash("Đã lưu ảnh bữa ăn vào nhật ký AI Coach!", "success")
+    return redirect(url_for("coach.ai_coach"))
 
 
 @bp.post("/remind/<int:uid>")
@@ -77,14 +171,19 @@ def remind_student(uid):
 @coach_required
 def coach_post():
     body = (request.form.get("body") or "").strip()[:1500]
+    kind = request.form.get("kind", "praise")
+    if kind not in ("general", "tip", "praise"):
+        kind = "praise"
     img = save_image(request.files.get("image"))
     if not body and not img:
-        flash("Hãy nhập lời khích lệ hoặc chọn ảnh đăng lên Nhịp Sống.", "warning")
+        flash("Hãy nhập nội dung chia sẻ hoặc chọn ảnh đính kèm.", "warning")
     else:
-        db.session.add(Post(user_id=current_user.id, kind="praise", body=body, image_url=img))
+        db.session.add(Post(user_id=current_user.id, kind=kind, body=body, image_url=img))
         db.session.commit()
-        flash("Đã đăng bài khích lệ học viên!", "success")
-    return redirect(url_for("coach.dashboard"))
+        flash("Đã đăng bài lên Nhịp Sống Cộng Đồng!", "success")
+    if request.form.get("back") == "dashboard":
+        return redirect(url_for("coach.dashboard"))
+    return redirect(url_for("coach.community"))
 
 
 @bp.route("/progress")
@@ -97,34 +196,95 @@ def progress():
         r["body"] = body_summary(r["user"].id, known_source_only=True) if r["health_shared"] else None
         r["status"] = sub_status(r["user"])
     sel_uid = request.args.get("uid", type=int)
+    tab = request.args.get("tab", "metrics")
     sel_student = None
     if sel_uid:
         sel_student = _student_or_404(sel_uid)
     elif ranked:
         sel_student = ranked[0]["user"]
 
+    saved_templates = (TrainingSession.query.filter_by(user_id=current_user.id, is_template=True)
+                       .order_by(TrainingSession.id.desc()).limit(6).all())
     detail = None
     if sel_student:
         today = date.today()
         bk = Booking.query.filter_by(user_id=sel_student.id, day=today, status="booked").first()
         if sel_student.coach_share_consent:
             ts = today_training(sel_student.id)
+            week_days = []
+            if ts and ts.plan_data:
+                try:
+                    week_days = json.loads(ts.plan_data).get("week_days") or []
+                except (ValueError, TypeError):
+                    week_days = []
+            if not week_days:
+                fallback_plan, _ = build_7day_workout_plan(sel_student, allow_ai=False)
+                week_days = fallback_plan["week_days"]
             menu_row = today_menu(sel_student.id)
+            show_photos = sel_student.photo_visibility != "only_me"
+            photos = {}
+            if show_photos:
+                for pkind in ("before", "after"):
+                    photos[pkind] = (ProgressPhoto.query.filter_by(user_id=sel_student.id, kind=pkind)
+                                     .order_by(ProgressPhoto.id.desc()).first())
             detail = {
                 "shared": True,
                 "booking": bk,
                 "ts": ts,
                 "exercises": parse_training_exercises(ts),
+                "week_days": week_days,
                 "menu": menu_row,
                 "menu_data": json.loads(menu_row.menu_data) if menu_row and menu_row.menu_data else None,
                 "meals": {m.meal_key: m for m in MealLog.query.filter_by(user_id=sel_student.id, day=today).all()},
                 "body": body_summary(sel_student.id, known_source_only=True),
+                "photos": photos,
                 "status": sub_status(sel_student),
                 "rank": rank_info(sel_student),
             }
         else:
             detail = {"shared": False, "booking": bk, "status": sub_status(sel_student), "rank": rank_info(sel_student)}
-    return render_template("coach/progress.html", ranked=ranked, sel_student=sel_student, detail=detail)
+    return render_template("coach/progress.html", ranked=ranked, sel_student=sel_student,
+                           detail=detail, tab=tab, saved_templates=saved_templates)
+
+
+@bp.post("/student/<int:uid>/apply-plan")
+@coach_required
+def student_apply_plan(uid):
+    m = _student_or_404(uid)
+    ensure_member_health_access(m)
+    f = request.form
+    tpl_id = int_or(f.get("template_id"))
+    focus_area = f.get("focus_area") or None
+    duration = int_or(f.get("duration_minutes"), 45) or 45
+    note = (f.get("coach_feedback") or "").strip()[:500]
+    if tpl_id:
+        tpl = TrainingSession.query.filter_by(id=tpl_id, user_id=current_user.id, is_template=True).first()
+        plan = json.loads(tpl.plan_data) if tpl and tpl.plan_data else None
+    else:
+        plan = None
+    if not plan:
+        plan, _ = build_7day_workout_plan(m, focus_area=focus_area, duration_minutes=duration, notes=note, allow_ai=bool(m.ai_consent))
+    prev_ts = today_training(m.id)
+    next_ver = (prev_ts.version + 1) if prev_ts else 1
+    ts = TrainingSession(
+        user_id=m.id, day=date.today(),
+        session_type=plan.get("session_type", "strength"),
+        focus_area=focus_area or plan.get("focus_area", "lower_body"),
+        duration_minutes=duration,
+        location="gym",
+        notes=note or None,
+        plan_data=json.dumps(plan, ensure_ascii=False),
+        source="offline",
+        version=next_ver,
+        coach_feedback=note or f"Coach {current_user.first_name} đã duyệt & cập nhật lịch tập 7 ngày cho bạn.",
+        reviewed_by_id=current_user.id,
+        reviewed_at=datetime.now(),
+    )
+    db.session.add(ts)
+    notify(m.id, f"Coach {current_user.first_name} vừa duyệt & cập nhật lịch tập 7 ngày cho bạn!", "/app/ai-suggest", "fitness_center")
+    db.session.commit()
+    flash(f"Đã duyệt và cập nhật lịch tập 7 ngày cho {m.full_name}.", "success")
+    return redirect(url_for("coach.progress", uid=m.id, tab="workout"))
 
 
 @bp.post("/student/<int:uid>/feedback")
@@ -262,8 +422,15 @@ def meal_score(uid, meal_key):
 @bp.route("/messages")
 @coach_required
 def messages():
-    contacts = contacts_for(current_user)
+    all_contacts = contacts_for(current_user)
     groups = groups_for(current_user)
+    channel_tab = request.args.get("channel", "all")
+    if channel_tab == "students":
+        contacts = [c for c in all_contacts if c["user"].role == "member"]
+    elif channel_tab == "manager":
+        contacts = [c for c in all_contacts if c["user"].role == "manager"]
+    else:
+        contacts = all_contacts
     peer_id = request.args.get("peer", type=int) or 0
     peer = db.session.get(User, peer_id) if peer_id else None
     group = db.session.get(Shift, request.args.get("shift", type=int) or 0)
@@ -274,11 +441,14 @@ def messages():
         abort(403)
     if group and not can_group(current_user, group):
         abort(403)
-    if not peer and not group and not consent_missing and contacts and not is_mobile():
+    if not peer and not group and not consent_missing and channel_tab != "shifts" and contacts and not is_mobile():
         peer = contacts[0]["user"]
+    elif not peer and not group and channel_tab == "shifts" and groups and not is_mobile():
+        group = groups[0]
     my_escalations = (Escalation.query.filter_by(coach_id=current_user.id)
                       .order_by(Escalation.id.desc()).limit(10).all())
-    return render_template("coach/messages.html", contacts=contacts, groups=groups,
+    return render_template("coach/messages.html", contacts=contacts, all_contacts=all_contacts, groups=groups,
+                           channel_tab=channel_tab,
                            peer=None if consent_missing else peer, blocked_peer=peer if consent_missing else None,
                            group=group, students=students_of(current_user),
                            esc_categories=ESCALATION_CATEGORIES, my_escalations=my_escalations)
@@ -422,4 +592,20 @@ def profile_update():
         current_user.avatar_url = img
     db.session.commit()
     flash("Đã cập nhật hồ sơ cá nhân Coach.", "success")
+    return redirect(url_for("coach.rewards"))
+
+
+@bp.post("/password")
+@coach_required
+def password_change():
+    old_pw = request.form.get("old_password", "")
+    new_pw = request.form.get("new_password", "")
+    if not current_user.check_password(old_pw):
+        flash("Mật khẩu hiện tại chưa chính xác.", "error")
+    elif len(new_pw) < 6:
+        flash("Mật khẩu mới cần tối thiểu 6 ký tự.", "error")
+    else:
+        current_user.set_password(new_pw)
+        db.session.commit()
+        flash("Đã đổi mật khẩu thành công!", "success")
     return redirect(url_for("coach.rewards"))

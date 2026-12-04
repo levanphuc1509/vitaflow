@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Coach — AI Coach Cá Nhân{% endblock %}
+{% block page_title %}AI Coach Cá Nhân (HLV){% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-5">
+  {% include "partials/ai_coach_hub.html" %}
+
+  {% if saved_templates %}
+  <section class="card p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h3 class="font-head font-bold text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary">bookmarks</span>Thư Viện Lịch Mẫu Tham Khảo Đã Lưu ({{ saved_templates|length }})
+      </h3>
+      <a href="{{ url_for('coach.progress', tab='workout') }}" class="text-xs font-bold text-primary-dark hover:underline">Áp dụng cho học viên →</a>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+      {% for tpl in saved_templates %}
+      <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 space-y-1">
+        <div class="font-bold text-ink">Mẫu #{{ tpl.id }} • {{ tpl.session_type|upper }} ({{ tpl.duration_minutes or 45 }} phút)</div>
+        <div class="text-muted">Lưu ngày {{ tpl.day.strftime('%d/%m/%Y') }} • Phiên bản v{{ tpl.version }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/ai_coach.js') }}"></script>{% endblock %}

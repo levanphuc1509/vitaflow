@@ -24,15 +24,49 @@
     </div>
   </section>
 
-  <!-- 6 Operational KPIs (including Báo cáo vi phạm for App Store/Play Store compliance) -->
-  <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+  <!-- 8 Operational & Revenue KPIs -->
+  <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-4 gap-4">
+    <div class="card p-4 border-l-4 !border-l-rolex">
+      <div class="text-xs text-muted">Doanh thu tháng này</div>
+      <div class="font-head text-2xl font-extrabold text-rolex mt-1">{{ kpi.revenue_month|vnd }}đ</div>
+      <div class="text-[11px] text-muted mt-0.5">Luỹ kế đối soát: {{ kpi.revenue_total|vnd }}đ</div>
+    </div>
+    <div class="card p-4 border-l-4 !border-l-champagne">
+      <div class="text-xs text-muted">Tỷ lệ lấp đầy ca hôm nay</div>
+      <div class="font-head text-2xl font-extrabold text-champagne-dark mt-1">{{ kpi.occupancy_pct }}%</div>
+      <div class="text-[11px] text-muted mt-0.5">{{ kpi.checkins_today }} lượt check-in đã ghi nhận</div>
+    </div>
     {{ ui.stat('groups', 'Thành viên hoạt động', kpi.members) }}
     {{ ui.stat('badge', 'Đội ngũ Coach', kpi.coaches) }}
-    {{ ui.stat('how_to_reg', 'Check-in hôm nay', kpi.checkins_today) }}
     <a href="{{ url_for('manager.rewards', tab='expiring') }}">{{ ui.stat('hourglass_top', 'Sắp / đã hết hạn', kpi.expiring) }}</a>
     <a href="{{ url_for('manager.rewards', tab='orders') }}">{{ ui.stat('payments', 'Đơn chờ duyệt', kpi.orders) }}</a>
-    <a href="{{ url_for('manager.reports') }}">{{ ui.stat('shield', 'Báo cáo vi phạm', kpi.reports) }}</a>
+    <a href="{{ url_for('manager.shifts') }}">{{ ui.stat('event_busy', 'Đơn nghỉ/đổi ca Coach', kpi.shift_requests) }}</a>
+    <a href="{{ url_for('manager.community', tab='reports') }}">{{ ui.stat('shield', 'Báo cáo vi phạm', kpi.reports) }}</a>
   </div>
+
+  {% if new_leads %}
+  <section class="card p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h3 class="font-head font-bold text-base flex items-center gap-2 text-rolex">
+        <span class="material-symbols-outlined">support_agent</span>Khách Đăng Ký Tư Vấn Mới ({{ new_leads|length }})
+      </h3>
+      <a href="{{ url_for('manager.communications', tab='leads') }}" class="text-xs font-bold text-rolex hover:underline">Xem toàn bộ khách tư vấn →</a>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {% for ld in new_leads %}
+      <div class="p-3.5 rounded-2xl bg-surf-low border border-line flex items-center justify-between gap-2 text-xs">
+        <div>
+          <div class="font-bold">{{ ld.full_name }} · {{ ld.phone }}</div>
+          <div class="text-muted">{{ ld.goal_topic or 'Đăng ký trải nghiệm' }} · {{ ld.preferred_time or 'Linh hoạt' }}</div>
+        </div>
+        <form method="post" action="{{ url_for('manager.lead_action', lid=ld.id, action='contact') }}">
+          {{ ui.csrf() }}<button class="btn btn-outline btn-sm">Đã gọi</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 
   {% if pending_reqs %}
   <section class="card p-5 bg-champagne-soft/60 border-champagne/40 space-y-3">

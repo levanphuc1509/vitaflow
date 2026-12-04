@@ -9,6 +9,15 @@
 {% endblock %}
 {% block content %}
 <div class="max-w-6xl mx-auto space-y-5">
+  <!-- Thanh chuyển 3 kênh Chat chuẩn Stitch -->
+  <div class="flex flex-wrap items-center gap-2">
+    {% for ck, clbl, cic in [('all','Tất cả hội thoại','forum'), ('students','Học viên 1:1','person'), ('shifts','Nhóm Chat Ca Tập','groups'), ('manager','Quản lý & Escalate','shield_person')] %}
+      <a href="{{ url_for('coach.messages', channel=ck) }}"
+         class="pill py-2 px-4 text-xs font-extrabold inline-flex items-center gap-1.5 {{ 'bg-primary text-white shadow-sm' if channel_tab == ck else 'bg-white border border-line text-muted hover:text-ink' }}">
+        <span class="material-symbols-outlined text-[16px]">{{ cic }}</span>{{ clbl }}
+      </a>
+    {% endfor %}
+  </div>
   {% if blocked_peer %}
   <div class="card p-4 bg-amber-50 border-amber-200 flex items-center justify-between gap-3 text-sm">
     <span>Học viên <strong>{{ blocked_peer.full_name }}</strong> chưa bật chia sẻ dữ liệu 1:1 với Coach.</span>

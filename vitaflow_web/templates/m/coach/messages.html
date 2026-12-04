@@ -5,11 +5,16 @@
 {% block title %}Chat 1:1 &amp; Chuyển Tiếp{% endblock %}
 {% block content %}
 {% if not bare %}
-<div class="flex items-center justify-between mb-3">
-  <h1 class="font-head font-extrabold text-base">Tin nhắn 1:1 &amp; Nhóm ca</h1>
+<div class="flex items-center justify-between mb-2">
+  <h1 class="font-head font-extrabold text-base">Tin nhắn &amp; Escalate</h1>
   <button type="button" data-modal-open="m-cesc" class="btn btn-primary btn-sm">
     <span class="material-symbols-outlined text-[16px]">forward_to_inbox</span>Chuyển tiếp QL
   </button>
+</div>
+<div class="flex gap-1.5 overflow-x-auto pb-2 mb-2">
+  {% for ck, clbl in [('all','Tất cả'), ('students','Học viên 1:1'), ('shifts','Nhóm Ca'), ('manager','Quản lý')] %}
+    <a href="{{ url_for('coach.messages', channel=ck) }}" class="pill py-1.5 px-3 shrink-0 {{ 'bg-primary text-white' if channel_tab == ck else 'bg-white border border-line text-muted' }}">{{ clbl }}</a>
+  {% endfor %}
 </div>
 {% endif %}
 {% include "m/partials/chat.html" %}

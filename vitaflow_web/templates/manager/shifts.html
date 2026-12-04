@@ -131,6 +131,50 @@
     </form>
   {% endcall %}
   {% endif %}
+
+  <!-- Bảng Duyệt Đơn Xin Nghỉ / Đổi Ca Của Coach -->
+  <section class="card p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="font-head font-extrabold text-lg flex items-center gap-2">
+        <span class="material-symbols-outlined text-rolex">event_busy</span>Duyệt Đơn Xin Nghỉ / Đổi Ca Dạy Của Coach
+      </h3>
+      <span class="pill bg-champagne-soft text-champagne-dark">{{ shift_requests|selectattr('status','equalto','pending')|list|length }} đơn chờ duyệt</span>
+    </div>
+    <div class="divide-y divide-line/60 text-xs">
+      {% for req in shift_requests %}
+      <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="font-bold text-sm">
+            {{ req.coach.full_name }} ({{ req.coach.coach_code or 'HLV' }}) ·
+            <span class="text-rolex">{{ 'Xin nghỉ ca' if req.req_type == 'leave' else 'Đề xuất đổi ca' }} {{ req.shift.name }}</span>
+            ngày {{ req.day.strftime('%d/%m/%Y') }}
+          </div>
+          <div class="text-muted">Lý do: {{ req.reason or 'Không ghi chú' }} {% if req.substitute_coach %}· Đề xuất dạy thay: <strong>{{ req.substitute_coach.full_name }}</strong>{% endif %}</div>
+        </div>
+        {% if req.status == 'pending' %}
+          <form method="post" action="{{ url_for('manager.shift_request_action', rid=req.id, action='approve') }}" class="flex flex-wrap items-center gap-2">
+            {{ ui.csrf() }}
+            <select name="substitute_coach_id" class="input !w-auto !py-1.5 text-xs">
+              <option value="0">-- Chọn Coach dạy thay --</option>
+              {% for c in coaches if c.id != req.coach_id %}<option value="{{ c.id }}" {{ 'selected' if req.substitute_coach_id == c.id }}>{{ c.full_name }}</option>{% endfor %}
+            </select>
+            <input name="manager_note" placeholder="Ghi chú duyệt..." class="input !w-40 !py-1.5 text-xs">
+            <button type="submit" class="btn btn-primary btn-sm">Duyệt</button>
+          </form>
+          <form method="post" action="{{ url_for('manager.shift_request_action', rid=req.id, action='reject') }}">
+            {{ ui.csrf() }}<button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+          </form>
+        {% else %}
+          <span class="pill {{ 'bg-emerald-100 text-emerald-700' if req.status == 'approved' else 'bg-rose-100 text-rose-700' }}">
+            {{ 'Đã duyệt' if req.status == 'approved' else 'Đã từ chối' }}
+          </span>
+        {% endif %}
+      </div>
+      {% else %}
+        <p class="text-xs text-muted py-2">Hiện chưa có đơn xin nghỉ hoặc đổi ca nào từ đội ngũ Coach.</p>
+      {% endfor %}
+    </div>
+  </section>
 </div>
 
 {% call ui.modal('m-shift-new', 'Tạo Khung Giờ Ca Tập Mới') %}

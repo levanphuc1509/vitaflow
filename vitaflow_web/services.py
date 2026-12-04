@@ -9,7 +9,7 @@ from flask import current_app
 from sqlalchemy import and_, func, or_
 
 from extensions import db
-from models import (ConsultationLead, DeviceToken, ReceptionRequest, Report, ShiftOverride, TrainingSession, UserBlock,
+from models import (CoachShiftRequest, ConsultationLead, DeviceToken, ReceptionRequest, Report, ShiftOverride, TrainingSession, UserBlock,
                     Booking, BodyRecord, Checkin, Escalation, FreezeRequest, HealthProfile, MealLog,
                     Message, MenuHistory, Notification, Order, Post, PostComment, PostLike, ProgressPhoto,
                     Shift, User, Voucher, WaterLog, shift_coaches)
@@ -154,10 +154,10 @@ def community_posts(viewer, filter_kind="all", limit=30):
     if viewer.role == "manager":
         q = q.filter(Post.kind != "meal")
     if filter_kind == "notice":
-        q = q.filter(Post.kind.in_(["notice", "event"]))
+        q = q.filter(Post.kind.in_(["notice", "event", "promo"]))
     elif filter_kind == "coach":
         coach_ids = db.session.query(User.id).filter_by(role="coach")
-        q = q.filter(or_(Post.user_id.in_(coach_ids), Post.kind == "praise"))
+        q = q.filter(or_(Post.user_id.in_(coach_ids), Post.kind.in_(["praise", "tip"])))
     elif filter_kind == "member":
         member_ids = db.session.query(User.id).filter_by(role="member")
         q = q.filter(Post.user_id.in_(member_ids))
@@ -165,7 +165,7 @@ def community_posts(viewer, filter_kind="all", limit=30):
         student_ids = db.session.query(User.id).filter_by(role="member", coach_id=viewer.id)
         mgr_ids = db.session.query(User.id).filter_by(role="manager")
         q = q.filter(or_(Post.user_id.in_(student_ids), Post.user_id == viewer.id, Post.user_id.in_(mgr_ids)))
-    return q.order_by(Post.created_at.desc(), Post.id.desc()).limit(limit).all()
+    return q.order_by(Post.pinned.desc(), Post.created_at.desc(), Post.id.desc()).limit(limit).all()
 
 
 def register_checkin(user, shift_id=None, method="qr"):
@@ -338,6 +338,9 @@ def delete_user(u):
     ShiftOverride.query.filter_by(approved_by_id=uid).update({"approved_by_id": None})
     Escalation.query.filter_by(handled_by_id=uid).update({"handled_by_id": None})
     TrainingSession.query.filter_by(reviewed_by_id=uid).update({"reviewed_by_id": None})
+    CoachShiftRequest.query.filter_by(handled_by_id=uid).update({"handled_by_id": None})
+    CoachShiftRequest.query.filter_by(substitute_coach_id=uid).update({"substitute_coach_id": None})
+    CoachShiftRequest.query.filter_by(coach_id=uid).delete(synchronize_session=False)
     db.session.execute(shift_coaches.delete().where(shift_coaches.c.coach_id == uid))
     Message.query.filter(or_(Message.sender_id == uid, Message.recipient_id == uid)).delete(synchronize_session=False)
     Escalation.query.filter(or_(Escalation.coach_id == uid, Escalation.member_id == uid)).delete(synchronize_session=False)
@@ -398,33 +401,120 @@ def _grams(name):
     return int(m.group(1)) if m else 100
 
 
-def offline_menu(stats, seed, dietary_preferences=()):
-    """Thực đơn dự phòng (không cần API): chọn món theo nhóm thực phẩm, co giãn khẩu phần."""
+_NEG_TRIGGERS = ("dị ứng", "kiêng", "không ăn", "không dùng", "không ", "tránh", "bỏ ", "hạn chế", "cữ ", "ghét", "ít ")
+_POS_TRIGGERS = ("thích", "ưa", "ưu tiên", "muốn ăn", "muốn ", "thèm", "hay ăn")
+_FOOD_SYNONYMS = {
+    "hải sản": ("hải sản", "tôm", "cua", "cá", "mực", "nghêu", "ngao", "sò", "hàu", "bạch tuộc", "ốc"),
+    "đậu phộng": ("đậu phộng", "lạc"),
+    "lạc": ("đậu phộng", "lạc"),
+    "sữa": ("sữa", "phô mai", "sữa chua", "bơ sữa"),
+    "lactose": ("sữa", "phô mai", "sữa chua"),
+    "trứng": ("trứng", "ốp la"),
+    "bò": ("bò",),
+    "heo": ("heo", "lợn", "sườn", "thịt ba chỉ", "giò", "chả lụa"),
+    "lợn": ("heo", "lợn", "sườn"),
+    "gà": ("gà",),
+    "cay": ("cay", "ớt", "sa tế", "thái", "tiêu"),
+    "dầu mỡ": ("chiên", "rán", "quay", "xào"),
+    "chiên": ("chiên", "rán"),
+    "đậu nành": ("đậu hũ", "đậu phụ", "đậu nành", "tàu hũ"),
+}
+
+
+def parse_food_notes(food_notes):
+    """Phân tích ghi chú ăn uống (dị ứng / kiêng / sở thích cá nhân) thành từ khóa lọc thực đơn."""
+    raw = (food_notes or "").strip().lower()
+    if not raw:
+        return {"exclude_terms": set(), "exclude_cats": set(), "prefer_terms": set()}
+    clauses = [c.strip(" +•-") for c in re.split(r"[,;.\n/]+", raw) if c.strip(" +•-")]
+    exclude_terms, exclude_cats, prefer_terms = set(), set(), set()
+    mode = "prefer"  # mặc định nếu người dùng gõ tên món (VD chip '+ Khoai lang') là sở thích
+    for clause in clauses:
+        has_neg = any(t in clause for t in _NEG_TRIGGERS)
+        has_pos = any(t in clause for t in _POS_TRIGGERS)
+        if has_neg:
+            mode = "exclude"
+        elif has_pos:
+            mode = "prefer"
+        cleaned = clause
+        for trig in (*_NEG_TRIGGERS, *_POS_TRIGGERS, "ăn", "món", "đồ", "thực phẩm", "với", "bị"):
+            cleaned = cleaned.replace(trig, " ")
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        if not cleaned:
+            continue
+        target_set = exclude_terms if mode == "exclude" else prefer_terms
+        matched_syn = False
+        for key, syns in _FOOD_SYNONYMS.items():
+            if key in clause or key in cleaned:
+                matched_syn = True
+                if mode == "exclude" and key == "hải sản":
+                    exclude_cats.add("Hải sản")
+                target_set.update(syns)
+        if not matched_syn and len(cleaned) >= 2:
+            target_set.add(cleaned)
+    prefer_terms -= exclude_terms
+    return {"exclude_terms": exclude_terms, "exclude_cats": exclude_cats, "prefer_terms": prefer_terms}
+
+
+def _filter_catalog_foods(foods, dietary_preferences=(), food_notes=""):
+    from ai_engine.dietary import DIETARY_OPTIONS
+    allowed_categories = DIETARY_OPTIONS["vegetarian"]["categories"] if "vegetarian" in dietary_preferences else None
+    parsed = parse_food_notes(food_notes)
+    ex_terms, ex_cats, pref_terms = parsed["exclude_terms"], parsed["exclude_cats"], parsed["prefer_terms"]
+
+    filtered = []
+    for f in foods:
+        cat = f.get("TheLoai", "")
+        name_l = f.get("TenMon", "").lower()
+        if allowed_categories is not None and cat not in allowed_categories:
+            continue
+        if cat in ex_cats:
+            continue
+        if ex_terms and any(term in name_l for term in ex_terms):
+            continue
+        filtered.append(f)
+
+    # Nếu bộ lọc quá chặt làm rỗng toàn bộ danh mục, giữ lại nhóm rau củ / tinh bột an toàn
+    if not filtered:
+        filtered = [f for f in foods if allowed_categories is None or f.get("TheLoai") in allowed_categories] or list(foods)
+    return filtered, pref_terms
+
+
+def offline_menu(stats, seed, dietary_preferences=(), food_notes=""):
+    """Thực đơn dự phòng (không cần API): chọn món theo nhóm thực phẩm, lọc dị ứng/kiêng & ưu tiên sở thích."""
     from ai_engine import rag
     from ai_engine.dietary import DIETARY_OPTIONS
 
     foods = rag.get_food_catalog()
-    preferences = dietary_preferences
-    allowed_categories = None
-    if "vegetarian" in preferences:
-        allowed_categories = DIETARY_OPTIONS["vegetarian"]["categories"]
+    filtered_foods, pref_terms = _filter_catalog_foods(foods, dietary_preferences, food_notes)
+    allowed_categories = DIETARY_OPTIONS["vegetarian"]["categories"] if "vegetarian" in dietary_preferences else None
+
     by_cat = {}
-    for f in foods:
-        if allowed_categories is not None and f["TheLoai"] not in allowed_categories:
-            continue
+    for f in filtered_foods:
         by_cat.setdefault(f["TheLoai"], []).append(f)
     rnd = random.Random(seed)
     plan = {"bua_sang": (0.28, ["Món nước", "Trái cây"]),
             "bua_trua": (0.40, ["Tinh bột", "Mặn", "Rau củ"]),
-            "bua_toi": (0.32, ["Tinh bột", "Hải sản", "Rau củ"])}
+            "bua_toi": (0.32, ["Tinh bột", "Hải sản" if by_cat.get("Hải sản") else "Mặn", "Rau củ"])}
     if allowed_categories is not None:
         plan = {"bua_sang": (0.28, ["Chay", "Tinh bột", "Trái cây"]),
                 "bua_trua": (0.40, ["Tinh bột", "Chay", "Rau củ"]),
                 "bua_toi": (0.32, ["Tinh bột", "Chay", "Rau củ"])}
     target = stats["calo_muc_tieu"] if stats else None
     menu = {}
+    used_names = set()
     for key, (share, cats) in plan.items():
-        picks = [rnd.choice(by_cat[c]) for c in cats if by_cat.get(c)]
+        picks = []
+        for c in cats:
+            pool = [item for item in by_cat.get(c, []) if item["TenMon"] not in used_names] or by_cat.get(c, [])
+            if not pool:
+                continue
+            pref_pool = [item for item in pool if pref_terms and any(pt in item["TenMon"].lower() for pt in pref_terms)]
+            chosen = rnd.choice(pref_pool) if (pref_pool and rnd.random() < 0.75) else rnd.choice(pool)
+            used_names.add(chosen["TenMon"])
+            picks.append(chosen)
+        if not picks and filtered_foods:
+            picks = [rnd.choice(filtered_foods)]
         base = sum(float(p["Calo"]) for p in picks) or 1
         k = max(0.6, min(1.5, target * share / base)) if target else 1.0
         menu[key] = [{"ten_mon": p["TenMon"], "dinh_luong_g": round(_grams(p["TenMon"]) * k),
@@ -432,7 +522,7 @@ def offline_menu(stats, seed, dietary_preferences=()):
     return menu
 
 
-def generate_menu(stats, dietary_preferences, seed, fresh=False, allow_ai=False):
+def generate_menu(stats, dietary_preferences, seed, fresh=False, allow_ai=False, food_notes=""):
     """Gọi Gemini nếu có key; lỗi/không có key thì dùng thực đơn offline. Trả (menu, meta)."""
     import os
     from ai_engine.dietary import normalize_preferences
@@ -441,23 +531,42 @@ def generate_menu(stats, dietary_preferences, seed, fresh=False, allow_ai=False)
     if allow_ai and stats and (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip():
         try:
             from ai_engine import llm, rag
-            ctx, allowed = rag.get_prompt_catalog()
+            if food_notes and food_notes.strip():
+                foods = rag.get_food_catalog()
+                filtered_foods, pref_terms = _filter_catalog_foods(foods, preferences, food_notes)
+                allowed = {f["TenMon"] for f in filtered_foods}
+                lines = []
+                for f in filtered_foods:
+                    star = " [ƯU TIÊN SỞ THÍCH]" if pref_terms and any(pt in f["TenMon"].lower() for pt in pref_terms) else ""
+                    lines.append(
+                        f"- {f['TenMon']} | nhóm={f['TheLoai']} | {f['Calo']} kcal | "
+                        f"P={f['Protein']}g C={f['Carb']}g F={f['Fat']}g{star}"
+                    )
+                ctx = "\n".join(lines)
+            else:
+                ctx, allowed = rag.get_prompt_catalog()
             return llm.generate_menu(stats, ctx, preferences, allowed_food_names=allowed, fresh=fresh, return_meta=True)
         except Exception as exc:  # noqa: BLE001
             current_app.logger.warning("Gemini lỗi, dùng thực đơn offline: %s", exc)
-    menu = offline_menu(stats, seed, preferences)
+    menu = offline_menu(stats, seed, preferences, food_notes=food_notes)
     return menu, {"cached": False, "model": "offline", "seconds": 0.0}
 
 
-def similar_food(name, calo):
-    """Món tương đương: cùng nhóm, calo gần nhất, khác tên."""
+def similar_food(name, calo, dietary_preferences=(), food_notes=""):
+    """Món tương đương: cùng nhóm, calo gần nhất, khác tên, tôn trọng ăn chay & đồ kiêng/dị ứng."""
     from ai_engine import rag
     foods = rag.get_food_catalog()
+    filtered_foods, pref_terms = _filter_catalog_foods(foods, dietary_preferences, food_notes)
     cur = next((f for f in foods if f["TenMon"] == name), None)
-    pool = [f for f in foods if f["TenMon"] != name and (not cur or f["TheLoai"] == cur["TheLoai"])]
+    pool = [f for f in filtered_foods if f["TenMon"] != name and (not cur or f["TheLoai"] == cur["TheLoai"])]
+    if not pool:
+        pool = [f for f in filtered_foods if f["TenMon"] != name]
     if not pool:
         return None
-    pool.sort(key=lambda f: abs(float(f["Calo"]) - float(calo)))
+    pool.sort(key=lambda f: (
+        0 if (pref_terms and any(pt in f["TenMon"].lower() for pt in pref_terms)) else 1,
+        abs(float(f["Calo"]) - float(calo)),
+    ))
     f = random.choice(pool[:3])
     return {"ten_mon": f["TenMon"], "dinh_luong_g": _grams(f["TenMon"]), "calo": round(float(f["Calo"]))}
 
@@ -470,26 +579,38 @@ def today_training(user_id):
     return TrainingSession.query.filter_by(user_id=user_id, day=date.today()).order_by(TrainingSession.id.desc()).first()
 
 
-def parse_training_exercises(ts):
-    """Trích xuất danh sách bài tập từ TrainingSession.plan_data (nếu có)."""
+def parse_training_exercises(ts, day_idx=None):
+    """Trích xuất danh sách bài tập từ TrainingSession.plan_data (hỗ trợ cả lịch 7 ngày week_days)."""
     if not ts or not ts.plan_data:
         return []
     try:
         data = json.loads(ts.plan_data)
     except (ValueError, TypeError):
         return []
-    items = data.get("main_exercises") or []
+    items = []
+    if isinstance(data.get("week_days"), list) and data["week_days"]:
+        idx = day_idx if day_idx is not None else (ts.day.weekday() if ts.day else date.today().weekday())
+        day_obj = next((d for d in data["week_days"] if d.get("day_index") == idx), None) or data["week_days"][idx % len(data["week_days"])]
+        items = day_obj.get("exercises") or []
+    if not items:
+        items = data.get("main_exercises") or []
     if not items and data.get("sessions"):
         items = data["sessions"][0].get("exercises") or []
+    completed_set = set(data.get("completed") or [])
     out = []
-    for ex in items[:6]:
+    for i, ex in enumerate(items[:6]):
         sets = ex.get("sets", "")
         reps = ex.get("reps") or ex.get("duration") or ""
-        sets_str = f"{sets} hiệp × {reps}".strip(" ×") if sets or reps else ""
+        sets_str = f"{sets} hiệp × {reps}".strip(" ×") if (reps and "×" not in str(sets)) else str(sets or reps)
+        ex_key = ex.get("key") or f"d{ts.day.weekday() if ts.day else 0}_e{i}"
         out.append({
+            "key": ex_key,
             "name": ex.get("name", "Bài tập"),
             "sets": sets_str,
-            "caution": ex.get("caution") or ex.get("focus") or "Giữ nhịp thở đều, kiểm soát chuyển động.",
+            "caution": ex.get("caution") or ex.get("cue") or ex.get("focus") or "Giữ nhịp thở đều, kiểm soát chuyển động.",
+            "alt_name": ex.get("alt_name") or "Glute Bridge / Cat-Cow nhẹ khớp",
+            "alt_sets": ex.get("alt_sets") or "3×12-15",
+            "done": bool(ex.get("done") or ex_key in completed_set),
         })
     return out
 
@@ -550,138 +671,253 @@ def calculate_physical_indices(user_id):
     }
 
 
+WEEKDAY_FULL = ("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật")
+WEEKDAY_SHORT = ("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+
+def _load_exercise_catalog():
+    cat_path = Path(current_app.root_path) / "data" / "exercise_catalog.json"
+    if not cat_path.is_file():
+        return [], []
+    try:
+        cat = json.loads(cat_path.read_text(encoding="utf-8"))
+        return cat.get("gym_strength", []), cat.get("home_bodyweight_cardio_mobility", [])
+    except (OSError, ValueError):
+        return [], []
+
+
+def build_7day_workout_plan(user, session_type="strength", focus_area=None, duration_minutes=45,
+                            equipment=None, location="gym", notes="", allow_ai=False, fresh=False):
+    """Xây dựng lịch tập 7 ngày (Thứ 2 -> Chủ Nhật) cá nhân hoá trực tiếp từ:
+    - Độ tuổi, Cân nặng, Chiều cao (BMI)
+    - Số đo 3 vòng Ngực - Eo - Mông (WHR, WHtR) & Giới tính (formula_parameter)
+    - Mục tiêu, Mức vận động, Chế độ ăn chay & Lưu ý bữa ăn/khớp.
+    Trả (plan_dict, meta).
+    """
+    import os
+    from ai_engine import body_metrics
+
+    prof = user.health_profile
+    body_stats = calculate_physical_indices(user.id)
+    last_body = body_stats.get("last")
+    age = (prof.age if prof and prof.age else 28)
+    weight = (last_body.weight_kg if last_body and last_body.weight_kg else (prof.weight_kg if prof else 55.0))
+    height = (last_body.height_cm if last_body and last_body.height_cm else (prof.height_cm if prof else 160.0))
+    sex_param = "male" if (prof and prof.formula_parameter == "plus_5") else ("female" if (prof and prof.formula_parameter == "minus_161") else None)
+    goal = (prof.fitness_goal if prof and prof.fitness_goal else "giam_can")
+    activity = (prof.activity_level if prof and prof.activity_level else "vua")
+    veg = False
+    if prof and prof.dietary_preferences:
+        try:
+            veg = "vegetarian" in json.loads(prof.dietary_preferences)
+        except (TypeError, ValueError):
+            veg = False
+
+    bmi_val = round(weight / ((height / 100.0) ** 2), 1) if (weight and height) else None
+    whr_val = body_stats.get("whr")
+    whtr_val = body_stats.get("whtr")
+    high_waist = bool((whtr_val and whtr_val >= 0.5) or (whr_val and sex_param == "female" and whr_val >= 0.85) or (whr_val and sex_param == "male" and whr_val >= 0.90))
+    protect_joints = bool(age >= 45 or (bmi_val and bmi_val >= 27.5) or (notes and any(k in notes.lower() for k in ("gối", "lưng", "vai", "khớp", "cổ tay"))))
+
+    gym_pool, home_pool = _load_exercise_catalog()
+    is_gym = (location or "gym").lower() in ("gym", "phòng tập", "phong tap")
+    all_ex = (gym_pool + home_pool) if is_gym else (home_pool + gym_pool)
+    safe_alts = [e for e in home_pool if e.get("knee_friendly") and e.get("back_friendly")]
+
+    # Lựa chọn khung lịch 7 ngày theo Giới tính + Số đo 3 vòng + Mục tiêu + Mức vận động
+    base_min = duration_minutes or (35 if activity == "nhe" else 50 if activity == "nhieu" else 45)
+    if age >= 50:
+        base_min = min(base_min, 40)
+
+    if high_waist or goal == "giam_can":
+        day_templates = [
+            ("lower_body", "strength", "Mông Đùi & Siết Eo Trọng Tâm", base_min),
+            ("full_body", "cardio", "Đốt Mỡ Zone 2 & Tim Mạch Nhẹ Khớp", max(30, base_min - 5)),
+            ("upper_body", "strength", "Lưng Vai Thon Gọn & Tư Thế", base_min - 5),
+            ("core", "mobility", "Phục Hồi Cột Sống & Giãn Cơ Sâu", 30),
+            ("lower_body", "strength", "Mông Căng Tròn & Bụng Dưới", base_min),
+            ("full_body", "cardio", "Toàn Thân Đốt Mỡ S-Line" if sex_param != "male" else "Toàn Thân Đốt Mỡ & Core", base_min + 5),
+            ("full_body", "mobility", "Nghỉ Ngơi Chủ Động & Đi Bộ Nhẹ", 25),
+        ]
+    elif goal == "tang_co":
+        day_templates = [
+            ("lower_body" if sex_param != "male" else "upper_body", "strength",
+             "Thân Dưới Sức Mạnh (Mông - Đùi)" if sex_param != "male" else "Thân Trên Đẩy - Kéo (Ngực - Lưng)", base_min + 5),
+            ("upper_body" if sex_param != "male" else "lower_body", "strength",
+             "Lưng Vai Săn Chắc & Core" if sex_param != "male" else "Chân - Đùi Sau & Core", base_min),
+            ("full_body", "mobility", "Giãn Cơ Linh Hoạt & Phục Hồi Khớp", 30),
+            ("lower_body", "strength", "Cô Lập Cơ Mông & Đùi Sau", base_min + 5),
+            ("upper_body", "strength", "Thân Trên Săn Chắc & Tay Vai", base_min),
+            ("core", "strength", "Ổn Định Core & Thể Lực Chung", max(35, base_min - 5)),
+            ("full_body", "mobility", "Nghỉ Phục Hồi Cơ & Hít Thở Sâu", 25),
+        ]
+    else:
+        day_templates = [
+            ("lower_body", "strength", "Thân Dưới Cân Bằng & Vòng 3", base_min),
+            ("upper_body", "strength", "Mở Vai Lưng Thẳng & Core", max(35, base_min - 5)),
+            ("core", "mobility", "Giãn Cơ Pilates & Linh Hoạt Hông", 35),
+            ("full_body", "cardio", "Tim Mạch Bền Bỉ Zone 2", max(30, base_min - 5)),
+            ("lower_body", "strength", "Săn Chắc Đùi - Eo - Hông", base_min),
+            ("upper_body", "strength", "Toàn Thân Linh Hoạt & Core", base_min),
+            ("full_body", "mobility", "Thư Giãn Phục Hồi Cuối Tuần", 25),
+        ]
+
+    if activity == "nhe":
+        # Giảm tải ngày Thứ 3 và Thứ 6 thành phục hồi nhẹ cho người mới / ít buổi
+        day_templates[1] = ("core", "mobility", "Vận Động Nhẹ & Giãn Cơ Văn Phòng", 25)
+        day_templates[5] = ("full_body", "cardio", "Đi Bộ Nhịp Đều Đốt Năng Lượng", 30)
+
+    def _pick_day_exercises(d_idx, f_area, s_type):
+        candidates = [
+            e for e in all_ex
+            if e.get("type") == s_type and (e.get("focus") == f_area or f_area == "full_body")
+            and (not protect_joints or (e.get("knee_friendly", True) and e.get("back_friendly", True)))
+        ]
+        if len(candidates) < 3:
+            candidates = [e for e in all_ex if e.get("type") == s_type] + [e for e in all_ex if e.get("focus") == f_area]
+        if not candidates:
+            candidates = list(all_ex)
+        # Xoay danh sách theo ngày để 7 ngày đa dạng không lặp y hệt nhau
+        rot = (d_idx * 2 + (user.id or 0)) % max(1, len(candidates))
+        ordered = candidates[rot:] + candidates[:rot]
+        seen, picked = set(), []
+        for ex in ordered:
+            if ex["name"] in seen:
+                continue
+            seen.add(ex["name"])
+            alt = next((a for a in safe_alts if a["name"] != ex["name"] and a.get("focus") == ex.get("focus")), None) or (safe_alts[d_idx % len(safe_alts)] if safe_alts else ex)
+            caution = ex.get("caution") or ex.get("cue") or "Giữ nhịp thở đều."
+            if veg and s_type == "strength" and len(picked) == 0:
+                caution = f"{caution} • Bổ sung đạm thực vật sau tập."
+            picked.append({
+                "key": f"d{d_idx}_e{len(picked)}",
+                "name": ex["name"],
+                "sets": ex.get("sets", "3×12"),
+                "caution": caution,
+                "alt_name": alt["name"],
+                "alt_sets": alt.get("sets", "3×12-15"),
+                "done": False,
+            })
+            if len(picked) == 3:
+                break
+        return picked
+
+    week_days = []
+    for idx, (f_area, s_type, subtitle, mins) in enumerate(day_templates):
+        week_days.append({
+            "day_index": idx,
+            "short": WEEKDAY_SHORT[idx],
+            "label": WEEKDAY_FULL[idx],
+            "title": f"{WEEKDAY_FULL[idx]} • {subtitle} ({mins} phút)",
+            "subtitle": subtitle,
+            "session_type": s_type,
+            "focus_area": f_area,
+            "duration_minutes": mins,
+            "exercises": _pick_day_exercises(idx, f_area, s_type),
+        })
+
+    meta = {"model": "offline", "cached": False, "seconds": 0.0}
+    if allow_ai and getattr(user, "ai_consent", False) and (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip():
+        try:
+            from ai_engine import llm
+            t_hints = body_metrics.training_hints(
+                {"whtr": {"level": "tăng" if high_waist else "trong ngưỡng"}, "whr": None},
+                notes=notes or "",
+            )
+            age_band = "18-34" if age < 35 else "35-49" if age < 50 else "50+"
+            ai_res, ai_meta = llm.generate_weekly_workout(
+                {
+                    "age_band": age_band,
+                    "sex_label": sex_param or "unspecified",
+                    "goal": goal,
+                    "activity": activity,
+                    "bmi": bmi_val,
+                    "whr": whr_val,
+                    "whtr": whtr_val,
+                    "vegetarian": veg,
+                    "joints": t_hints.get("joints", []),
+                },
+                all_ex,
+                fresh=fresh,
+            )
+            for d_item in ai_res.get("days", []):
+                di = int(d_item.get("day_index", -1))
+                if 0 <= di < 7 and d_item.get("exercises"):
+                    target_day = week_days[di]
+                    if d_item.get("title"):
+                        target_day["title"] = str(d_item["title"])[:120]
+                    new_exs = []
+                    for ei, raw_ex in enumerate(d_item["exercises"][:4]):
+                        alt = safe_alts[(di + ei) % len(safe_alts)] if safe_alts else {"name": "Glute Bridge", "sets": "3×15"}
+                        new_exs.append({
+                            "key": f"d{di}_e{ei}",
+                            "name": str(raw_ex.get("name") or "Bài tập"),
+                            "sets": str(raw_ex.get("sets") or "3×12"),
+                            "caution": str(raw_ex.get("caution") or "Kiểm soát nhịp độ an toàn."),
+                            "alt_name": alt["name"],
+                            "alt_sets": alt.get("sets", "3×12-15"),
+                            "done": False,
+                        })
+                    if new_exs:
+                        target_day["exercises"] = new_exs
+            meta = ai_meta
+        except Exception as exc:  # noqa: BLE001
+            current_app.logger.warning("Gemini weekly workout lỗi, dùng lịch 7 ngày chuẩn: %s", exc)
+
+    today_idx = date.today().weekday()
+    today_plan = week_days[today_idx]
+    if focus_area:
+        matched_day = next((d for d in week_days if d["focus_area"] == focus_area), None)
+        if matched_day:
+            today_plan = matched_day
+
+    plan = {
+        "session_type": today_plan["session_type"] if not session_type else session_type,
+        "focus_area": focus_area or today_plan["focus_area"],
+        "duration_minutes": duration_minutes or today_plan["duration_minutes"],
+        "frequency_per_week": 3 if activity == "nhe" else 6 if activity == "nhieu" else 5,
+        "equipment": [e.strip() for e in (equipment or "").split(",") if e.strip()],
+        "location": location or "gym",
+        "notes": notes or "",
+        "warmup": {"name": "Khởi động khớp động & mở hông vai", "duration": "6-8 phút"},
+        "main_exercises": today_plan["exercises"],
+        "cooldown": {"name": "Giãn cơ tĩnh & điều hoà nhịp thở", "duration": "5 phút"},
+        "week_days": week_days,
+        "completed": [],
+        "personalization_summary": {
+            "age": age,
+            "sex": sex_param,
+            "bmi": bmi_val,
+            "whr": whr_val,
+            "whtr": whtr_val,
+            "high_waist_focus": high_waist,
+            "joint_protected": protect_joints,
+            "vegetarian": veg,
+        },
+    }
+    return plan, meta
+
+
 def generate_training_plan(user_id, session_type="strength", focus_area=None,
                            duration_minutes=None, equipment=None, location=None,
                            notes=None, allow_ai=True):
-    """Tao ke hoach tap le doi cho tung hoc vien.
-
-    Luon luu phien ban moi, khong xoa luist cu.
-    Kiem tra ai_consent truoc khi goi AI.
-    Co fallback tao ke hoach offline neu can.
-
-    Returns: (plan_dict, meta) where meta includes model, cached, seconds
-    """
-    from models import User
-    from datetime import date, timedelta
-    from sqlalchemy import func
-
+    """Tạo kế hoạch tập luyện cá nhân hoá 7 ngày độc lập thực đơn (kiểm tra ai_consent, có fallback offline)."""
     user = db.session.get(User, user_id)
     if not user:
         return {}, {"error": "User not found"}
-
-    # Kiem tra ai_consent - neu khong co consent, bat buoc dung offline
     if not getattr(user, "ai_consent", False):
         allow_ai = False
-        current_app.logger.info(
-            f"Member {user_id} has ai_consent=False, using offline training plan"
-        )
-
-    # Lay du lieu the tu tu bang ghi mo dai nhat
-    from services import calculate_physical_indices
-    body_stats = calculate_physical_indices(user_id)
-
-    # Xay dung thong tin co ban cho ke hoach
-    today = date.today()
-
-    # Neu allow_AI va co du lieu, cố gắng tao ke hoach AI
-    if allow_ai:
-        try:
-            from ai_engine import llm, rag
-            from ai_engine.dietary import normalize_preferences
-            import json
-
-            # Lay ho so dinh duong
-            prof = user.health_profile
-            dietary_prefs = []
-            if prof and prof.dietary_preferences:
-                try:
-                    dietary_prefs = normalize_preferences(json.loads(prof.dietary_preferences))
-                except (ValueError, TypeError):
-                    dietary_prefs = ()
-
-            # Lay catalog mon an cho context (chi dung cho tham khao)
-            ctx, allowed_food_names = rag.get_prompt_catalog()
-
-            # Tao prompt gioi han - chi gui aggregate info, khong gui user_id/name
-            stats = None
-            from services import nutrition_stats
-            if prof and prof.formula_parameter and prof.bmr:
-                stats = nutrition_stats(
-                    age=prof.age,
-                    weight=prof.weight_kg,
-                    height=prof.height_cm,
-                    activity=prof.activity_level or "vua",
-                    goal=prof.fitness_goal or "giam_can",
-                    formula_parameter=prof.formula_parameter,
-                )
-
-            if stats:
-                # Giới hạn payload: chỉ gửi calories/macro, khong gui danh tinh
-                prompt_context = f"""
-Bạn là trợ lý kế hoạch tập luyện cho VitaFlow.
-Hãy tạo một lịch tập luyện an toàn cho người dùng có mục tiêu: {prof.fitness_goal if prof else 'giam_can'}.
-Thông số: {stats['calo_muc_tieu']} kcal/day, Protein {stats['macro']['protein_g']}g, Carb {stats['macro']['carb_g']}g, Fat {stats['macro']['fat_g']}g.
-Chỉ số cơ thể: WHR={body_stats.get('whr')}, WHtR={body_stats.get('whtr')}.
-Danh mục món ăn (chọn từ danh mục này): {', '.join(allowed_food_names) if allowed_food_names else 'Không có limitation'}.
-
-QUY TẮC:
-1. Tạo lịch tập có {session_type} (lực strengthened/cardio/mobility)
-2. Tập {focus_area or 'toàn thân'} trong {duration_minutes or 60} phút
-3. Sử dụng dụng cụ: {equipment or 'không bắt buộc'}
-4. Địa điểm: {location or 'cơ sở tập'}
-5. Lưu ý chấn thương/bệnh lý: {notes or 'Không có'}
-6. Trả về JSON hợp lệ chỉ gồm: session_type, focus_area, duration_minutes,
-   equipment (list), location, notes, suggested_frequency (số buổi/tuần),
-   calorie_burn_estimate, warmup, main_exercises (list), cooldown
-7. Không bao gồm thông tin định danh (tên, email, user_id).
-8. Đây là gợi ý tham khảo, không thay thế tư vấn y tế.
-"""
-
-                try:
-                    # Chỉ gọi model với payload tối thiểu
-                    menu, meta = llm.generate_menu(
-                        stats, ctx, dietary_prefs,
-                        allowed_food_names=allowed_food_names,
-                        fresh=True,
-                        return_meta=True,
-                    )
-                    # Trích xuất training plan từ kết quả hoặc tạo cơ bản
-                    plan = _build_training_plan_from_stats(
-                        stats,
-                        session_type,
-                        focus_area,
-                        duration_minutes,
-                        equipment,
-                        location,
-                        notes,
-                        menu,
-                    )
-                    return plan, meta
-                except Exception as e:
-                    current_app.logger.warning(f"AI training plan lỗi: {e}, fallback offline")
-                    allow_ai = False
-            else:
-                current_app.logger.info(
-                    f"Thiếu stats cho training plan user {user_id}, offline"
-                )
-                allow_ai = False
-
-        except Exception as e:
-            current_app.logger.error(f"Lỗi tạo training plan AI: {e}")
-            allow_ai = False
-
-    # Fallback: tạo kế hoạch offline cơ bản (tránh circular import: gọi trực tiếp)
-    # Mapping từ tham số generate_training_plan sang signature _build_offline_training_plan
-    freq_map = {"strength": 3, "cardio": 3, "mobility": 4}
-    sessions_per_week = freq_map.get(session_type, 3)
-    goal = (user.health_profile.fitness_goal if user.health_profile else "can_bang") or "can_bang"
-    plan = _build_offline_training_plan(
-        goal=goal,
-        sessions_per_week=sessions_per_week,
-        session_minutes=duration_minutes or 45,
-        seed=user_id,
+    return build_7day_workout_plan(
+        user=user,
+        session_type=session_type or "strength",
+        focus_area=focus_area,
+        duration_minutes=duration_minutes or 45,
+        equipment=equipment,
+        location=location or "gym",
+        notes=notes or "",
+        allow_ai=allow_ai,
+        fresh=True,
     )
-    return plan, {"model": "offline", "cached": False, "seconds": 0.0}
 
 
 def _build_training_plan_from_stats(stats, session_type, focus_area, duration_minutes,
@@ -870,6 +1106,374 @@ def _build_offline_training_plan(goal="can_bang", sessions_per_week=3, session_m
         "sessions": sessions,
         "generated_by": "offline_fallback",
     }
+
+
+def ai_coach_context(user):
+    """Dựng đầy đủ dữ liệu hiển thị cho màn AI Coach Cá Nhân (dùng chung cho Member, Coach, Manager)."""
+    from ai_engine import body_metrics
+    from ai_engine.dietary import DIETARY_OPTIONS, normalize_preferences
+
+    prof = user.health_profile
+    last_body = body_summary(user.id)["last"]
+    if not prof:
+        prof = HealthProfile(
+            age=26,
+            height_cm=(last_body.height_cm if last_body and last_body.height_cm else 160.0),
+            weight_kg=(last_body.weight_kg if last_body and last_body.weight_kg else 54.0),
+            activity_level="vua",
+            fitness_goal="giam_can",
+            formula_parameter="minus_161",
+            food_notes="",
+        )
+    sex_param = "male" if prof.formula_parameter == "plus_5" else ("female" if prof.formula_parameter == "minus_161" else None)
+    body_map = {}
+    if last_body:
+        body_map = {
+            "weight_kg": last_body.weight_kg,
+            "height_cm": last_body.height_cm or prof.height_cm,
+            "bust_cm": last_body.bust_cm,
+            "waist_cm": last_body.waist_cm,
+            "hip_cm": last_body.hip_cm,
+            "body_fat": last_body.body_fat,
+            "source": last_body.source,
+        }
+    elif prof.weight_kg and prof.height_cm:
+        body_map = {"weight_kg": prof.weight_kg, "height_cm": prof.height_cm, "source": "manual"}
+
+    bm_summary = body_metrics.summarize(body_map, sex_param=sex_param) if body_map else {
+        "bmi": None, "whr": None, "whtr": None, "composition": None, "measurements": {}
+    }
+    stats = None
+    if prof.formula_parameter and prof.bmr:
+        stats = {
+            "bmr": prof.bmr,
+            "tdee": prof.tdee,
+            "calo_muc_tieu": prof.target_calories,
+            "macro": {"protein_g": prof.protein_g, "carb_g": prof.carb_g, "fat_g": prof.fat_g},
+        }
+    try:
+        dietary_prefs = normalize_preferences(json.loads(prof.dietary_preferences or "[]"))
+    except (ValueError, TypeError):
+        dietary_prefs = ()
+
+    ts = today_training(user.id)
+    plan_json = {}
+    if ts and ts.plan_data:
+        try:
+            plan_json = json.loads(ts.plan_data)
+        except (ValueError, TypeError):
+            plan_json = {}
+    week_days = plan_json.get("week_days")
+    if not week_days or len(week_days) != 7:
+        default_plan, _ = build_7day_workout_plan(user, allow_ai=False)
+        week_days = default_plan["week_days"]
+    completed_set = set(plan_json.get("completed") or [])
+    for d in week_days:
+        for ex in d.get("exercises", []):
+            ex["done"] = bool(ex.get("done") or ex.get("key") in completed_set)
+
+    today_idx = date.today().weekday()
+    exercises = week_days[today_idx]["exercises"]
+    menu_row = today_menu(user.id)
+    menu = json.loads(menu_row.menu_data) if menu_row and menu_row.menu_data else None
+    logs = {l.meal_key: l for l in MealLog.query.filter_by(user_id=user.id, day=date.today()).all()}
+    t_hints = body_metrics.training_hints(bm_summary, notes=ts.notes if ts else "")
+    n_hints = body_metrics.nutrition_hints(bm_summary, goal=(prof.fitness_goal or "giam_can"))
+
+    return {
+        "prof": prof,
+        "sex_choice": "male" if prof.formula_parameter == "plus_5" else "female",
+        "stats": stats,
+        "last_body": last_body,
+        "bm_summary": bm_summary,
+        "dietary_preferences": dietary_prefs,
+        "dietary_options": DIETARY_OPTIONS,
+        "is_vegetarian": "vegetarian" in dietary_prefs,
+        "food_notes": prof.food_notes or "",
+        "ts": ts,
+        "week_days": week_days,
+        "today_idx": today_idx,
+        "exercises": exercises,
+        "menu_row": menu_row,
+        "menu": menu,
+        "logs": logs,
+        "training_hints": t_hints,
+        "nutrition_hints": n_hints,
+        "body_disclaimer": body_metrics.DISCLAIMER,
+        "water": water_today(user.id),
+        "goal": current_app.config["WATER_GOAL_ML"],
+        "ai_consent": bool(user.ai_consent),
+    }
+
+
+def run_personal_ai_coach(user, form_data):
+    """Xử lý form 4 hàng chuẩn của AI Coach:
+    Hàng 1: age, weight, height
+    Hàng 2: bust_cm, waist_cm, hip_cm (+ source)
+    Hàng 3: sex (female/male -> Mifflin-St Jeor + WHO WHR) + goal + activity
+    Hàng 4: vegetarian + food_notes (dị ứng / kiêng / sở thích)
+    Cập nhật đồng bộ HealthProfile + BodyRecord + Thực đơn 3 bữa + Lịch tập 7 ngày.
+    Trả (ok, message_or_error).
+    """
+    import time as _time
+    from ai_engine import body_metrics
+    from ai_engine.dietary import normalize_preferences
+    from utils import float_or, int_or
+
+    age = int_or(form_data.get("age"))
+    weight = float_or(form_data.get("weight") or form_data.get("weight_kg"))
+    height = float_or(form_data.get("height") or form_data.get("height_cm"))
+    if not (age and 18 <= age <= 100 and weight and 25 <= weight <= 300 and height and 100 <= height <= 250):
+        return False, "Vui lòng kiểm tra Độ tuổi (18–100), Cân nặng (25–300 kg) và Chiều cao (100–250 cm)."
+
+    sex_raw = (form_data.get("sex") or "").strip().lower()
+    f_param = form_data.get("formula_parameter")
+    if sex_raw in ("male", "nam", "plus_5"):
+        formula_parameter = "plus_5"
+    elif sex_raw in ("female", "nu", "nữ", "minus_161"):
+        formula_parameter = "minus_161"
+    elif f_param in ("plus_5", "minus_161"):
+        formula_parameter = f_param
+    else:
+        formula_parameter = "minus_161"
+
+    goal_map = {"cut": "giam_can", "bulk": "tang_co", "keep": "can_bang"}
+    act_map = {"light": "nhe", "mod": "vua", "high": "nhieu"}
+    goal = goal_map.get(form_data.get("goal"), form_data.get("goal") or "giam_can")
+    if goal not in ("giam_can", "tang_co", "can_bang"):
+        goal = "giam_can"
+    activity = act_map.get(form_data.get("activity"), form_data.get("activity") or "vua")
+    if activity not in ("nhe", "vua", "nhieu"):
+        activity = "vua"
+
+    veg_checked = form_data.get("vegetarian") in ("1", "on", "true") or ("vegetarian" in form_data.getlist("dietary"))
+    dietary_prefs = normalize_preferences(["vegetarian"] if veg_checked else [])
+    food_notes = (form_data.get("food_notes") or "").strip()[:600]
+
+    # Toggles consent nếu có gửi từ form
+    if form_data.get("has_consent_toggles") == "1":
+        new_ai = form_data.get("ai_consent") in ("1", "on", "true")
+        if user.ai_consent and not new_ai:
+            from ai_engine.llm import clear_cache
+            clear_cache()
+        user.ai_consent = new_ai
+        if user.role == "member" and "coach_share_present" in form_data:
+            user.coach_share_consent = form_data.get("coach_share_consent") in ("1", "on", "true")
+
+    # Lưu BodyRecord với cân nặng, chiều cao và số đo 3 vòng
+    source = (form_data.get("source") or "manual").strip().lower()
+    if source not in ("manual", "device"):
+        source = "manual"
+    m_payload = {
+        "weight_kg": weight,
+        "height_cm": height,
+        "bust_cm": form_data.get("bust_cm"),
+        "waist_cm": form_data.get("waist_cm"),
+        "hip_cm": form_data.get("hip_cm"),
+        "source": source,
+    }
+    if source == "device" and form_data.get("body_fat"):
+        m_payload["body_fat"] = form_data.get("body_fat")
+    clean_m, m_errors = body_metrics.validate_measurements(m_payload)
+    if m_errors:
+        return False, next(iter(m_errors.values()))
+
+    sex_p = "male" if formula_parameter == "plus_5" else "female"
+    whr_res = body_metrics.whr(clean_m.get("waist_cm"), clean_m.get("hip_cm"), sex_p)
+    whtr_res = body_metrics.whtr(clean_m.get("waist_cm"), height)
+    comp_res = body_metrics.composition(clean_m["weight_kg"], height, clean_m.get("body_fat"), source)
+    db.session.add(BodyRecord(
+        user_id=user.id,
+        day=date.today(),
+        weight_kg=clean_m["weight_kg"],
+        height_cm=height,
+        bust_cm=clean_m.get("bust_cm"),
+        waist_cm=clean_m.get("waist_cm"),
+        hip_cm=clean_m.get("hip_cm"),
+        body_fat=clean_m.get("body_fat"),
+        body_fat_source="device" if comp_res else None,
+        lbm_kg=comp_res["value"]["lbm_kg"] if comp_res else None,
+        whr=whr_res["value"] if whr_res else None,
+        whtr=whtr_res["value"] if whtr_res else None,
+        source=source,
+        measured_at=clean_m["measured_at"],
+        note="Cập nhật từ AI Coach",
+    ))
+
+    # Tính toán dinh dưỡng theo chuẩn Mifflin-St Jeor
+    try:
+        stats = nutrition_stats(age, weight, height, activity, goal, formula_parameter)
+    except ValueError as exc:
+        return False, str(exc)
+
+    prof = user.health_profile or HealthProfile(user_id=user.id)
+    prof.age, prof.weight_kg, prof.height_cm = age, weight, height
+    prof.activity_level, prof.fitness_goal = activity, goal
+    prof.formula_parameter = formula_parameter
+    prof.dietary_preferences = json.dumps(dietary_prefs)
+    prof.food_notes = food_notes
+    if stats:
+        prof.bmr, prof.tdee, prof.target_calories = stats["bmr"], stats["tdee"], stats["calo_muc_tieu"]
+        prof.protein_g, prof.carb_g, prof.fat_g = (stats["macro"][k] for k in ("protein_g", "carb_g", "fat_g"))
+    if whr_res:
+        prof.last_whr_calculation = str(whr_res["value"])
+    if whtr_res:
+        prof.last_whtr_calculation = str(whtr_res["value"])
+    db.session.add(prof)
+    db.session.flush()
+
+    # Sinh Thực đơn 3 bữa (có lọc ăn chay + dị ứng/kiêng + ưu tiên sở thích)
+    seed = f"{user.id}-{date.today()}-{_time.time()}"
+    menu, meta_m = generate_menu(
+        stats, dietary_prefs, seed=seed, fresh=True,
+        allow_ai=bool(user.ai_consent), food_notes=food_notes,
+    )
+    prev_menu = today_menu(user.id)
+    next_mver = (prev_menu.version + 1) if prev_menu else 1
+    total_calo = stats["calo_muc_tieu"] if stats else sum(it["calo"] for ml in menu.values() for it in ml)
+    db.session.add(MenuHistory(
+        user_id=user.id,
+        day=date.today(),
+        title=f"Thực đơn cá nhân {date.today():%d/%m/%Y} (v{next_mver})",
+        total_calo=round(total_calo),
+        menu_data=json.dumps(menu, ensure_ascii=False),
+        source="offline" if meta_m.get("model") == "offline" else "ai",
+        version=next_mver,
+        parent_menu_id=prev_menu.id if prev_menu else None,
+    ))
+
+    # Sinh Lịch tập 7 ngày trong tuần đồng bộ sang cả các ngày T2..CN
+    plan, meta_t = build_7day_workout_plan(
+        user=user,
+        location="gym",
+        notes=form_data.get("joint_notes") or "",
+        allow_ai=bool(user.ai_consent),
+        fresh=True,
+    )
+    today = date.today()
+    monday = today - timedelta(days=today.weekday())
+    t_source = "offline" if meta_t.get("model") == "offline" else "ai"
+    for d_item in plan["week_days"]:
+        d_date = monday + timedelta(days=d_item["day_index"])
+        prev_ts = TrainingSession.query.filter_by(user_id=user.id, day=d_date).order_by(TrainingSession.id.desc()).first()
+        n_ver = (prev_ts.version + 1) if prev_ts else 1
+        day_payload = dict(plan)
+        day_payload["main_exercises"] = d_item["exercises"]
+        db.session.add(TrainingSession(
+            user_id=user.id,
+            day=d_date,
+            session_type=d_item["session_type"],
+            focus_area=d_item["focus_area"],
+            duration_minutes=d_item["duration_minutes"],
+            location="gym",
+            notes=form_data.get("joint_notes") or None,
+            plan_data=json.dumps(day_payload, ensure_ascii=False),
+            source=t_source,
+            version=n_ver,
+            is_template=bool(form_data.get("save_as_template") == "1"),
+        ))
+
+    db.session.commit()
+    return True, "Đã phân tích chỉ số & cập nhật Thực đơn 3 bữa + Lịch tập 7 ngày phù hợp!"
+
+
+def toggle_exercise_done(user, ex_key):
+    ts = today_training(user.id)
+    if not ts:
+        plan, _ = build_7day_workout_plan(user, allow_ai=False)
+        ts = TrainingSession(user_id=user.id, day=date.today(), session_type="strength",
+                             duration_minutes=45, plan_data=json.dumps(plan, ensure_ascii=False), source="offline", version=1)
+        db.session.add(ts)
+    try:
+        data = json.loads(ts.plan_data or "{}")
+    except (ValueError, TypeError):
+        data = {}
+    completed = set(data.get("completed") or [])
+    if ex_key in completed:
+        completed.remove(ex_key)
+        state = False
+    else:
+        completed.add(ex_key)
+        state = True
+    data["completed"] = sorted(completed)
+    ts.plan_data = json.dumps(data, ensure_ascii=False)
+    db.session.commit()
+    return state, len(completed)
+
+
+def swap_exercise_joint_safe(user, ex_key):
+    ts = today_training(user.id)
+    if not ts:
+        plan, _ = build_7day_workout_plan(user, allow_ai=False)
+        ts = TrainingSession(user_id=user.id, day=date.today(), session_type="strength",
+                             duration_minutes=45, plan_data=json.dumps(plan, ensure_ascii=False), source="offline", version=1)
+        db.session.add(ts)
+    try:
+        data = json.loads(ts.plan_data or "{}")
+    except (ValueError, TypeError):
+        data = {}
+    swapped_to = None
+    for d in data.get("week_days", []):
+        for ex in d.get("exercises", []):
+            if ex.get("key") == ex_key:
+                old_name, old_sets = ex.get("name"), ex.get("sets")
+                ex["name"] = ex.get("alt_name") or "Glute Bridge nhẹ khớp"
+                ex["sets"] = ex.get("alt_sets") or "3×15"
+                ex["alt_name"], ex["alt_sets"] = old_name, old_sets
+                ex["caution"] = "Biến thể giảm áp lực khớp — chuyển động chậm, kiểm soát nhịp thở."
+                swapped_to = ex
+    for ex in data.get("main_exercises", []):
+        if ex.get("key") == ex_key and swapped_to:
+            ex.update(swapped_to)
+    ts.plan_data = json.dumps(data, ensure_ascii=False)
+    db.session.commit()
+    return swapped_to
+
+
+def ai_coach_quick_adjust(user, raw_msg):
+    """Phản hồi & điều chỉnh nhanh với AI Coach (hỗ trợ cả mỏi khớp, ngày đèn đỏ, đổi món ăn)."""
+    msg = (raw_msg or "").strip()[:300]
+    if not msg:
+        return "Hãy nhập tình trạng hôm nay (ví dụ: mỏi gối, đau lưng, muốn giảm tinh bột bữa tối...)."
+    low = msg.lower()
+    ts = today_training(user.id)
+    if any(k in low for k in ("gối", "lưng", "vai", "cổ tay", "cổ chân", "đau", "mỏi")):
+        if not ts:
+            plan, _ = build_7day_workout_plan(user, notes=msg, allow_ai=False)
+            ts = TrainingSession(user_id=user.id, day=date.today(), session_type="mobility",
+                                 duration_minutes=35, notes=msg, plan_data=json.dumps(plan, ensure_ascii=False), source="offline", version=1)
+            db.session.add(ts)
+        else:
+            ts.notes = ((ts.notes or "") + f" | {msg}").strip(" |")[:400]
+            try:
+                data = json.loads(ts.plan_data or "{}")
+            except (ValueError, TypeError):
+                data = {}
+            today_idx = date.today().weekday()
+            for d in data.get("week_days", []):
+                if d.get("day_index") == today_idx:
+                    for ex in d.get("exercises", []):
+                        if ex.get("alt_name"):
+                            ex["name"], ex["sets"] = ex["alt_name"], ex.get("alt_sets", "3×15")
+                            ex["caution"] = "Đã tự động chuyển sang biến thể bảo vệ khớp theo phản hồi của bạn."
+            ts.plan_data = json.dumps(data, ensure_ascii=False)
+        db.session.commit()
+        return f"Đã ghi nhận «{msg}»: AI Coach đã chuyển các bài hôm nay sang biến thể giảm tải khớp và hạ nhịp độ an toàn cho bạn!"
+
+    if any(k in low for k in ("đèn đỏ", "kinh nguyệt", "đau bụng", "mệt", "thiếu ngủ")):
+        if user.role == "member":
+            user.period_mode = True
+            db.session.commit()
+        return "AI Coach đã ưu tiên chế độ Phục hồi nhẹ (Cat-Cow, Giãn hông ấm & hít thở sâu 20 phút) và gợi ý uống nước ấm, bổ sung thực phẩm giàu sắt hôm nay nhé!"
+
+    if any(k in low for k in ("ăn", "món", "bữa", "calo", "tinh bột", "chay", "dị ứng", "kiêng")):
+        prof = user.health_profile
+        if prof and any(k in low for k in ("dị ứng", "kiêng", "không ăn", "thích")):
+            prof.food_notes = ((prof.food_notes or "") + (", " if prof.food_notes else "") + msg)[:600]
+            db.session.commit()
+        return f"AI Coach đã lưu lưu ý dinh dưỡng «{msg}» vào hồ sơ bữa ăn của bạn. Bạn có thể bấm «Đổi món» hoặc «Phân tích & Tạo lại» để cập nhật mâm cơm ngay!"
+
+    return f"AI Coach đã ghi nhận «{msg}». Hãy giữ nhịp thở đều, uống đủ nước ({water_today(user.id)}ml hôm nay) và bấm tick từng bài khi hoàn thành nhé!"
 
 
 # ------------------------------------------------------------------ QR & token

@@ -223,12 +223,15 @@ class ProgressPhoto(db.Model):
 class Post(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), index=True, nullable=False)
-    kind = db.Column(db.String(10), default="general")  # checkin|meal|general|invite|notice|event|praise
+    kind = db.Column(db.String(10), default="general")  # checkin|meal|general|invite|notice|event|praise|promo|tip
     body = db.Column(db.Text)
     image_url = db.Column(db.String(300))
     shift_id = db.Column(db.Integer, db.ForeignKey("shift.id"))
     event_title = db.Column(db.String(160))
     event_date = db.Column(db.String(80))
+    pinned = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    cta_label = db.Column(db.String(80))
+    cta_url = db.Column(db.String(200))
     created_at = db.Column(db.DateTime, default=datetime.now, index=True)
     user = db.relationship("User")
     shift = db.relationship("Shift")
@@ -290,6 +293,7 @@ class HealthProfile(db.Model):
     fat_g = db.Column(db.Integer)
     formula_parameter = db.Column(db.String(12))
     dietary_preferences = db.Column(db.String(200), nullable=False, default="[]", server_default="[]")
+    food_notes = db.Column(db.String(600), default="", server_default="")
     last_whr_calculation = db.Column(db.String(20))
     last_whtr_calculation = db.Column(db.String(20))
     user = db.relationship("User", backref=db.backref("health_profile", uselist=False))
@@ -401,6 +405,7 @@ class TrainingSession(db.Model):
     plan_data = db.Column(db.Text, nullable=True)            # JSON bai tap chi tiet
     source = db.Column(db.String(12), default="offline")     # ai | offline
     version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    is_template = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     coach_feedback = db.Column(db.String(500), nullable=True)
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
@@ -439,3 +444,23 @@ class ReceptionRequest(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now)
     user = db.relationship("User")
     branch = db.relationship("Branch")
+
+
+class CoachShiftRequest(db.Model):
+    """Đơn xin nghỉ / đổi ca dạy của Coach gửi lên Quản lý."""
+    id = db.Column(db.Integer, primary_key=True)
+    coach_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    shift_id = db.Column(db.Integer, db.ForeignKey("shift.id"), nullable=False, index=True)
+    day = db.Column(db.Date, default=date.today, nullable=False, index=True)
+    req_type = db.Column(db.String(12), default="leave", nullable=False)  # leave | swap
+    substitute_coach_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    reason = db.Column(db.String(300))
+    status = db.Column(db.String(12), default="pending", nullable=False, index=True)  # pending | approved | rejected
+    handled_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    manager_note = db.Column(db.String(300))
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+    coach = db.relationship("User", foreign_keys=[coach_id])
+    shift = db.relationship("Shift")
+    substitute_coach = db.relationship("User", foreign_keys=[substitute_coach_id])
+    handled_by = db.relationship("User", foreign_keys=[handled_by_id])

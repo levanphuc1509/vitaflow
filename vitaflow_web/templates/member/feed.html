@@ -107,11 +107,31 @@
           </div>
         </div>
 
-        {% if p.event_title %}
-        <div class="p-3.5 rounded-2xl bg-soft/60 border border-primary/20">
-          <div class="font-head font-extrabold text-base text-primary-dark">{{ p.event_title }}</div>
-          {% if p.event_date %}<div class="text-xs font-semibold text-muted mt-0.5">⏰ {{ p.event_date }}</div>{% endif %}
+        {% if p.pinned or p.kind in ('notice', 'promo', 'event') %}
+        <div class="flex flex-wrap items-center gap-1.5">
+          {% if p.pinned %}<span class="pill bg-[#b60051] text-white text-[10px]">📌 GHIM ĐẦU BẢNG TIN</span>{% endif %}
+          {% if p.kind == 'promo' %}<span class="pill bg-amber-100 text-amber-800 text-[10px]">🎁 ƯU ĐÃI • QUẢNG BÁ</span>
+          {% elif p.kind == 'notice' %}<span class="pill bg-emerald-100 text-emerald-800 text-[10px]">📢 THÔNG BÁO CHÍNH THỨC</span>
+          {% elif p.kind == 'event' %}<span class="pill bg-[#e9ddff] text-[#5516be] text-[10px]">🎉 SỰ KIỆN CLB</span>{% endif %}
         </div>
+        {% elif p.kind == 'tip' %}
+          <div><span class="pill bg-[#e9ddff] text-[#5516be] text-[10px]">💡 MẸO TẬP &amp; DINH DƯỠNG</span></div>
+        {% elif p.kind == 'praise' %}
+          <div><span class="pill bg-[#ffd9e4] text-[#b60051] text-[10px]">🏆 VINH DANH HỌC VIÊN</span></div>
+        {% endif %}
+
+        {% if p.event_title %}
+        <div class="p-3.5 rounded-2xl bg-gradient-to-r from-[#ffd9e4]/55 to-[#e9ddff]/55 border border-primary/20 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="font-head font-extrabold text-base text-primary-dark">{{ p.event_title }}</div>
+            {% if p.event_date %}<div class="text-xs font-semibold text-muted mt-0.5">⏰ {{ p.event_date }}</div>{% endif %}
+          </div>
+          {% if p.cta_url and p.cta_label %}
+            <a href="{{ p.cta_url }}" class="btn btn-primary btn-sm shrink-0">{{ p.cta_label }} →</a>
+          {% endif %}
+        </div>
+        {% elif p.cta_url and p.cta_label %}
+          <div><a href="{{ p.cta_url }}" class="btn btn-primary btn-sm">{{ p.cta_label }} →</a></div>
         {% endif %}
 
         {% if p.body %}<p class="text-sm leading-relaxed whitespace-pre-line text-ink">{{ p.body }}</p>{% endif %}

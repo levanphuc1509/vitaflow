@@ -13,11 +13,11 @@ from extensions import db
 from models import (ReceptionRequest, Report, TrainingSession, UserBlock, Booking, BodyRecord, Branch, Checkin,
                     FreezeRequest, HealthProfile, MealLog, MenuHistory,
                     Order, Plan, Post, PostComment, PostLike, ProgressPhoto, Shift, User, Voucher, WaterLog)
-from services import (RECEPTION_LABELS, community_posts, delete_user, effective_shift_capacity, MEAL_LABELS,
+from services import (RECEPTION_LABELS, ai_coach_context, community_posts, delete_user, effective_shift_capacity, MEAL_LABELS,
                       parse_training_exercises, RANK_ORDER, body_records, body_summary, contacts_for, current_shift,
                       can_chat, can_group, extend_subscription, generate_menu, generate_training_plan, groups_for,
                       member_token, notify, nutrition_stats, parse_shift_token, qr_svg, rank_info, ranked_members,
-                      register_checkin, shift_extra_slots, shifts_today, similar_food, sub_status, today_menu,
+                      register_checkin, run_personal_ai_coach, shift_extra_slots, shifts_today, similar_food, sub_status, today_menu,
                       today_training, transfer_code, water_today)
 from utils import float_or, int_or, is_mobile, member_required, render_template, save_image
 from throttle import clear, key_for, locked_for, register
@@ -439,6 +439,8 @@ def nutrition():
     last_body = body_summary(me.id)["last"]
     return render_template("member/nutrition.html", prof=prof, stats=stats, water=water_today(me.id),
                            dietary_preferences=dietary_preferences, dietary_options=DIETARY_OPTIONS,
+                           food_notes=(prof.food_notes or "") if prof else "",
+                           sex_choice="male" if (prof and prof.formula_parameter == "plus_5") else "female",
                            goal=current_app.config["WATER_GOAL_ML"], last_body=last_body,
                            body_disclaimer=body_metrics.DISCLAIMER, **_menu_ctx(me))
 
@@ -449,15 +451,24 @@ def nutrition_generate():
     f, me = request.form, current_user
     age, weight, height = int_or(f.get("age")), float_or(f.get("weight")), float_or(f.get("height"))
     activity, goal = f.get("activity", "vua"), f.get("goal", "giam_can")
+    sex_raw = (f.get("sex") or "").strip().lower()
     formula_parameter = f.get("formula_parameter") or None
+    if not formula_parameter and sex_raw in ("male", "nam"):
+        formula_parameter = "plus_5"
+    elif not formula_parameter and sex_raw in ("female", "nu", "nữ"):
+        formula_parameter = "minus_161"
     if formula_parameter == "skip":
         formula_parameter = None
     if formula_parameter not in (None, "plus_5", "minus_161"):
         return jsonify(ok=False, error="Tham số công thức không hợp lệ."), 400
     if f.get("notes", "").strip():
         return jsonify(ok=False, error="Vui lòng chọn giới hạn ăn uống từ danh sách; không nhận ghi chú tự do."), 400
+    food_notes = (f.get("food_notes") or "").strip()[:600]
+    raw_dietary = list(f.getlist("dietary"))
+    if f.get("vegetarian") in ("1", "on", "true") and "vegetarian" not in raw_dietary:
+        raw_dietary.append("vegetarian")
     try:
-        dietary_preferences = normalize_preferences(f.getlist("dietary"))
+        dietary_preferences = normalize_preferences(raw_dietary)
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
     if activity not in ("nhe", "vua", "nhieu") or goal not in ("giam_can", "tang_co", "can_bang"):
@@ -479,7 +490,7 @@ def nutrition_generate():
     try:
         seed = f"{me.id}-{date.today()}-{_time.time() if f.get('fresh') else ''}"
         menu, meta = generate_menu(stats, dietary_preferences, seed=seed, fresh=bool(f.get("fresh")),
-                                   allow_ai=bool(me.ai_consent))
+                                   allow_ai=bool(me.ai_consent), food_notes=food_notes)
     except Exception as exc:  # noqa: BLE001
         current_app.logger.exception("Lỗi tạo thực đơn")
         return jsonify(ok=False, error=getattr(exc, "user_message", "Không tạo được thực đơn lúc này, thử lại nhé.")), 502
@@ -493,6 +504,16 @@ def nutrition_generate():
     prof.activity_level, prof.fitness_goal = activity, goal
     prof.formula_parameter = formula_parameter
     prof.dietary_preferences = json.dumps(dietary_preferences)
+    if "food_notes" in f:
+        prof.food_notes = food_notes
+    if any(f.get(k) for k in ("bust_cm", "waist_cm", "hip_cm")) and weight:
+        clean_m, m_errs = body_metrics.validate_measurements({
+            "weight_kg": weight, "height_cm": height,
+            "bust_cm": f.get("bust_cm"), "waist_cm": f.get("waist_cm"), "hip_cm": f.get("hip_cm"),
+            "source": f.get("source") or "manual",
+        })
+        if not m_errs:
+            db.session.add(_body_record_from(clean_m, me))
     if stats:
         prof.bmr, prof.tdee, prof.target_calories = stats["bmr"], stats["tdee"], stats["calo_muc_tieu"]
         prof.protein_g, prof.carb_g, prof.fat_g = (stats["macro"][k] for k in ("protein_g", "carb_g", "fat_g"))
@@ -523,8 +544,13 @@ def nutrition_swap():
     menu = json.loads(row.menu_data)
     if not 0 <= idx < len(menu.get(meal, [])):
         return jsonify(ok=False, error="Món không tồn tại."), 400
+    prof = current_user.health_profile
+    try:
+        prefs = normalize_preferences(json.loads(prof.dietary_preferences or "[]")) if prof else ()
+    except (ValueError, TypeError):
+        prefs = ()
     cur = menu[meal][idx]
-    new = similar_food(cur["ten_mon"], cur["calo"])
+    new = similar_food(cur["ten_mon"], cur["calo"], dietary_preferences=prefs, food_notes=(prof.food_notes or "") if prof else "")
     if not new:
         return jsonify(ok=False, error="Chưa có món tương đương."), 400
     menu[meal][idx] = new
@@ -578,6 +604,8 @@ def nutrition_photo():
                             body=f"{MEAL_LABELS[meal]} hôm nay theo thực đơn AI 🥗"))
     db.session.commit()
     flash("Đã gửi ảnh cho Coach!" if current_user.coach_id else "Đã lưu ảnh bữa ăn.", "success")
+    if request.form.get("back") == "ai_suggest":
+        return redirect(url_for("member.ai_suggest"))
     return redirect(url_for("member.nutrition"))
 
 
@@ -737,51 +765,22 @@ def training_generate():
     return jsonify(ok=True, plan=plan, meta=meta, session_id=ts.id, version=ts.version)
 
 
-# ======================================================================= Trung tâm AI Gợi Ý (tổng hợp độc lập 2 luồng)
+# ======================================================================= Trung tâm AI Gợi Ý (Form 4 hàng chuẩn + Thực đơn + Lịch tập 7 ngày)
 @bp.route("/ai-suggest")
 @member_required
 def ai_suggest():
-    me = current_user
-    prof = me.health_profile
-    last_body = body_summary(me.id)["last"]
-    body_map = {}
-    if last_body:
-        body_map = {
-            "weight_kg": last_body.weight_kg,
-            "height_cm": last_body.height_cm or (prof.height_cm if prof else None),
-            "bust_cm": last_body.bust_cm,
-            "waist_cm": last_body.waist_cm,
-            "hip_cm": last_body.hip_cm,
-            "body_fat": last_body.body_fat,
-            "source": last_body.source,
-        }
-    bm_summary = body_metrics.summarize(body_map) if body_map else {"whr": None, "whtr": None, "composition": None, "measurements": {}}
-    ts = today_training(me.id)
-    exercises = parse_training_exercises(ts) or (
-        _load_exercises_for(ts.session_type, ts.focus_area, ts.location) if ts else _load_exercises_for("strength", "lower_body", "gym")
-    )
-    t_hints = body_metrics.training_hints(bm_summary, notes=ts.notes if ts else "")
-    n_hints = body_metrics.nutrition_hints(bm_summary, goal=(prof.fitness_goal if prof else "giam_can"))
-    stats = None
-    if prof and prof.formula_parameter and prof.bmr:
-        stats = {"bmr": prof.bmr, "tdee": prof.tdee, "calo_muc_tieu": prof.target_calories,
-                 "macro": {"protein_g": prof.protein_g, "carb_g": prof.carb_g, "fat_g": prof.fat_g}}
-    return render_template(
-        "member/ai_suggest.html",
-        prof=prof,
-        stats=stats,
-        last_body=last_body,
-        bm_summary=bm_summary,
-        ts=ts,
-        exercises=exercises,
-        training_hints=t_hints,
-        nutrition_hints=n_hints,
-        body_disclaimer=body_metrics.DISCLAIMER,
-        water=water_today(me.id),
-        goal=current_app.config["WATER_GOAL_ML"],
-        ai_consent=bool(me.ai_consent),
-        **_menu_ctx(me),
-    )
+    ctx = ai_coach_context(current_user)
+    return render_template("member/ai_suggest.html", role_mode="member", **ctx)
+
+
+@bp.post("/ai-suggest/analyze")
+@member_required
+def ai_suggest_analyze():
+    ok, msg = run_personal_ai_coach(current_user, request.form)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify(ok=ok, message=msg), (200 if ok else 400)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("member.ai_suggest"))
 
 
 @bp.post("/ai-suggest/regenerate")
@@ -831,7 +830,8 @@ def ai_suggest_regenerate():
                 except ValueError:
                     stats = None
         seed = f"{me.id}-{date.today()}-{_time.time()}"
-        menu, meta_m = generate_menu(stats, dietary_prefs, seed=seed, fresh=True, allow_ai=allow_ai)
+        menu, meta_m = generate_menu(stats, dietary_prefs, seed=seed, fresh=True, allow_ai=allow_ai,
+                                     food_notes=(prof.food_notes or "") if prof else "")
         prev_menu = today_menu(me.id)
         next_mver = (prev_menu.version + 1) if prev_menu else 1
         total_calo = (stats["calo_muc_tieu"] if stats else

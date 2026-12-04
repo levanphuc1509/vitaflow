@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-4">
   <div class="flex items-center justify-between">
-    <h1 class="font-head font-extrabold text-base">Duyệt Nạp &amp; Voucher</h1>
+    <h1 class="font-head font-extrabold text-base">Duyệt Nạp &amp; Gói Tập</h1>
     <div class="flex gap-1.5">
       <button type="button" data-modal-open="m-mman" class="btn btn-outline btn-sm text-xs">Đối soát tay</button>
       <button type="button" data-modal-open="m-mgift" class="btn btn-primary btn-sm text-xs">+ Trao quà</button>
@@ -12,7 +12,7 @@
   </div>
 
   <div class="chips">
-    {% for k, lbl in (('orders','Đơn nạp'),('freeze','Bảo lưu'),('expiring','Hết hạn'),('gift','Thứ hạng')) %}
+    {% for k, lbl in (('orders','Đơn nạp'),('freeze','Bảo lưu'),('plans','Gói & Giá'),('branches','Chi nhánh'),('expiring','Hết hạn'),('gift','Thứ hạng')) %}
       <a href="{{ url_for('manager.rewards', tab=k) }}" class="chip {{ 'on' if tab == k }}">{{ lbl }}</a>
     {% endfor %}
   </div>
@@ -45,8 +45,31 @@
             <form method="post" action="{{ url_for('manager.freeze_action', fid=f.id, action='approve') }}">{{ ui.csrf() }}<button class="btn btn-primary btn-sm w-full">Duyệt</button></form>
             <form method="post" action="{{ url_for('manager.freeze_action', fid=f.id, action='reject') }}">{{ ui.csrf() }}<button class="btn btn-danger btn-sm w-full">Từ chối</button></form>
           </div>
-        {% else %}<span class="pill bg-surf-low">{{ f.status }}</span>{% endif %}
+        {% else %}
+          <span class="pill bg-surf-low">{{ f.status }}</span>
+        {% endif %}
       </div>
+      {% endfor %}
+    </div>
+  {% elif tab == 'plans' %}
+    <div class="space-y-2.5">
+      <button type="button" data-modal-open="m-mplan" class="btn btn-primary btn-sm w-full">+ Tạo gói tập mới</button>
+      {% for p in all_plans %}
+      <div class="card p-3.5 flex items-center justify-between text-xs">
+        <div><b>{{ p.name }} ({{ p.code }})</b><div class="text-muted">{{ p.price|vnd }}đ · {{ p.days }} ngày</div></div>
+        <form method="post" action="{{ url_for('manager.plan_toggle', pid=p.id) }}">{{ ui.csrf() }}<button class="btn btn-outline btn-sm">{{ 'Ẩn' if p.active else 'Mở' }}</button></form>
+      </div>
+      {% endfor %}
+    </div>
+  {% elif tab == 'branches' %}
+    <div class="space-y-2.5">
+      {% for b in all_branches %}
+      <form method="post" action="{{ url_for('manager.branch_save') }}" class="card p-3.5 space-y-2 text-xs">
+        {{ ui.csrf() }}<input type="hidden" name="id" value="{{ b.id }}">
+        <input name="name" value="{{ b.name }}" required class="input text-xs">
+        <input name="address" value="{{ b.address or '' }}" class="input text-xs">
+        <button class="btn btn-outline btn-sm w-full">Lưu chi nhánh</button>
+      </form>
       {% endfor %}
     </div>
   {% else %}
@@ -77,6 +100,20 @@
     <input name="percent" type="number" min="1" max="50" value="15" required class="input">
     <input name="title" value="Quà tri ân hội viên" class="input">
     <button class="btn btn-primary w-full">Gửi Voucher</button>
+  </form>
+{% endcall %}
+
+{% call ui.modal('m-mplan', 'Tạo gói tập mới') %}
+  <form method="post" action="{{ url_for('manager.plan_save') }}" class="space-y-2.5">
+    {{ ui.csrf() }}
+    <input name="code" required placeholder="Mã gói (VD: CB6T)" class="input text-xs uppercase">
+    <input name="name" required placeholder="Tên gói tập" class="input text-xs">
+    <select name="kind" class="input text-xs"><option value="gym">Gym &amp; Pilates</option><option value="coach">Kèm Coach</option><option value="combo">Combo</option></select>
+    <div class="grid grid-cols-2 gap-2">
+      <input name="days" type="number" value="90" required class="input text-xs">
+      <input name="price" type="number" value="3500000" required class="input text-xs">
+    </div>
+    <button class="btn btn-primary w-full">Lưu gói tập</button>
   </form>
 {% endcall %}
 {% endblock %}

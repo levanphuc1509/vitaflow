@@ -25,7 +25,16 @@
     <input name="title" value="{{ current_user.title or '' }}" placeholder="Chức danh" class="input">
     <input name="specialty" value="{{ current_user.specialty or '' }}" placeholder="Chuyên môn" class="input">
     <textarea name="bio" rows="2" placeholder="Lịch rảnh cá nhân & giới thiệu..." class="input">{{ current_user.bio or '' }}</textarea>
+    <input type="file" name="avatar" accept="image/*" class="input text-xs">
     <button type="submit" class="btn btn-outline w-full">Cập nhật hồ sơ Coach</button>
+  </form>
+
+  <form method="post" action="{{ url_for('coach.password_change') }}" class="card p-4 space-y-2.5">
+    {{ ui.csrf() }}
+    <h2 class="font-head font-bold text-sm">Đổi mật khẩu tài khoản</h2>
+    <input type="password" name="old_password" required placeholder="Mật khẩu hiện tại" class="input text-xs">
+    <input type="password" name="new_password" minlength="6" required placeholder="Mật khẩu mới (≥6 ký tự)" class="input text-xs">
+    <button type="submit" class="btn btn-ghost w-full btn-sm">Đổi mật khẩu</button>
   </form>
 </div>
 {% endblock %}

@@ -44,11 +44,13 @@ def sweep(c, urls, mobile=True):
         ok = r.status_code == 200 and (("is-mobile" in t) == mobile)
         check(f"{'M' if mobile else 'D'} {u} -> {r.status_code}", ok, (t[:200] if r.status_code >= 500 else f"is-mobile={'is-mobile' in t}"))
 
-MGR = ["/manager/", "/manager/community", "/manager/staff", "/manager/staff?tab=members", "/manager/staff?q=mai",
+MGR = ["/manager/", "/manager/community", "/manager/community?tab=reports", "/manager/ai-coach",
+       "/manager/staff", "/manager/staff?tab=members", "/manager/staff?q=mai",
        "/manager/members", "/manager/members?rank=Gold&coach=2", "/manager/shifts", "/manager/shifts?shift=3",
        "/manager/communications", "/manager/communications?peer=5", "/manager/rewards", "/manager/rewards?tab=expiring",
-       "/manager/rewards?tab=freeze", "/manager/rewards?tab=gift"]
-COACH = ["/coach/", "/coach/progress", "/coach/checkin", "/coach/checkin?shift=3", "/coach/messages",
+       "/manager/rewards?tab=freeze", "/manager/rewards?tab=plans", "/manager/rewards?tab=branches", "/manager/rewards?tab=gift"]
+COACH = ["/coach/", "/coach/community", "/coach/ai-coach", "/coach/progress", "/coach/progress?tab=workout",
+         "/coach/progress?tab=meals", "/coach/checkin", "/coach/checkin?shift=3", "/coach/messages",
          "/coach/nutrition", "/coach/nutrition?peer=5", "/coach/nutrition?shift=3", "/coach/rewards"]
 MEMBER = ["/app/", "/app/ai-suggest", "/app/training", "/app/profile", "/app/schedule", "/app/schedule?m=2026-12&d=2026-12-05",
           "/app/nutrition", "/app/qr", "/app/messages", "/app/messages?peer=2",

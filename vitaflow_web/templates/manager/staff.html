@@ -3,11 +3,11 @@
 {% block title %}Nhân Sự, Coach &amp; Thành Viên{% endblock %}
 {% block page_title %}Nhân Sự, Đội Ngũ Coach &amp; Danh Sách Thành Viên{% endblock %}
 {% block topbar_extra %}
-<button type="button" data-modal-open="m-promote" class="btn btn-outline btn-sm text-xs">
-  <span class="material-symbols-outlined text-[16px]">upgrade</span>Bổ Nhiệm Thành Viên
+<button type="button" data-modal-open="m-counter-create" class="btn btn-primary btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">person_add</span>+ Tạo Tài Khoản Tại Quầy
 </button>
-<button type="button" data-modal-open="m-add-coach" class="btn btn-primary btn-sm text-xs">
-  <span class="material-symbols-outlined text-[16px]">person_add</span>+ Thêm Coach Mới
+<button type="button" data-modal-open="m-promote" class="btn btn-outline btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">upgrade</span>Bổ Nhiệm Lên Coach
 </button>
 {% endblock %}
 {% block content %}
@@ -112,21 +112,93 @@
       {% endfor %}
     </div>
   {% else %}
-    <!-- OPERATIONAL MEMBER CLEAN GRID (No health secrets) -->
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+    <!-- OPERATIONAL MEMBER CLEAN GRID (No health secrets; supports Lock/Unlock + Coach/Branch assignment) -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {% for r in member_rows %}
-      <div class="card p-4 flex items-center gap-3 cursor-pointer hover:border-rolex transition" data-card-url="{{ url_for('manager.member_card', uid=r.user.id) }}">
-        {{ ui.avatar(r.user, 44) }}
-        <div class="min-w-0 flex-1">
-          <div class="font-head font-bold text-sm truncate">{{ r.user.full_name }}</div>
-          <div class="text-xs text-muted truncate">{{ r.user.member_code }} · {{ r.user.coach.first_name if r.user.coach else 'Chưa gán HLV' }}</div>
-          <div class="mt-1 flex items-center gap-1.5">{{ ui.status_pill(r.status.gym.state, r.status.gym.days) }}</div>
+      <div class="card p-4 space-y-3 {{ 'opacity-70 border-rose-300 bg-rose-50/30' if not r.user.active }}">
+        <div class="flex items-center justify-between gap-3 cursor-pointer" data-card-url="{{ url_for('manager.member_card', uid=r.user.id) }}">
+          <div class="flex items-center gap-3 min-w-0">
+            {{ ui.avatar(r.user, 42) }}
+            <div class="min-w-0">
+              <div class="font-head font-bold text-sm truncate">{{ r.user.full_name }}</div>
+              <div class="text-xs text-muted truncate">{{ r.user.member_code }} · {{ r.user.email }}</div>
+            </div>
+          </div>
+          {% if not r.user.active %}
+            <span class="pill bg-rose-100 text-rose-700">Đã khoá</span>
+          {% else %}
+            {{ ui.status_pill(r.status.gym.state, r.status.gym.days) }}
+          {% endif %}
+        </div>
+
+        <form method="post" action="{{ url_for('manager.member_update_assignment', uid=r.user.id) }}" class="grid grid-cols-12 gap-1.5 text-xs items-center pt-2 border-t border-line/60">
+          {{ ui.csrf() }}
+          <select name="coach_id" class="input !py-1.5 text-xs col-span-5" title="Đổi Coach phụ trách">
+            <option value="0">-- Chưa gán HLV --</option>
+            {% for c in coaches if c.active %}<option value="{{ c.id }}" {{ 'selected' if r.user.coach_id == c.id }}>HLV {{ c.first_name }}</option>{% endfor %}
+          </select>
+          <select name="branch_id" class="input !py-1.5 text-xs col-span-4" title="Đổi chi nhánh">
+            {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if r.user.branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-ghost btn-sm col-span-3 !px-2">Lưu</button>
+        </form>
+
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-muted">Hạng: <strong>{{ r.rank.name }}</strong></span>
+          <form method="post" action="{{ url_for('manager.member_toggle', uid=r.user.id) }}">
+            {{ ui.csrf() }}
+            <button type="submit" class="btn {{ 'btn-outline' if r.user.active else 'btn-primary' }} btn-sm text-xs">
+              {{ 'Khoá tài khoản' if r.user.active else 'Mở khoá ngay' }}
+            </button>
+          </form>
         </div>
       </div>
       {% endfor %}
     </div>
   {% endif %}
 </div>
+
+{% call ui.modal('m-counter-create', 'Tạo Tài Khoản Tại Quầy (Học Viên hoặc Coach)') %}
+  <form method="post" action="{{ url_for('manager.member_create_at_counter') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="lbl">Vai trò tài khoản *</label>
+        <select name="role" class="input" onchange="document.getElementById('counter-member-opts').classList.toggle('hidden', this.value!=='member')">
+          <option value="member">Thành viên (Học viên mới)</option>
+          <option value="coach">Huấn luyện viên (Coach)</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Cơ sở đăng ký *</label>
+        <select name="branch_id" class="input">{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+      </div>
+    </div>
+    <div><label class="lbl">Họ và tên *</label><input name="full_name" required placeholder="VD: Nguyễn Ngọc Ánh" class="input"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Email đăng nhập *</label><input name="email" type="email" required placeholder="anh.nguyen@gmail.com" class="input"></div>
+      <div><label class="lbl">Mật khẩu khởi tạo (≥6 ký tự) *</label><input name="password" type="password" minlength="6" required value="vitaflow123" class="input"></div>
+    </div>
+    <div><label class="lbl">Số điện thoại</label><input name="phone" placeholder="09xxxxxxxx" class="input"></div>
+    <div id="counter-member-opts" class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-surf-low">
+      <div>
+        <label class="lbl">Gán Coach kèm 1:1</label>
+        <select name="coach_id" class="input text-xs">
+          <option value="0">-- Gán sau --</option>
+          {% for c in coaches if c.active %}<option value="{{ c.id }}">{{ c.full_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Kích hoạt gói ngay (tuỳ chọn)</label>
+        <select name="plan_id" class="input text-xs">
+          <option value="0">-- Chưa thu gói --</option>
+          {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} ({{ p.price|vnd }}đ)</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary w-full">Tạo Tài Khoản Ngay</button>
+  </form>
+{% endcall %}
 
 {% call ui.modal('m-add-coach', 'Thêm Huấn Luyện Viên Mới') %}
   <form method="post" action="{{ url_for('manager.staff_add') }}" class="space-y-3">

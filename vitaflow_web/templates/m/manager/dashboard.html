@@ -9,6 +9,17 @@
     <p class="text-xs text-white/85">{{ today().strftime('%d/%m/%Y') }} · {{ kpi.checkins_today }} lượt check-in hôm nay</p>
   </section>
 
+  <div class="grid grid-cols-2 gap-2">
+    <div class="card p-3 border-l-4 !border-l-rolex">
+      <div class="text-[11px] text-muted">Doanh thu tháng</div>
+      <div class="font-head text-lg font-extrabold text-rolex">{{ kpi.revenue_month|vnd }}đ</div>
+    </div>
+    <div class="card p-3 border-l-4 !border-l-champagne">
+      <div class="text-[11px] text-muted">Tỷ lệ lấp đầy ca</div>
+      <div class="font-head text-lg font-extrabold text-champagne-dark">{{ kpi.occupancy_pct }}%</div>
+    </div>
+  </div>
+
   <div class="grid grid-cols-3 gap-2 text-center">
     <div class="card p-3"><div class="font-head text-xl font-extrabold text-rolex">{{ kpi.members }}</div><div class="text-[11px] text-muted">Hội viên</div></div>
     <a href="{{ url_for('manager.rewards', tab='orders') }}" class="card p-3"><div class="font-head text-xl font-extrabold text-champagne-dark">{{ kpi.orders }}</div><div class="text-[11px] text-muted">Đơn nạp</div></a>

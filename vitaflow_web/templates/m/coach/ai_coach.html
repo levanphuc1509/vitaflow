@@ -1,0 +1,17 @@
+{% extends "m/layout.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Coach — AI Coach Cá Nhân{% endblock %}
+{% block content %}
+<div class="space-y-4">
+  {% include "partials/ai_coach_hub.html" %}
+  {% if saved_templates %}
+  <div class="card p-4 space-y-2">
+    <div class="flex items-center justify-between text-xs font-bold">
+      <span>Lịch mẫu tham khảo đã lưu ({{ saved_templates|length }})</span>
+      <a href="{{ url_for('coach.progress', tab='workout') }}" class="text-primary-dark">Gán cho HV →</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/ai_coach.js') }}"></script>{% endblock %}

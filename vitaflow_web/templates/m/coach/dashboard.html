@@ -8,8 +8,9 @@
     <h1 class="font-head text-xl font-extrabold">Chào Coach {{ current_user.first_name }}! 🔥</h1>
     {% if focus %}<p class="text-xs text-white/85">Ca tiếp theo: <strong>{{ focus.label }}</strong></p>{% endif %}
     <div class="flex gap-2 pt-1 relative z-10">
-      <button type="button" data-modal-open="m-cpost" class="btn bg-white text-primary-dark btn-sm font-extrabold flex-1">+ Bài khích lệ</button>
-      <a href="{{ url_for('coach.checkin') }}" class="btn bg-white/20 text-white btn-sm">Quét QR</a>
+      <a href="{{ url_for('coach.community') }}" class="btn bg-white text-primary-dark btn-sm font-extrabold flex-1">Nhịp Sống</a>
+      <a href="{{ url_for('coach.ai_coach') }}" class="btn bg-white/20 text-white btn-sm">AI Coach</a>
+      <button type="button" data-modal-open="m-shift-req-mob" class="btn bg-white/20 text-white btn-sm">Nghỉ/Đổi ca</button>
     </div>
   </section>
 
@@ -63,9 +64,22 @@
 {% call ui.modal('m-cpost', 'Đăng bài khích lệ') %}
   <form method="post" action="{{ url_for('coach.coach_post') }}" enctype="multipart/form-data" class="space-y-3">
     {{ ui.csrf() }}
+    <input type="hidden" name="back" value="dashboard">
     <textarea name="body" rows="3" required placeholder="Chia sẻ lời động viên cho lớp tập..." class="input"></textarea>
     <input type="file" name="image" accept="image/*" class="input text-xs">
     <button class="btn btn-primary w-full">Đăng ngay</button>
+  </form>
+{% endcall %}
+{% call ui.modal('m-shift-req-mob', 'Xin nghỉ / Đổi ca dạy') %}
+  <form method="post" action="{{ url_for('coach.shift_request_create') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <select name="shift_id" class="input" required>{% for s in shifts %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select>
+    <div class="grid grid-cols-2 gap-2">
+      <input type="date" name="day" value="{{ today().isoformat() }}" required class="input text-xs">
+      <select name="req_type" class="input text-xs"><option value="leave">Xin nghỉ</option><option value="swap">Đổi ca</option></select>
+    </div>
+    <input name="reason" placeholder="Lý do xin nghỉ / đổi ca..." class="input text-xs">
+    <button class="btn btn-primary w-full">Gửi Quản Lý</button>
   </form>
 {% endcall %}
 {% endblock %}

@@ -1,112 +1,196 @@
 {% extends "layout.html" %}
 {% import "partials/macros.html" as ui with context %}
-{% block title %}Nhịp Sống &amp; Cộng Đồng{% endblock %}
-{% block page_title %}Nhịp Sống &amp; Thông Báo Cộng Đồng CLB{% endblock %}
+{% block title %}Nhịp Sống, Thông Báo &amp; Quảng Bá{% endblock %}
+{% block page_title %}Nhịp Sống Cộng Đồng, Thông Báo &amp; Chiến Dịch Quảng Bá{% endblock %}
 {% block topbar_extra %}
-<a href="{{ url_for('manager.reports') }}" class="btn btn-outline btn-sm text-xs">
+<a href="{{ url_for('manager.community', tab='reports' if tab != 'reports' else 'feed') }}" class="btn {{ 'btn-primary' if tab == 'reports' else 'btn-outline' }} btn-sm text-xs">
   <span class="material-symbols-outlined text-[16px]">shield</span>Kiểm duyệt báo cáo ({{ open_reports }})
 </a>
 {% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto grid lg:grid-cols-12 gap-6 items-start">
-  <!-- Left Column: Official Notice/Event Composer + Voluntary Community Feed (8 cols) -->
   <div class="lg:col-span-8 space-y-5">
-    <form method="post" action="{{ url_for('manager.community_post') }}" enctype="multipart/form-data" class="card p-5 space-y-3 border-l-4 !border-l-rolex">
-      {{ ui.csrf() }}
-      <div class="flex items-center justify-between">
-        <h2 class="font-head font-extrabold text-base flex items-center gap-2 text-rolex">
-          <span class="material-symbols-outlined">campaign</span>Đăng Thông Báo CLB / Sự Kiện Đặc Biệt
-        </h2>
-        <select name="kind" id="mgr-post-kind" class="input !w-auto !py-1.5 text-xs font-bold" onchange="document.getElementById('ev-fields').classList.toggle('hidden', this.value!=='event')">
-          <option value="notice">📢 Thông báo Quản lý</option>
-          <option value="event">📅 Sự kiện / Workshop sắp tới</option>
-          <option value="general">💬 Chia sẻ cộng đồng</option>
-        </select>
-      </div>
-      <div id="ev-fields" class="hidden grid sm:grid-cols-2 gap-3">
-        <input name="event_title" placeholder="Tên sự kiện / Workshop (VD: Thiền chuông & Giãn cơ)" class="input text-xs">
-        <input name="event_date" placeholder="Thời gian & Cơ sở (VD: Chủ nhật 09:00 · Cơ sở 1)" class="input text-xs">
-      </div>
-      <textarea name="body" rows="2" placeholder="Nhập thông báo vận hành, lịch nghỉ lễ hoặc phát động thử thách cộng đồng..." class="input !bg-surf-low resize-none"></textarea>
-      <div class="flex items-center justify-between gap-2">
-        <input type="file" name="image" accept="image/*" class="text-xs text-muted">
-        <button type="submit" class="btn btn-primary btn-sm px-5">Đăng bài</button>
-      </div>
-    </form>
-
-    <!-- Filter Tabs -->
-    <div class="flex gap-1.5 overflow-x-auto">
-      {% for k, lbl in (('all','Tất cả chia sẻ công khai'),('notice','Thông báo & Sự kiện'),('coach','Hoạt động Coach'),('member','Thành viên chia sẻ')) %}
-        <a href="{{ url_for('manager.community', kind=k) }}" class="tab {{ 'tab-active' if f_kind == k else 'bg-white border border-line' }}">{{ lbl }}</a>
-      {% endfor %}
-    </div>
-
-    <!-- Feed Stream (only voluntary public posts; private health/meal logs are never exposed) -->
-    {% for p in posts %}
-    <article class="card p-5 space-y-3">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          {{ ui.avatar(p.user, 42) }}
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-head font-bold text-sm">{{ p.user.full_name }}</span>
-              <span class="pill {{ 'bg-rolex-soft text-rolex' if p.user.role == 'manager' else ('bg-orange-100 text-orange-800' if p.user.role == 'coach' else 'bg-surf-low text-muted') }}">{{ ROLE_LABEL[p.user.role] }}</span>
-              {% if p.kind == 'event' %}<span class="pill bg-champagne-soft text-champagne-dark">📅 Sự kiện</span>
-              {% elif p.kind == 'notice' %}<span class="pill bg-emerald-100 text-emerald-800">📢 Thông báo</span>{% endif %}
-            </div>
-            <div class="text-xs text-muted">{{ p.created_at|time_ago }}</div>
+    {% if tab == 'reports' %}
+      <!-- Tab Kiểm duyệt báo cáo ngay tại chỗ (giữ nguyên tắc không lộ nội dung sức khỏe/lý do nhạy cảm) -->
+      <section class="card p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-head font-extrabold text-lg flex items-center gap-2">
+            <span class="material-symbols-outlined text-rose-600">gavel</span>Hàng Đợi Kiểm Duyệt Nội Dung Cộng Đồng ({{ report_rows|length }})
+          </h2>
+          <a href="{{ url_for('manager.community', tab='feed') }}" class="btn btn-ghost btn-sm">← Quay lại Bảng tin</a>
+        </div>
+        {% for item in report_rows %}
+        <div class="p-4 rounded-2xl bg-surf-low border border-line flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="space-y-1">
+            <div class="font-bold text-sm">Báo cáo #{{ item.r.id }} · Tác giả: {{ item.target.full_name if item.target else 'Ẩn danh' }}</div>
+            <div class="text-muted">{{ item.safe_excerpt }} · {{ item.r.created_at|time_ago }}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <form method="post" action="{{ url_for('manager.report_action', rid=item.r.id, action='remove') }}">{{ ui.csrf() }}<button class="btn btn-danger btn-sm">Ẩn bài vi phạm</button></form>
+            <form method="post" action="{{ url_for('manager.report_action', rid=item.r.id, action='dismiss') }}">{{ ui.csrf() }}<button class="btn btn-ghost btn-sm">Bỏ qua</button></form>
           </div>
         </div>
-      </div>
-      {% if p.event_title %}
-      <div class="p-3.5 rounded-2xl bg-rolex-soft/60 border border-rolex/20">
-        <div class="font-head font-extrabold text-sm text-rolex">{{ p.event_title }}</div>
-        {% if p.event_date %}<div class="text-xs text-muted mt-0.5">⏰ {{ p.event_date }}</div>{% endif %}
-      </div>
-      {% endif %}
-      {% if p.body %}<p class="text-sm whitespace-pre-line">{{ p.body }}</p>{% endif %}
-      {% if p.image_url %}<img src="{{ p.image_url }}" alt="" class="w-full max-h-96 object-cover rounded-2xl">{% endif %}
-      <div class="pt-2 border-t border-line/60 flex items-center gap-4 text-xs font-semibold">
-        <button type="button" data-like="{{ p.id }}" class="inline-flex items-center gap-1.5 {{ 'text-rolex' if p.id in liked else 'text-muted' }}">
-          <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' {{ 1 if p.id in liked else 0 }}">favorite</span>
-          <span class="like-count">{{ p.likes|length }}</span> Thích
-        </button>
-        <span class="text-muted">{{ p.comments|length }} Bình luận</span>
-      </div>
-      <form data-feed-comment="{{ p.id }}" class="flex gap-2">
-        <input name="body" required maxlength="500" placeholder="Phản hồi với tư cách Ban Quản Lý..." class="input !py-1.5 text-xs">
-        <button class="btn btn-ghost btn-sm">Gửi</button>
-      </form>
-    </article>
+        {% else %}
+          {{ ui.empty('verified', 'Không có báo cáo vi phạm nào đang chờ duyệt.') }}
+        {% endfor %}
+      </section>
     {% else %}
-      <div class="card">{{ ui.empty('feed', 'Chưa có bài viết nào trong mục này.') }}</div>
-    {% endfor %}
+      <!-- Khung đăng bài 2 chế độ của Quản lý (Giao lưu thường vs Thông báo / Quảng bá chiến dịch) -->
+      <form method="post" action="{{ url_for('manager.community_post') }}" enctype="multipart/form-data" class="card p-5 space-y-3.5 border-l-4 !border-l-rolex">
+        {{ ui.csrf() }}
+        <input type="hidden" name="kind" id="mgr-post-kind" value="promo">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex rounded-xl bg-surf-low p-1 gap-1 border border-line/60">
+            <button type="button" onclick="setMgrPostMode('general', this)" class="mgr-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-muted">Đăng bài giao lưu</button>
+            <button type="button" onclick="setMgrPostMode('promo', this)" class="mgr-mode-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rolex text-white shadow-sm">Tạo Thông Báo / Quảng Bá</button>
+          </div>
+          <div id="mgr-badge-select-wrap" class="flex items-center gap-1.5 text-xs">
+            <span class="text-muted font-semibold">Nhãn hiển thị:</span>
+            <select id="mgr-campaign-type" onchange="document.getElementById('mgr-post-kind').value=this.value" class="rounded-xl border border-rolex/30 bg-rolex-soft/50 px-2.5 py-1 text-xs font-extrabold text-rolex">
+              <option value="promo">🎁 ƯU ĐÃI • QUẢNG BÁ</option>
+              <option value="notice">📢 THÔNG BÁO CHÍNH THỨC</option>
+              <option value="event">🎉 SỰ KIỆN • WORKSHOP</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mgr-campaign-fields" class="space-y-3 p-3.5 rounded-2xl bg-surf-low border border-line/70">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="lbl">Tiêu đề thông báo / chiến dịch nổi bật</label>
+              <input name="event_title" placeholder="VD: Ưu đãi Mùa Hè S-Line giảm 25% gói Combo 3 tháng" class="input !bg-white text-xs">
+            </div>
+            <div>
+              <label class="lbl">Thời gian áp dụng / Ngày sự kiện</label>
+              <input name="event_date" placeholder="VD: Từ 05/12 – 20/12 • Toàn hệ thống" class="input !bg-white text-xs">
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <label class="lbl">Nút hành động đính kèm trên bài đăng</label>
+              <select name="cta_type" class="input !bg-white text-xs">
+                <option value="">-- Không đính kèm nút --</option>
+                <option value="membership">Nút «Xem gói ưu đãi» (mở trang Gói tập)</option>
+                <option value="schedule">Nút «Đặt lịch tham gia» (mở Lịch ca tập)</option>
+                <option value="rewards">Nút «Nhận quà &amp; Ưu đãi» (mở Ví quà tặng)</option>
+              </select>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-extrabold text-rolex cursor-pointer pt-4">
+              <input type="checkbox" name="pinned" value="1" checked class="w-4 h-4 accent-[#006039] rounded">
+              <span>📌 Ghim nổi bật lên đầu bảng tin toàn CLB</span>
+            </label>
+          </div>
+        </div>
+
+        <textarea name="body" rows="2" placeholder="Nhập nội dung chia sẻ, thông báo vận hành hoặc chi tiết chương trình ưu đãi..." class="input !bg-surf-low resize-none text-sm"></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="px-3 py-1.5 rounded-xl bg-surf-low border border-line text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer hover:border-rolex">
+            <span class="material-symbols-outlined text-[16px]">image</span>
+            <span>Tải ảnh / Banner đính kèm</span>
+            <input type="file" name="image" accept="image/*" class="hidden" onchange="this.previousElementSibling.textContent = this.files[0] ? this.files[0].name : 'Tải ảnh / Banner đính kèm'">
+          </label>
+          <button type="submit" class="btn btn-primary btn-sm px-5">Đăng lên Bảng tin</button>
+        </div>
+      </form>
+
+      <!-- Filter Tabs -->
+      <div class="flex gap-1.5 overflow-x-auto">
+        {% for k, lbl in (('all','Tất cả cộng đồng'),('notice','Thông báo & Quảng bá'),('coach','Hoạt động Coach'),('member','Thành viên chia sẻ')) %}
+          <a href="{{ url_for('manager.community', kind=k) }}" class="tab {{ 'tab-active' if f_kind == k else 'bg-white border border-line' }}">{{ lbl }}</a>
+        {% endfor %}
+      </div>
+
+      <!-- Feed Stream -->
+      {% for p in posts %}
+      <article class="card p-5 space-y-3 {{ 'ring-2 ring-rolex/45 bg-gradient-to-br from-white to-rolex-soft/25' if p.pinned or p.kind in ('promo','notice','event') }}">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            {{ ui.avatar(p.user, 42) }}
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-head font-bold text-sm">{{ p.user.full_name }}</span>
+                <span class="pill {{ 'bg-rolex-soft text-rolex' if p.user.role == 'manager' else ('bg-orange-100 text-orange-800' if p.user.role == 'coach' else 'bg-surf-low text-muted') }}">{{ ROLE_LABEL[p.user.role] }}</span>
+                {% if p.pinned %}<span class="pill bg-rolex text-white text-[10px]">📌 ĐÃ GHIM</span>{% endif %}
+                {% if p.kind == 'promo' %}<span class="pill bg-amber-100 text-amber-800 text-[10px]">🎁 ƯU ĐÃI • QUẢNG BÁ</span>
+                {% elif p.kind == 'event' %}<span class="pill bg-champagne-soft text-champagne-dark text-[10px]">🎉 SỰ KIỆN</span>
+                {% elif p.kind == 'notice' %}<span class="pill bg-emerald-100 text-emerald-800 text-[10px]">📢 THÔNG BÁO</span>{% endif %}
+              </div>
+              <div class="text-xs text-muted">{{ p.created_at|time_ago }}</div>
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('manager.community_pin', pid=p.id) }}">
+            {{ ui.csrf() }}
+            <button type="submit" class="btn btn-ghost btn-sm text-xs" title="Ghim / Bỏ ghim đầu bảng tin">
+              <span class="material-symbols-outlined text-[16px]">keep</span>{{ 'Bỏ ghim' if p.pinned else 'Ghim' }}
+            </button>
+          </form>
+        </div>
+
+        {% if p.event_title %}
+        <div class="p-3.5 rounded-2xl bg-rolex-soft/60 border border-rolex/20 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="font-head font-extrabold text-sm text-rolex">{{ p.event_title }}</div>
+            {% if p.event_date %}<div class="text-xs text-muted mt-0.5">⏰ {{ p.event_date }}</div>{% endif %}
+          </div>
+          {% if p.cta_label %}<span class="pill bg-rolex text-white text-xs">{{ p.cta_label }} →</span>{% endif %}
+        </div>
+        {% endif %}
+
+        {% if p.body %}<p class="text-sm whitespace-pre-line">{{ p.body }}</p>{% endif %}
+        {% if p.image_url %}<img src="{{ p.image_url }}" alt="" class="w-full max-h-96 object-cover rounded-2xl">{% endif %}
+        <div class="pt-2 border-t border-line/60 flex items-center gap-4 text-xs font-semibold">
+          <button type="button" data-like="{{ p.id }}" class="inline-flex items-center gap-1.5 {{ 'text-rolex' if p.id in liked else 'text-muted' }}">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' {{ 1 if p.id in liked else 0 }}">favorite</span>
+            <span class="like-count">{{ p.likes|length }}</span> Thả tim
+          </button>
+          <span class="text-muted">{{ p.comments|length }} Bình luận</span>
+        </div>
+        <form data-feed-comment="{{ p.id }}" class="flex gap-2">
+          <input name="body" required maxlength="500" placeholder="Bình luận hoặc phản hồi cộng đồng..." class="input !py-1.5 text-xs">
+          <button class="btn btn-ghost btn-sm">Gửi</button>
+        </form>
+      </article>
+      {% else %}
+        <div class="card">{{ ui.empty('feed', 'Chưa có bài viết nào trong mục này.') }}</div>
+      {% endfor %}
+    {% endif %}
   </div>
 
-  <!-- Right Column: Hoạt Động Sắp Tới & Nguyên Tắc Quyền Riêng Tư (4 cols) -->
+  <!-- Right Column -->
   <div class="lg:col-span-4 space-y-5">
+    <div class="card p-5 bg-gradient-to-br from-[#ffd9e4]/50 via-white to-[#e9ddff]/50 space-y-2.5">
+      <span class="pill bg-[#b60051] text-white text-[10px]">CÁ NHÂN QUẢN LÝ</span>
+      <h3 class="font-head font-extrabold text-base">AI Coach Dành Cho Bản Thân Bạn</h3>
+      <p class="text-xs text-muted">Theo dõi số đo, thực đơn 3 bữa và lịch tập 7 ngày riêng của bạn (tách biệt hoàn toàn dữ liệu hội viên).</p>
+      <a href="{{ url_for('manager.ai_coach') }}" class="btn btn-primary btn-sm w-full">Mở AI Coach Cá Nhân →</a>
+    </div>
+
     <section class="card p-5 space-y-3">
       <h3 class="font-head font-extrabold text-base flex items-center gap-2">
-        <span class="material-symbols-outlined text-champagne-dark">event</span>Hoạt Động Sắp Tới
+        <span class="material-symbols-outlined text-champagne-dark">campaign</span>Chiến Dịch &amp; Sự Kiện Đang Chạy
       </h3>
       {% for ev in events %}
       <div class="p-3.5 rounded-2xl bg-surf-low border border-line/60 space-y-1">
-        <div class="font-bold text-sm text-rolex">{{ ev.event_title or 'Sự kiện CLB' }}</div>
+        <div class="font-bold text-sm text-rolex">{{ ev.event_title or 'Thông báo CLB' }}</div>
         {% if ev.event_date %}<div class="text-xs font-semibold text-champagne-dark">{{ ev.event_date }}</div>{% endif %}
         {% if ev.body %}<p class="text-xs text-muted line-clamp-2">{{ ev.body }}</p>{% endif %}
       </div>
       {% else %}
-        <p class="text-xs text-muted">Chọn loại «Sự kiện / Workshop» ở khung đăng bài để tạo lịch hoạt động mới.</p>
+        <p class="text-xs text-muted">Chọn tab «Tạo Thông Báo / Quảng Bá» để phát động ưu đãi hoặc sự kiện mới.</p>
       {% endfor %}
-    </section>
-
-    <section class="card p-5 space-y-2 bg-rolex-soft/45 border-rolex/20 text-xs">
-      <div class="font-head font-bold text-sm text-rolex flex items-center gap-1.5">
-        <span class="material-symbols-outlined text-[18px]">verified_user</span>Không Gian Cộng Đồng Minh Bạch
-      </div>
-      <p class="text-muted leading-relaxed">Quản lý chỉ xem các khoảnh khắc được thành viên và Coach tự nguyện chia sẻ công khai lên Nhịp Sống, hoàn toàn tách biệt với hồ sơ số đo, thực đơn và ảnh riêng tư.</p>
     </section>
   </div>
 </div>
+
+<script>
+window.setMgrPostMode = function(mode, btn) {
+  document.querySelectorAll('.mgr-mode-btn').forEach(b => b.className = 'mgr-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold text-muted');
+  btn.className = 'mgr-mode-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-rolex text-white shadow-sm';
+  const isGeneral = mode === 'general';
+  document.getElementById('mgr-campaign-fields').classList.toggle('hidden', isGeneral);
+  document.getElementById('mgr-badge-select-wrap').classList.toggle('hidden', isGeneral);
+  document.getElementById('mgr-post-kind').value = isGeneral ? 'general' : document.getElementById('mgr-campaign-type').value;
+};
+</script>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/feed.js') }}"></script>{% endblock %}

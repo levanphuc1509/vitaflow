@@ -484,3 +484,66 @@ def generate_menu(
     if last_kind == "response":
         raise GeminiResponseError("Gemini trả dữ liệu không đúng cấu trúc thực đơn.") from last_error
     raise GeminiAPIError("Tất cả yêu cầu Gemini đều thất bại.") from last_error
+
+
+def generate_weekly_workout(
+    workout_profile: dict[str, Any],
+    allowed_exercises: list[dict[str, Any]],
+    *,
+    fresh: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Sinh lịch tập 7 ngày bằng Gemini từ các chỉ số tổng hợp đã ẩn danh (không gửi PII)."""
+    if not allowed_exercises:
+        raise GeminiResponseError("Danh mục bài tập rỗng.")
+
+    ex_lines = "\n".join(
+        f"- {e['name']} | nhóm={e.get('focus','full_body')} | loại={e.get('type','strength')} | hiệp={e.get('sets','3x12')}"
+        for e in allowed_exercises[:28]
+    )
+    prompt = (
+        "Bạn là huấn luyện viên thể hình của VitaFlow.\n"
+        "Hãy lập lịch tập 7 ngày (Thứ 2 đến Chủ Nhật, day_index từ 0 đến 6) dựa trên thông số ẩn danh sau:\n"
+        f"- Nhóm tuổi: {workout_profile.get('age_band', 'adult')}\n"
+        f"- Tham số giới tính sinh học: {workout_profile.get('sex_label', 'unspecified')}\n"
+        f"- Mục tiêu: {workout_profile.get('goal', 'can_bang')}\n"
+        f"- Mức vận động: {workout_profile.get('activity', 'vua')}\n"
+        f"- BMI tham khảo: {workout_profile.get('bmi', 'N/A')}, WHR: {workout_profile.get('whr', 'N/A')}, WHtR: {workout_profile.get('whtr', 'N/A')}\n"
+        f"- Chế độ ăn chay: {'Có' if workout_profile.get('vegetarian') else 'Không'}\n"
+        f"- Lưu ý khớp: {', '.join(workout_profile.get('joints') or []) or 'Không'}\n\n"
+        "DANH MỤC BÀI TẬP ĐƯỢC PHÉP CHỌN:\n"
+        f"{ex_lines}\n\n"
+        "Trả về DUY NHẤT JSON hợp lệ theo mẫu:\n"
+        '{"days":[{"day_index":0,"title":"Thứ 2 • ...","session_type":"strength","focus_area":"lower_body",'
+        '"duration_minutes":45,"exercises":[{"name":"...","sets":"3×12","caution":"..."}]}]}\n'
+        "Đủ 7 phần tử day_index 0..6, mỗi ngày 3 bài tập phù hợp."
+    )
+    key = _cache_key("weekly_workout:" + prompt)
+    if not fresh:
+        hit = _cache_get(key)
+        if hit is not None:
+            return hit, {"cached": True, "model": None, "seconds": 0.0}
+
+    client = _get_client()
+    try:
+        from google.genai import types
+    except ImportError as exc:
+        raise GeminiSDKError("Thiếu package google-genai.") from exc
+
+    for model_name in MODEL_CANDIDATES:
+        started = time.perf_counter()
+        try:
+            response = _call_model(client, types, model_name, prompt)
+            raw_text = getattr(response, "text", None)
+            if not raw_text:
+                continue
+            parsed = _extract_json(raw_text)
+            days = parsed.get("days")
+            if not isinstance(days, list) or len(days) != 7:
+                continue
+            elapsed = time.perf_counter() - started
+            _cache_put(key, parsed)
+            return parsed, {"cached": False, "model": model_name, "seconds": round(elapsed, 1)}
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Gemini weekly workout failed on %s: %s", model_name, exc)
+            continue
+    raise GeminiAPIError("Không tạo được lịch tập 7 ngày từ Gemini.")

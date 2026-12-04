@@ -3,6 +3,9 @@
 {% block title %}Gói Tập, Duyệt Nạp &amp; Quà Tặng{% endblock %}
 {% block page_title %}Duyệt Nạp Gói Tập, Bảo Lưu &amp; Voucher Giữ Chân{% endblock %}
 {% block topbar_extra %}
+<button type="button" data-modal-open="m-plan-edit" class="btn btn-outline btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">sell</span>+ Tạo / Sửa Gói Tập
+</button>
 <button type="button" data-modal-open="m-manual-order" class="btn btn-outline btn-sm text-xs">
   <span class="material-symbols-outlined text-[16px]">fact_check</span>Đối soát tay
 </button>
@@ -27,7 +30,7 @@
 
   <!-- Sub-tabs -->
   <div class="flex gap-1.5 overflow-x-auto">
-    {% for k, lbl in (('orders','Duyệt Nạp & Gia Hạn VietQR'),('freeze','Yêu Cầu Bảo Lưu Thẻ'),('expiring','Sắp / Đã Hết Hạn (' ~ expiring|length ~ ')'),('gift','Thứ Hạng & Trao Voucher')) %}
+    {% for k, lbl in (('orders','Duyệt Nạp & Gia Hạn VietQR'),('freeze','Duyệt Bảo Lưu (Freeze)'),('plans','Quản Lý Gói Tập & Giá'),('branches','Quản Lý Chi Nhánh'),('expiring','Sắp / Đã Hết Hạn (' ~ expiring|length ~ ')'),('gift','Thứ Hạng & Trao Voucher')) %}
       <a href="{{ url_for('manager.rewards', tab=k) }}" class="tab {{ 'tab-active' if tab == k else 'bg-white border border-line' }}">{{ lbl }}</a>
     {% endfor %}
   </div>
@@ -94,6 +97,54 @@
       </div>
     </section>
 
+  {% elif tab == 'plans' %}
+    <section class="card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-head font-extrabold text-lg">Danh Mục Gói Tập &amp; Bảng Giá</h2>
+        <button type="button" data-modal-open="m-plan-edit" class="btn btn-primary btn-sm">+ Thêm Gói Tập Mới</button>
+      </div>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for p in all_plans %}
+        <div class="p-4 rounded-2xl border border-line bg-surf-low/60 space-y-2 {{ 'opacity-60' if not p.active }}">
+          <div class="flex items-center justify-between">
+            <span class="pill bg-rolex-soft text-rolex">{{ p.code }} · {{ p.kind|upper }}</span>
+            <span class="text-xs font-bold {{ 'text-emerald-700' if p.active else 'text-rose-600' }}">{{ 'Đang mở bán' if p.active else 'Đã ẩn' }}</span>
+          </div>
+          <div class="font-head font-extrabold text-base">{{ p.name }}</div>
+          <div class="font-head text-xl font-extrabold text-rolex">{{ p.price|vnd }}đ <span class="text-xs font-normal text-muted">/ {{ p.days }} ngày</span></div>
+          {% if p.perks %}<p class="text-xs text-muted line-clamp-2">{{ p.perks }}</p>{% endif %}
+          <div class="flex gap-2 pt-1">
+            <button type="button" onclick="fillPlanModal('{{ p.id }}','{{ p.code }}','{{ p.name|e }}','{{ p.kind }}','{{ p.days }}','{{ p.price }}',`{{ (p.perks or '')|e }}`)" data-modal-open="m-plan-edit" class="btn btn-ghost btn-sm flex-1">Sửa giá / gói</button>
+            <form method="post" action="{{ url_for('manager.plan_toggle', pid=p.id) }}">{{ ui.csrf() }}<button class="btn btn-outline btn-sm">{{ 'Ẩn' if p.active else 'Mở lại' }}</button></form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+  {% elif tab == 'branches' %}
+    <section class="card p-5 space-y-4">
+      <h2 class="font-head font-extrabold text-lg">Quản Lý Cơ Sở / Chi Nhánh CLB</h2>
+      <div class="grid md:grid-cols-2 gap-4">
+        {% for b in all_branches %}
+        <form method="post" action="{{ url_for('manager.branch_save') }}" class="p-4 rounded-2xl bg-surf-low border border-line space-y-2.5">
+          {{ ui.csrf() }}
+          <input type="hidden" name="id" value="{{ b.id }}">
+          <div><label class="lbl">Tên chi nhánh</label><input name="name" value="{{ b.name }}" required class="input !bg-white"></div>
+          <div><label class="lbl">Địa chỉ hiển thị</label><input name="address" value="{{ b.address or '' }}" class="input !bg-white"></div>
+          <button type="submit" class="btn btn-outline btn-sm">Cập nhật chi nhánh</button>
+        </form>
+        {% endfor %}
+        <form method="post" action="{{ url_for('manager.branch_save') }}" class="p-4 rounded-2xl border-2 border-dashed border-rolex/30 space-y-2.5">
+          {{ ui.csrf() }}
+          <div class="font-head font-bold text-sm text-rolex">+ Mở Thêm Chi Nhánh Mới</div>
+          <div><label class="lbl">Tên cơ sở mới *</label><input name="name" required placeholder="VD: Cơ sở 3 - TP. Vinh" class="input"></div>
+          <div><label class="lbl">Địa chỉ</label><input name="address" placeholder="Số nhà, đường, phường..." class="input"></div>
+          <button type="submit" class="btn btn-primary btn-sm">Thêm Chi Nhánh</button>
+        </form>
+      </div>
+    </section>
+
   {% elif tab == 'expiring' %}
     <section class="card p-5 space-y-3">
       <h2 class="font-head font-extrabold text-lg">Hội Viên Sắp Hoặc Đã Hết Hạn Gói Tập</h2>
@@ -151,4 +202,33 @@
     <button type="submit" class="btn btn-primary w-full">Gửi Voucher Tới Ví Hội Viên</button>
   </form>
 {% endcall %}
+
+{% call ui.modal('m-plan-edit', 'Tạo Mới / Chỉnh Sửa Gói Tập & Bảng Giá') %}
+  <form method="post" action="{{ url_for('manager.plan_save') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <input type="hidden" name="id" id="plan-f-id" value="">
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Mã gói (VD: CB6T) *</label><input name="code" id="plan-f-code" required maxlength="10" class="input uppercase"></div>
+      <div><label class="lbl">Loại gói *</label><select name="kind" id="plan-f-kind" class="input"><option value="gym">Gym &amp; Pilates</option><option value="coach">Kèm Coach 1:1</option><option value="combo">Combo Toàn Diện</option></select></div>
+    </div>
+    <div><label class="lbl">Tên hiển thị gói tập *</label><input name="name" id="plan-f-name" required placeholder="Combo S-Line 6 Tháng" class="input"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Số ngày hiệu lực *</label><input name="days" id="plan-f-days" type="number" min="1" value="90" required class="input"></div>
+      <div><label class="lbl">Đơn giá (VNĐ) *</label><input name="price" id="plan-f-price" type="number" step="10000" min="0" value="3500000" required class="input"></div>
+    </div>
+    <div><label class="lbl">Quyền lợi gói</label><textarea name="perks" id="plan-f-perks" rows="2" placeholder="Tập không giới hạn ca + AI Coach 7 ngày..." class="input"></textarea></div>
+    <button type="submit" class="btn btn-primary w-full">Lưu Gói Tập</button>
+  </form>
+{% endcall %}
+<script>
+window.fillPlanModal = function(id, code, name, kind, days, price, perks) {
+  document.getElementById('plan-f-id').value = id;
+  document.getElementById('plan-f-code').value = code;
+  document.getElementById('plan-f-name').value = name;
+  document.getElementById('plan-f-kind').value = kind;
+  document.getElementById('plan-f-days').value = days;
+  document.getElementById('plan-f-price').value = price;
+  document.getElementById('plan-f-perks').value = perks;
+};
+</script>
 {% endblock %}

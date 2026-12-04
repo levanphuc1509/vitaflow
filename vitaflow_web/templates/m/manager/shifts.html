@@ -46,6 +46,24 @@
       {% endfor %}
     </section>
 
+    {% if shift_requests %}
+    <section class="card p-4 space-y-2.5">
+      <h2 class="font-head font-bold text-sm">Đơn nghỉ / đổi ca Coach</h2>
+      {% for req in shift_requests[:6] %}
+      <div class="p-2.5 rounded-xl bg-surf-low space-y-1.5 text-xs">
+        <div class="font-bold">{{ req.coach.full_name }} · {{ req.shift.name }} ({{ req.day.strftime('%d/%m') }})</div>
+        <div class="text-muted">{{ req.reason }}</div>
+        {% if req.status == 'pending' %}
+          <div class="grid grid-cols-2 gap-2">
+            <form method="post" action="{{ url_for('manager.shift_request_action', rid=req.id, action='approve') }}">{{ ui.csrf() }}<button class="btn btn-primary btn-sm w-full">Duyệt</button></form>
+            <form method="post" action="{{ url_for('manager.shift_request_action', rid=req.id, action='reject') }}">{{ ui.csrf() }}<button class="btn btn-danger btn-sm w-full">Từ chối</button></form>
+          </div>
+        {% else %}<span class="pill bg-white">{{ req.status }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
     {% call ui.modal('m-movr', 'Duyệt vượt sĩ số · ' ~ sel.name) %}
       <form method="post" action="{{ url_for('manager.shift_override', sid=sel.id) }}" class="space-y-3">
         {{ ui.csrf() }}

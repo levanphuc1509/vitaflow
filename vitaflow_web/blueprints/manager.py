@@ -6,13 +6,13 @@ from flask import Blueprint, abort, current_app, flash, jsonify, redirect, reque
 from sqlalchemy import func
 
 from extensions import db
-from models import (ConsultationLead, Escalation, Plan, PostLike, ReceptionRequest, Report, Post, PostComment,
+from models import (CoachShiftRequest, ConsultationLead, Escalation, MealLog, Plan, PostLike, ReceptionRequest, Report, Post, PostComment,
                     Booking, Branch, Checkin, FreezeRequest, Message, Order, Shift, ShiftOverride, User, Voucher)
-from services import (ESCALATION_CATEGORIES, RECEPTION_LABELS, RANK_ORDER, body_summary, can_chat, can_group,
-                      checked_in_ids, community_posts, contacts_for, current_shift, delete_user,
+from services import (ESCALATION_CATEGORIES, MEAL_LABELS, RECEPTION_LABELS, RANK_ORDER, ai_coach_context, body_summary,
+                      can_chat, can_group, checked_in_ids, community_posts, contacts_for, current_shift, delete_user,
                       effective_shift_capacity, expiring_members, extend_subscription, grant_voucher, groups_for,
-                      next_coach_code, notify, rank_info, ranked_members, shift_extra_slots, shift_state,
-                      students_of, sub_status, transfer_code)
+                      next_coach_code, next_member_code, notify, rank_info, ranked_members, run_personal_ai_coach,
+                      shift_extra_slots, shift_state, students_of, sub_status, transfer_code)
 from utils import render_template, float_or, int_or, manager_required, save_image
 from security import student_access, shift_access, owned_record
 
@@ -59,6 +59,16 @@ def dashboard():
     shift_rows = [{"shift": s, "state": shift_state(s), "count": len(checked_in_ids(s.id)),
                    "capacity": effective_shift_capacity(s)} for s in shifts]
     pending_reqs = ReceptionRequest.query.filter_by(status="pending").order_by(ReceptionRequest.id.desc()).limit(6).all()
+    new_leads = ConsultationLead.query.filter_by(status="new").order_by(ConsultationLead.id.desc()).limit(6).all()
+    month_start = datetime(today.year, today.month, 1)
+    rev_q = db.session.query(func.coalesce(func.sum(Order.amount), 0)).filter(Order.status == "confirmed")
+    if bid:
+        rev_q = rev_q.filter(Order.branch_id == bid)
+    revenue_total = int(rev_q.scalar() or 0)
+    revenue_month = int(rev_q.filter(Order.confirmed_at >= month_start).scalar() or 0)
+    total_cap = sum(r["capacity"] for r in shift_rows) or 1
+    total_booked = sum(Booking.query.filter_by(shift_id=r["shift"].id, day=today, status="booked").count() for r in shift_rows)
+    occupancy_pct = min(100, round(max(total_booked, sum(r["count"] for r in shift_rows)) * 100 / total_cap)) if shift_rows else 0
     kpi = {
         "members": len(members), "coaches": len(coaches),
         "expiring": len(expiring_members(members)),
@@ -66,10 +76,14 @@ def dashboard():
         "reports": Report.query.filter_by(status="open").count(),
         "checkins_today": Checkin.query.filter_by(day=today).count(),
         "escalations": Escalation.query.filter(Escalation.status.in_(["open", "in_progress"])).count(),
+        "revenue_month": revenue_month,
+        "revenue_total": revenue_total,
+        "occupancy_pct": occupancy_pct,
+        "shift_requests": CoachShiftRequest.query.filter_by(status="pending").count(),
     }
     return render_template("manager/dashboard.html", branch=branch, shift=shift, present=present, coaches=coaches,
                            on_duty=on_duty, shift_rows=shift_rows, kpi=kpi, sel_branch=bid,
-                           pending_reqs=pending_reqs, reception_labels=RECEPTION_LABELS)
+                           pending_reqs=pending_reqs, new_leads=new_leads, reception_labels=RECEPTION_LABELS)
 
 
 @bp.post("/reception/<int:rid>/done")
@@ -83,17 +97,37 @@ def reception_done(rid):
     return redirect(request.referrer or url_for("manager.dashboard"))
 
 
-# ------------------------------------------------------------ Nhịp sống & Cộng đồng
+# ------------------------------------------------------------ Nhịp sống, Thông báo & Quảng bá
+_CTA_OPTIONS = {
+    "membership": ("Xem gói ưu đãi", "/app/membership"),
+    "schedule": ("Đặt lịch tham gia", "/app/schedule"),
+    "rewards": ("Nhận quà & Ưu đãi", "/app/rewards"),
+}
+
+
 @bp.route("/community")
 @manager_required
 def community():
     f_kind = request.args.get("kind", "all")
+    tab = request.args.get("tab", "feed")
     posts = community_posts(current_user, filter_kind=f_kind, limit=30)
     liked = {l.post_id for l in PostLike.query.filter_by(user_id=current_user.id).all()}
-    events = Post.query.filter_by(kind="event").order_by(Post.id.desc()).limit(5).all()
+    events = Post.query.filter(Post.kind.in_(["event", "promo", "notice"])).order_by(Post.pinned.desc(), Post.id.desc()).limit(6).all()
     open_reports = Report.query.filter_by(status="open").count()
-    return render_template("manager/community.html", posts=posts, liked=liked, f_kind=f_kind,
-                           events=events, open_reports=open_reports, sel_branch=_branch_id())
+    report_rows = []
+    for r in Report.query.filter_by(status="open").order_by(Report.id.desc()).limit(30):
+        p = db.session.get(Post, r.post_id) if r.post_id else None
+        # Bảo vệ quyền riêng tư: Quản lý không đọc nội dung bài bữa ăn hoặc lý do nhạy cảm
+        safe_excerpt = (p.body[:120] if p and p.kind != "meal" and p.body else "Nội dung cộng đồng cần kiểm duyệt")
+        report_rows.append({
+            "r": r,
+            "target": db.session.get(User, r.target_user_id) if r.target_user_id else None,
+            "reporter": db.session.get(User, r.reporter_id),
+            "safe_excerpt": safe_excerpt,
+        })
+    return render_template("manager/community.html", posts=posts, liked=liked, f_kind=f_kind, tab=tab,
+                           events=events, open_reports=open_reports, report_rows=report_rows,
+                           cta_options=_CTA_OPTIONS, sel_branch=_branch_id())
 
 
 @bp.post("/community/post")
@@ -101,20 +135,73 @@ def community():
 def community_post():
     f = request.form
     kind = f.get("kind", "notice")
-    if kind not in ("notice", "event", "general"):
+    if kind not in ("notice", "promo", "event", "general"):
         kind = "notice"
     body = (f.get("body") or "").strip()[:1500]
     event_title = (f.get("event_title") or "").strip()[:160] or None
     event_date = (f.get("event_date") or "").strip()[:80] or None
+    pinned = bool(kind != "general" and f.get("pinned") in ("1", "on", "true"))
+    cta_type = f.get("cta_type", "")
+    cta_label, cta_url = _CTA_OPTIONS.get(cta_type, (None, None)) if kind != "general" else (None, None)
     img = save_image(request.files.get("image"))
     if not body and not event_title and not img:
-        flash("Vui lòng nhập nội dung thông báo hoặc tiêu đề sự kiện.", "warning")
+        flash("Vui lòng nhập nội dung bài đăng, tiêu đề chiến dịch hoặc chọn ảnh.", "warning")
     else:
-        db.session.add(Post(user_id=current_user.id, kind=kind, body=body or event_title,
-                            event_title=event_title, event_date=event_date, image_url=img))
+        db.session.add(Post(
+            user_id=current_user.id, kind=kind, body=body or event_title,
+            event_title=event_title if kind != "general" else None,
+            event_date=event_date if kind != "general" else None,
+            image_url=img, pinned=pinned, cta_label=cta_label, cta_url=cta_url,
+        ))
         db.session.commit()
-        flash("Đã đăng thông báo / sự kiện lên Nhịp Sống Cộng Đồng!", "success")
+        flash("Đã đăng lên bảng tin Nhịp Sống Cộng Đồng!", "success")
     return redirect(url_for("manager.community"))
+
+
+@bp.post("/community/post/<int:pid>/pin")
+@manager_required
+def community_pin(pid):
+    p = db.session.get(Post, pid) or abort(404)
+    if p.kind == "meal":
+        abort(403)
+    p.pinned = not bool(p.pinned)
+    db.session.commit()
+    flash("Đã ghim thông báo lên đầu bảng tin." if p.pinned else "Đã bỏ ghim bài viết.", "success")
+    return redirect(url_for("manager.community"))
+
+
+# ------------------------------------------------------------ AI Coach Cá Nhân (Quản lý)
+@bp.route("/ai-coach")
+@manager_required
+def ai_coach():
+    ctx = ai_coach_context(current_user)
+    return render_template("manager/ai_coach.html", role_mode="manager", sel_branch=_branch_id(), **ctx)
+
+
+@bp.post("/ai-coach/analyze")
+@manager_required
+def ai_coach_analyze():
+    ok, msg = run_personal_ai_coach(current_user, request.form)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("manager.ai_coach"))
+
+
+@bp.post("/ai-coach/photo")
+@manager_required
+def ai_coach_photo():
+    meal = request.form.get("meal", "bua_trua")
+    url = save_image(request.files.get("image"))
+    if meal not in MEAL_LABELS or not url:
+        flash("Vui lòng chọn ảnh bữa ăn hợp lệ.", "error")
+        return redirect(url_for("manager.ai_coach"))
+    log = MealLog.query.filter_by(user_id=current_user.id, day=date.today(), meal_key=meal).first()
+    if not log:
+        log = MealLog(user_id=current_user.id, day=date.today(), meal_key=meal)
+        db.session.add(log)
+    log.photo_url = url
+    db.session.commit()
+    flash("Đã lưu ảnh bữa ăn cá nhân của bạn!", "success")
+    return redirect(url_for("manager.ai_coach"))
 
 
 # ------------------------------------------------------------ Nhân sự, Coach & Thành viên
@@ -130,10 +217,101 @@ def staff():
         cq = cq.filter(User.full_name.ilike(f"%{q}%") | User.email.ilike(f"%{q}%"))
     coaches = cq.order_by(User.full_name).all()
     all_members = User.query.filter_by(role="member", active=True).order_by(User.full_name).all()
-    filtered_members = _members(bid, q if tab == "members" else "")
+    mq = User.query.filter_by(role="member")
+    if bid:
+        mq = mq.filter_by(branch_id=bid)
+    if q and tab == "members":
+        like = f"%{q}%"
+        mq = mq.filter(User.full_name.ilike(like) | User.member_code.ilike(like) | User.email.ilike(like))
+    filtered_members = mq.order_by(User.active.desc(), User.full_name).all()
     member_rows = [{"user": m, "rank": rank_info(m), "status": sub_status(m)} for m in filtered_members]
+    plans = Plan.query.filter_by(active=True).order_by(Plan.price).all()
     return render_template("manager/staff.html", coaches=coaches, all_members=all_members,
-                           member_rows=member_rows, tab=tab, q=q, sel_branch=bid)
+                           member_rows=member_rows, plans=plans, tab=tab, q=q, sel_branch=bid)
+
+
+@bp.post("/members/create")
+@manager_required
+def member_create_at_counter():
+    f = request.form
+    email = (f.get("email") or "").strip().lower()
+    full_name = (f.get("full_name") or "").strip()
+    pw = f.get("password") or ""
+    role = f.get("role", "member")
+    if role not in ("member", "coach"):
+        role = "member"
+    if not full_name or "@" not in email or len(pw) < 6:
+        flash("Cần nhập họ tên, email hợp lệ và mật khẩu từ 6 ký tự.", "error")
+        return redirect(url_for("manager.staff", tab="members" if role == "member" else "coaches"))
+    if User.query.filter_by(email=email).first():
+        flash("Email này đã tồn tại trong hệ thống.", "error")
+        return redirect(url_for("manager.staff", tab="members"))
+    branch_id = int_or(f.get("branch_id")) or _branch_id() or (Branch.query.first().id if Branch.query.first() else None)
+    u = User(full_name=full_name, email=email, phone=(f.get("phone") or "").strip()[:30],
+             role=role, branch_id=branch_id, active=True)
+    u.set_password(pw)
+    if role == "coach":
+        u.coach_code = next_coach_code()
+        u.title = (f.get("title") or "Huấn luyện viên").strip()[:120]
+        u.specialty = (f.get("specialty") or "Pilates & S-Line").strip()[:160]
+        db.session.add(u)
+        db.session.commit()
+        flash(f"Đã tạo tài khoản Coach {u.full_name} ({u.coach_code}) tại quầy.", "success")
+        return redirect(url_for("manager.staff", tab="coaches"))
+
+    u.member_code = next_member_code()
+    coach_id = int_or(f.get("coach_id")) or None
+    if coach_id:
+        c = db.session.get(User, coach_id)
+        if c and c.role == "coach" and c.active:
+            u.coach_id = c.id
+    db.session.add(u)
+    db.session.flush()
+    plan = db.session.get(Plan, int_or(f.get("plan_id"), 0))
+    if plan:
+        extend_subscription(u, plan)
+        db.session.add(Order(user_id=u.id, plan_id=plan.id, branch_id=branch_id, coach_id=u.coach_id,
+                             amount=plan.price, transfer_code=transfer_code(u, plan),
+                             status="confirmed", confirmed_at=datetime.now()))
+    db.session.commit()
+    flash(f"Đã tạo hội viên {u.full_name} ({u.member_code}) tại quầy!", "success")
+    return redirect(url_for("manager.staff", tab="members"))
+
+
+@bp.post("/members/<int:uid>/toggle")
+@manager_required
+def member_toggle(uid):
+    m = db.session.get(User, uid) or abort(404)
+    if m.role != "member":
+        abort(403)
+    m.active = not m.active
+    db.session.commit()
+    flash(f"Tài khoản hội viên {m.full_name} đã được {'mở khoá' if m.active else 'tạm khoá'}.", "success")
+    return redirect(url_for("manager.staff", tab="members"))
+
+
+@bp.post("/members/<int:uid>/update")
+@manager_required
+def member_update_assignment(uid):
+    m = db.session.get(User, uid) or abort(404)
+    if m.role != "member":
+        abort(403)
+    f = request.form
+    if f.get("branch_id"):
+        b = db.session.get(Branch, int_or(f.get("branch_id"), 0))
+        if b:
+            m.branch_id = b.id
+    cid = int_or(f.get("coach_id"), 0)
+    if cid == 0:
+        m.coach_id = None
+    else:
+        c = db.session.get(User, cid)
+        if c and c.role == "coach" and c.active:
+            m.coach_id = c.id
+            notify(m.id, f"Quản lý đã phân công Coach {c.full_name} đồng hành cùng bạn.", "/app/messages", "groups")
+    db.session.commit()
+    flash(f"Đã cập nhật Coach / Cơ sở cho {m.full_name}.", "success")
+    return redirect(url_for("manager.staff", tab="members"))
 
 
 def _fill_coach(u, f, creating=False):
@@ -324,9 +502,42 @@ def shifts():
     extra_map = {s.id: shift_extra_slots(s.id) for s in shift_list}
     cap_map = {s.id: effective_shift_capacity(s) for s in shift_list}
     booked_counts = {s.id: Booking.query.filter_by(shift_id=s.id, day=date.today(), status="booked").count() for s in shift_list}
+    shift_requests = (CoachShiftRequest.query
+                      .order_by(CoachShiftRequest.status.desc(), CoachShiftRequest.id.desc()).limit(20).all())
     return render_template("manager/shifts.html", shift_list=shift_list, sel=sel, monitor=monitor, coaches=coaches,
                            states={s.id: shift_state(s) for s in shift_list}, sel_branch=bid,
-                           extra_map=extra_map, cap_map=cap_map, booked_counts=booked_counts)
+                           extra_map=extra_map, cap_map=cap_map, booked_counts=booked_counts,
+                           shift_requests=shift_requests)
+
+
+@bp.post("/shifts/requests/<int:rid>/<action>")
+@manager_required
+def shift_request_action(rid, action):
+    req = db.session.get(CoachShiftRequest, rid) or abort(404)
+    if action not in ("approve", "reject") or req.status != "pending":
+        flash("Đơn này đã được xử lý trước đó.", "warning")
+        return redirect(url_for("manager.shifts"))
+    sub_id = int_or(request.form.get("substitute_coach_id")) or req.substitute_coach_id
+    note = (request.form.get("manager_note") or "").strip()[:300]
+    req.handled_by_id = current_user.id
+    req.manager_note = note
+    if action == "approve":
+        req.status = "approved"
+        if sub_id:
+            sub_coach = db.session.get(User, sub_id)
+            if sub_coach and sub_coach.role == "coach" and sub_coach.active:
+                req.substitute_coach_id = sub_coach.id
+                if sub_coach not in req.shift.coaches:
+                    req.shift.coaches.append(sub_coach)
+                notify(sub_coach.id, f"Quản lý phân công bạn dạy thay {req.shift.name} ngày {req.day:%d/%m}.", "/coach/", "event_available")
+        notify(req.coach_id, f"Đơn {'xin nghỉ' if req.req_type == 'leave' else 'đổi ca'} {req.shift.name} ({req.day:%d/%m}) đã được duyệt.", "/coach/", "verified")
+        flash(f"Đã duyệt đơn ca {req.shift.name} của Coach {req.coach.full_name}.", "success")
+    else:
+        req.status = "rejected"
+        notify(req.coach_id, f"Đơn ca {req.shift.name} ({req.day:%d/%m}) chưa được duyệt. {note}", "/coach/", "error")
+        flash("Đã từ chối đơn xin nghỉ/đổi ca.", "success")
+    db.session.commit()
+    return redirect(url_for("manager.shifts"))
 
 
 @bp.post("/shifts/<int:sid>/override")
@@ -506,8 +717,71 @@ def rewards():
     orders = Order.query.order_by(Order.status.desc(), Order.id.desc()).limit(40).all()
     freezes = FreezeRequest.query.order_by(FreezeRequest.status.desc(), FreezeRequest.id.desc()).limit(30).all()
     plans = Plan.query.filter_by(active=True).order_by(Plan.price).all()
+    all_plans = Plan.query.order_by(Plan.active.desc(), Plan.price).all()
+    all_branches = Branch.query.order_by(Branch.id).all()
     return render_template("manager/rewards.html", tab=tab, counts=counts, orders=orders, freezes=freezes,
-                           expiring=expiring_members(ms), members=ms, ranked=ranked, sel_branch=bid, plans=plans)
+                           expiring=expiring_members(ms), members=ms, ranked=ranked, sel_branch=bid,
+                           plans=plans, all_plans=all_plans, all_branches=all_branches)
+
+
+@bp.post("/plans/save")
+@manager_required
+def plan_save():
+    f = request.form
+    pid = int_or(f.get("id"))
+    code = (f.get("code") or "").strip().upper()[:10]
+    name = (f.get("name") or "").strip()[:100]
+    kind = f.get("kind", "gym")
+    if kind not in ("gym", "coach", "combo"):
+        kind = "gym"
+    days = max(1, int_or(f.get("days"), 30) or 30)
+    price = max(0, int_or(f.get("price"), 500000) or 500000)
+    perks = (f.get("perks") or "").strip()[:600]
+    if not code or not name:
+        flash("Vui lòng nhập Mã gói và Tên gói tập.", "error")
+        return redirect(url_for("manager.rewards", tab="plans"))
+    dup = Plan.query.filter(Plan.code == code, Plan.id != (pid or 0)).first()
+    if dup:
+        flash(f"Mã gói {code} đã tồn tại.", "error")
+        return redirect(url_for("manager.rewards", tab="plans"))
+    p = db.session.get(Plan, pid) if pid else Plan(code=code, active=True)
+    p.code, p.name, p.kind, p.days, p.price, p.perks = code, name, kind, days, price, perks
+    db.session.add(p)
+    db.session.commit()
+    flash(f"Đã lưu gói tập {p.name} ({p.code}).", "success")
+    return redirect(url_for("manager.rewards", tab="plans"))
+
+
+@bp.post("/plans/<int:pid>/toggle")
+@manager_required
+def plan_toggle(pid):
+    p = db.session.get(Plan, pid) or abort(404)
+    p.active = not bool(p.active)
+    db.session.commit()
+    flash(f"Gói {p.name} đã {'mở bán lại' if p.active else 'tạm ẩn'}.", "success")
+    return redirect(url_for("manager.rewards", tab="plans"))
+
+
+@bp.post("/branches/save")
+@manager_required
+def branch_save():
+    f = request.form
+    bid = int_or(f.get("id"))
+    name = (f.get("name") or "").strip()[:120]
+    address = (f.get("address") or "").strip()[:200]
+    if not name:
+        flash("Vui lòng nhập tên cơ sở / chi nhánh.", "error")
+        return redirect(url_for("manager.rewards", tab="branches"))
+    b = db.session.get(Branch, bid) if bid else Branch()
+    b.name, b.address = name, address
+    if f.get("lat"):
+        b.lat = float_or(f.get("lat"), 10.80)
+    if f.get("lng"):
+        b.lng = float_or(f.get("lng"), 106.74)
+    db.session.add(b)
+    db.session.commit()
+    flash(f"Đã lưu thông tin chi nhánh «{b.name}».", "success")
+    return redirect(url_for("manager.rewards", tab="branches"))
 
 
 @bp.post("/rewards/order/manual")

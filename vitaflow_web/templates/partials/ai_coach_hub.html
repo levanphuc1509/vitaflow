@@ -1,0 +1,318 @@
+{# Trung tâm AI Coach Cá Nhân dùng chung cho Thành Viên, Coach & Quản Lý (Web/PC & Mobile) - chuẩn Stitch v3 #}
+{% set analyze_url = url_for('member.ai_suggest_analyze') if role_mode == 'member' else (url_for('coach.ai_coach_analyze') if role_mode == 'coach' else url_for('manager.ai_coach_analyze')) %}
+{% set photo_url = url_for('member.nutrition_photo') if role_mode == 'member' else (url_for('coach.ai_coach_photo') if role_mode == 'coach' else url_for('manager.ai_coach_photo')) %}
+
+<div class="space-y-5">
+  <!-- Header Banner Stitch -->
+  <section class="rounded-[22px] p-5 bg-gradient-to-r from-[#ffd9e4] via-[#fff0f5] to-[#e9ddff] border border-[#b60051]/15 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+    <div>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#b60051] text-white text-[10px] font-extrabold uppercase tracking-wider">
+        <span class="material-symbols-outlined text-[14px]">auto_awesome</span>
+        AI COACH CÁ NHÂN • {{ 'THÀNH VIÊN' if role_mode == 'member' else ('COACH' if role_mode == 'coach' else 'QUẢN LÝ') }}
+      </span>
+      <h1 class="font-head text-lg sm:text-xl font-extrabold text-[#1f1a1c] mt-2">Phân Tích Chỉ Số &amp; Lộ Trình 7 Ngày</h1>
+      <p class="text-xs text-[#5c4f54]">Cá nhân hoá thực đơn 3 bữa &amp; lịch tập hàng tuần trực tiếp từ độ tuổi, số đo 3 vòng, giới tính và sở thích ăn uống của bạn. {{ body_disclaimer }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <span class="px-3 py-1.5 rounded-xl bg-white/85 text-[#5516be] text-xs font-extrabold border border-[#5516be]/20">
+        {{ 'AI Gemini Đang Bật' if ai_consent else 'Chế Độ Offline Chuẩn' }}
+      </span>
+      {% if role_mode == 'member' and current_user.coach %}
+        <a href="{{ url_for('member.messages', peer=current_user.coach_id) }}" class="px-3 py-1.5 rounded-xl bg-white text-[#b60051] text-xs font-extrabold border border-[#ffd9e4] inline-flex items-center gap-1">
+          <span class="material-symbols-outlined text-[15px]">chat</span>Coach {{ current_user.coach.first_name }}
+        </a>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Form nhập chỉ số đầu vào (Đúng thứ tự 4 hàng chuẩn) -->
+  <form method="post" action="{{ analyze_url }}" class="bg-white rounded-[22px] border border-[#e9ddff] p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+    {{ ui.csrf() }}
+    <input type="hidden" name="has_consent_toggles" value="1">
+    <input type="hidden" name="sex" value="{{ sex_choice }}">
+    <input type="hidden" name="save_as_template" value="0">
+    {% if role_mode == 'member' %}<input type="hidden" name="coach_share_present" value="1">{% endif %}
+
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <h2 class="text-sm font-extrabold text-[#1f1a1c] flex items-center gap-2">
+        <span class="material-symbols-outlined text-[#b60051] text-[20px]">straighten</span>
+        Chỉ Số Cơ Thể &amp; Lưu Ý Bữa Ăn
+      </h2>
+      <div class="flex items-center gap-2 text-[11px]">
+        {% if bm_summary.whr %}<span class="px-2 py-0.5 rounded-full bg-[#ffd9e4]/60 text-[#b60051] font-bold">WHR: {{ bm_summary.whr.value }} (tham khảo)</span>{% endif %}
+        {% if bm_summary.whtr %}<span class="px-2 py-0.5 rounded-full bg-[#e9ddff]/70 text-[#5516be] font-bold">WHtR: {{ bm_summary.whtr.value }}</span>{% endif %}
+        <span class="font-bold text-[#5516be] bg-[#e9ddff]/60 px-2.5 py-1 rounded-full">4 bước nhanh</span>
+      </div>
+    </div>
+
+    <!-- Hàng 1: Độ tuổi | Cân nặng (kg) | Chiều cao (cm) -->
+    <div class="grid grid-cols-3 gap-3 sm:gap-4">
+      <label class="flex flex-col gap-1">
+        <span class="text-[11px] font-bold text-[#5c4f54]">Độ tuổi</span>
+        <input name="age" type="number" min="18" max="100" required value="{{ prof.age or 26 }}" class="w-full rounded-xl border border-[#e9ddff] bg-[#fdfbfc] px-3 py-2 text-sm font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="text-[11px] font-bold text-[#5c4f54]">Cân nặng (kg)</span>
+        <input name="weight" type="number" step="0.1" min="25" max="300" required value="{{ last_body.weight_kg if last_body and last_body.weight_kg else (prof.weight_kg or 54) }}" class="w-full rounded-xl border border-[#e9ddff] bg-[#fdfbfc] px-3 py-2 text-sm font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="text-[11px] font-bold text-[#5c4f54]">Chiều cao (cm)</span>
+        <input name="height" type="number" step="0.1" min="100" max="250" required value="{{ last_body.height_cm if last_body and last_body.height_cm else (prof.height_cm or 160) }}" class="w-full rounded-xl border border-[#e9ddff] bg-[#fdfbfc] px-3 py-2 text-sm font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+      </label>
+    </div>
+
+    <!-- Hàng 2: Số đo 3 vòng (Ngực - Eo - Mông) -->
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <span class="text-[11px] font-extrabold text-[#b60051]">Số đo 3 vòng (Ngực • Eo • Mông)</span>
+        <div class="flex items-center gap-2 text-[11px]">
+          <span class="text-[#5c4f54] font-semibold">Nguồn đo:</span>
+          <select id="ai-coach-source" name="source" class="rounded-lg border border-[#e9ddff] bg-[#e9ddff]/30 px-2 py-1 font-bold text-[#5516be] focus:outline-none">
+            <option value="manual" {{ 'selected' if not last_body or last_body.source != 'device' }}>Tự đo thủ công</option>
+            <option value="device" {{ 'selected' if last_body and last_body.source == 'device' }}>Máy đo thiết bị</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 sm:gap-4">
+        <label class="flex flex-col gap-1">
+          <span class="text-[11px] font-bold text-[#5c4f54]">Vòng ngực (cm)</span>
+          <input name="bust_cm" type="number" step="0.1" min="50" max="200" placeholder="VD: 86" value="{{ last_body.bust_cm if last_body and last_body.bust_cm else '' }}" class="w-full rounded-xl border border-[#ffd9e4] bg-[#fff9fb] px-3 py-2 text-sm font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[11px] font-bold text-[#5c4f54]">Vòng eo (cm)</span>
+          <input name="waist_cm" type="number" step="0.1" min="40" max="200" placeholder="VD: 64" value="{{ last_body.waist_cm if last_body and last_body.waist_cm else '' }}" class="w-full rounded-xl border border-[#ffd9e4] bg-[#fff9fb] px-3 py-2 text-sm font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[11px] font-bold text-[#5c4f54]">Vòng mông (cm)</span>
+          <input name="hip_cm" type="number" step="0.1" min="40" max="200" placeholder="VD: 92" value="{{ last_body.hip_cm if last_body and last_body.hip_cm else '' }}" class="w-full rounded-xl border border-[#ffd9e4] bg-[#fff9fb] px-3 py-2 text-sm font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+        </label>
+      </div>
+      <div id="ai-coach-bf-wrap" class="{{ '' if last_body and last_body.source == 'device' else 'hidden' }} pt-1">
+        <label class="inline-flex items-center gap-2 text-xs">
+          <span class="font-bold text-[#5c4f54]">Tỷ lệ mỡ từ máy đo (%):</span>
+          <input name="body_fat" type="number" step="0.1" min="3" max="70" value="{{ last_body.body_fat if last_body and last_body.body_fat else '' }}" class="w-24 rounded-lg border border-[#e9ddff] px-2.5 py-1 font-bold">
+        </label>
+      </div>
+    </div>
+
+    <!-- Hàng 3: Giới tính + Mục tiêu + Mức vận động (ẩn hoàn toàn công thức y tế) -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div class="flex flex-col gap-1">
+        <span class="text-[11px] font-bold text-[#5c4f54]">Giới tính</span>
+        <div class="grid grid-cols-2 gap-1.5 bg-[#f7f4f6] p-1 rounded-xl">
+          <button type="button" data-sex-btn="female" class="{{ 'py-2 rounded-lg text-xs font-extrabold bg-[#b60051] text-white shadow-sm transition' if sex_choice != 'male' else 'py-2 rounded-lg text-xs font-bold text-[#5c4f54] transition' }}">Nữ</button>
+          <button type="button" data-sex-btn="male" class="{{ 'py-2 rounded-lg text-xs font-extrabold bg-[#b60051] text-white shadow-sm transition' if sex_choice == 'male' else 'py-2 rounded-lg text-xs font-bold text-[#5c4f54] transition' }}">Nam</button>
+        </div>
+      </div>
+      <label class="flex flex-col gap-1">
+        <span class="text-[11px] font-bold text-[#5c4f54]">Mục tiêu</span>
+        <select name="goal" class="w-full rounded-xl border border-[#e9ddff] bg-[#fdfbfc] px-3 py-2.5 text-xs font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+          <option value="giam_can" {{ 'selected' if prof.fitness_goal == 'giam_can' }}>Giảm mỡ siết eo</option>
+          <option value="tang_co" {{ 'selected' if prof.fitness_goal == 'tang_co' }}>Tăng cơ săn chắc</option>
+          <option value="can_bang" {{ 'selected' if prof.fitness_goal == 'can_bang' }}>Giữ dáng cân bằng</option>
+        </select>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="text-[11px] font-bold text-[#5c4f54]">Mức vận động</span>
+        <select name="activity" class="w-full rounded-xl border border-[#e9ddff] bg-[#fdfbfc] px-3 py-2.5 text-xs font-bold text-[#1f1a1c] focus:outline-none focus:border-[#b60051]">
+          <option value="nhe" {{ 'selected' if prof.activity_level == 'nhe' }}>Nhẹ (1–2 buổi/tuần)</option>
+          <option value="vua" {{ 'selected' if not prof.activity_level or prof.activity_level == 'vua' }}>Vừa (3–5 buổi/tuần)</option>
+          <option value="nhieu" {{ 'selected' if prof.activity_level == 'nhieu' }}>Cao (6–7 buổi/tuần)</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- Hàng 4: Lưu ý bữa ăn (Ăn chay + Đồ kiêng, dị ứng hoặc sở thích cá nhân) -->
+    <div class="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-[#f9f6fb] border border-[#e9ddff]">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <span class="text-xs font-extrabold text-[#5516be]">Lưu ý bữa ăn &amp; Sở thích cá nhân</span>
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input name="vegetarian" value="1" type="checkbox" {{ 'checked' if is_vegetarian }} class="w-4 h-4 accent-[#5516be] rounded">
+          <span class="text-xs font-bold text-[#1f1a1c]">Ăn chay</span>
+        </label>
+      </div>
+      <input id="ai-coach-food-notes" name="food_notes" type="text" value="{{ food_notes }}" placeholder="Đồ kiêng, dị ứng hoặc sở thích ăn uống cá nhân (VD: dị ứng hải sản, đậu phộng, kiêng cay, thích ức gà, khoai lang...)" class="w-full rounded-xl border border-[#e9ddff] bg-white px-3.5 py-2.5 text-xs text-[#1f1a1c] placeholder:text-[#8c7b82] focus:outline-none focus:border-[#5516be]">
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-ai-chip="Dị ứng hải sản" class="px-2.5 py-1 rounded-full bg-[#ffd9e4]/70 text-[#b60051] text-[11px] font-bold hover:bg-[#ffd9e4]">+ Dị ứng hải sản</button>
+        <button type="button" data-ai-chip="Dị ứng đậu phộng" class="px-2.5 py-1 rounded-full bg-[#ffd9e4]/70 text-[#b60051] text-[11px] font-bold hover:bg-[#ffd9e4]">+ Dị ứng đậu phộng</button>
+        <button type="button" data-ai-chip="Không sữa" class="px-2.5 py-1 rounded-full bg-[#ffd9e4]/70 text-[#b60051] text-[11px] font-bold hover:bg-[#ffd9e4]">+ Không sữa</button>
+        <button type="button" data-ai-chip="Kiêng cay" class="px-2.5 py-1 rounded-full bg-[#e9ddff] text-[#5516be] text-[11px] font-bold hover:bg-[#e9ddff]/80">+ Kiêng cay</button>
+        <button type="button" data-ai-chip="Thích ức gà" class="px-2.5 py-1 rounded-full bg-[#e9ddff] text-[#5516be] text-[11px] font-bold hover:bg-[#e9ddff]/80">+ Thích ức gà</button>
+        <button type="button" data-ai-chip="Thích khoai lang" class="px-2.5 py-1 rounded-full bg-[#e9ddff] text-[#5516be] text-[11px] font-bold hover:bg-[#e9ddff]/80">+ Khoai lang</button>
+      </div>
+    </div>
+
+    <!-- Chân form -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e9ddff]/70">
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 text-xs font-bold text-[#1f1a1c] cursor-pointer">
+          <input type="checkbox" name="ai_consent" value="1" {{ 'checked' if ai_consent }} class="w-4 h-4 accent-[#5516be] rounded">
+          <span>Bật AI Gemini</span>
+        </label>
+        {% if role_mode == 'member' %}
+        <label class="flex items-center gap-2 text-xs font-bold text-[#1f1a1c] cursor-pointer">
+          <input type="checkbox" name="coach_share_consent" value="1" {{ 'checked' if current_user.coach_share_consent }} class="w-4 h-4 accent-[#b60051] rounded">
+          <span>Chia sẻ lộ trình với Coach</span>
+        </label>
+        {% elif role_mode == 'coach' %}
+        <button type="button" id="btn-save-template" class="px-3.5 py-2 rounded-xl bg-[#e9ddff] text-[#5516be] text-xs font-extrabold hover:opacity-90 transition">
+          Lưu làm lịch mẫu tham khảo
+        </button>
+        {% endif %}
+      </div>
+      <button type="submit" class="w-full sm:w-auto justify-center px-5 py-3 rounded-2xl bg-gradient-to-r from-[#b60051] to-[#5516be] text-white text-xs font-extrabold shadow-md hover:opacity-95 transition flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px]">bolt</span>
+        <span>Phân tích &amp; Tạo Thực Đơn + Lịch Tập 7 Ngày</span>
+      </button>
+    </div>
+  </form>
+
+  {% if role_mode == 'member' and ts and ts.coach_feedback %}
+  <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs flex items-start gap-2.5">
+    <span class="material-symbols-outlined text-amber-700 text-[18px] shrink-0">verified</span>
+    <div>
+      <div class="font-extrabold text-amber-900">Góp ý &amp; duyệt lộ trình 1:1 từ Coach</div>
+      <p class="text-amber-800 mt-0.5">{{ ts.coach_feedback }}</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Khối Kết quả đầu ra: Thực đơn 3 bữa + Lịch tập 7 ngày -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Cột Trái: Khu vực Thực đơn 3 bữa -->
+    <div class="lg:col-span-5 bg-white rounded-[22px] border border-[#ffd9e4] p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-[#1f1a1c]">Thực Đơn 3 Bữa Phù Hợp {% if menu_row %}<span class="text-[11px] font-semibold text-muted">(v{{ menu_row.version }})</span>{% endif %}</h2>
+          <p class="text-[11px] font-bold text-[#b60051]">
+            {% if stats %}
+              {{ stats.calo_muc_tieu|round|int }} kcal • Đạm {{ stats.macro.protein_g }}g • Tinh bột {{ stats.macro.carb_g }}g • Béo {{ stats.macro.fat_g }}g{{ ' • Chay' if is_vegetarian else '' }}
+            {% else %}
+              Thực đơn cân bằng Việt Nam{{ ' • Chay' if is_vegetarian else '' }}
+            {% endif %}
+          </p>
+        </div>
+        {% if role_mode == 'member' %}
+          <a href="{{ url_for('member.nutrition') }}" class="px-2.5 py-1 rounded-full bg-[#ffd9e4]/60 text-[#b60051] text-[10px] font-extrabold">Nhật ký bữa →</a>
+        {% else %}
+          <span class="px-2.5 py-1 rounded-full bg-[#ffd9e4]/60 text-[#b60051] text-[10px] font-extrabold">Hôm nay</span>
+        {% endif %}
+      </div>
+
+      <div id="ai-coach-meals" class="flex flex-col gap-3">
+        {% if menu %}
+          {% for mkey, mlabel in (('bua_sang', 'Bữa sáng'), ('bua_trua', 'Bữa trưa'), ('bua_toi', 'Bữa tối')) %}
+            {% set items = menu.get(mkey, []) %}
+            {% set meal_kcal = items|sum(attribute='calo') %}
+            {% set mlog = logs.get(mkey) %}
+            <div data-meal-card="{{ mkey }}" class="p-3.5 rounded-2xl bg-[#fff9fb] border border-[#ffd9e4]/70 flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#b60051]">{{ mlabel }} • <span class="meal-kcal">{{ meal_kcal }} kcal</span></span>
+                <button type="button" data-ai-meal-swap="{{ mkey }}" data-index="0" class="px-2.5 py-1 rounded-lg bg-[#e9ddff] text-[#5516be] text-[10px] font-bold hover:opacity-90">Đổi món</button>
+              </div>
+              <p class="meal-text text-xs font-semibold text-[#1f1a1c] leading-relaxed">
+                {% for it in items %}{{ it.ten_mon }} ({{ it.dinh_luong_g }}g){{ ' + ' if not loop.last }}{% endfor %}
+              </p>
+              {% if mlog and mlog.photo_url %}
+                <img src="{{ mlog.photo_url }}" alt="{{ mlabel }}" class="w-full h-28 object-cover rounded-xl border border-[#ffd9e4]">
+              {% endif %}
+              {% if mlog and mlog.score %}
+                <div class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">Coach chấm: {{ mlog.score }}/10 {{ '— ' ~ mlog.coach_note if mlog.coach_note }}</div>
+              {% endif %}
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" data-ai-meal-followed="{{ mkey }}" class="flex-1 py-1.5 rounded-xl text-[11px] font-bold transition {{ 'bg-[#b60051] text-white' if mlog and mlog.followed_ai else 'bg-[#ffd9e4]/60 text-[#b60051]' }}">
+                  {{ '✓ Đã ghi nhận ăn chuẩn gợi ý' if mlog and mlog.followed_ai else '✓ Đã ăn đúng gợi ý' }}
+                </button>
+                <button type="button" data-ai-meal-photo="{{ mkey }}" class="px-3 py-1.5 rounded-xl bg-white border border-[#e9ddff] text-[#5516be] text-[11px] font-bold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px]">photo_camera</span>Chụp ảnh
+                </button>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="py-8 text-center space-y-2">
+            <span class="material-symbols-outlined text-4xl text-[#b60051]/45">restaurant_menu</span>
+            <p class="text-xs text-[#5c4f54]">Điền 4 hàng chỉ số bên trên rồi bấm <strong>Phân tích &amp; Tạo Thực Đơn + Lịch Tập 7 Ngày</strong> để nhận mâm cơm 3 bữa phù hợp ngay.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Cột Phải: Khu vực Lịch tập 7 ngày -->
+    <div class="lg:col-span-7 bg-white rounded-[22px] border border-[#e9ddff] p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-[#1f1a1c]">Lịch Tập Hàng Tuần (7 Ngày) {% if ts %}<span class="text-[11px] font-semibold text-muted">(v{{ ts.version }})</span>{% endif %}</h2>
+          <p class="text-[11px] text-[#5c4f54]">Chọn ngày T2 → CN để đánh dấu hoàn thành hoặc đổi bài khi mỏi khớp</p>
+        </div>
+        {% if role_mode == 'member' %}
+          <a href="{{ url_for('member.training') }}" class="px-2.5 py-1 rounded-full bg-[#e9ddff]/70 text-[#5516be] text-[10px] font-extrabold">Xem bảng tuần đầy đủ →</a>
+        {% endif %}
+      </div>
+
+      <!-- Thanh chọn ngày T2 -> CN -->
+      <div class="grid grid-cols-7 gap-1.5">
+        {% for d in week_days %}
+          <button type="button" data-ai-day="{{ d.day_index }}" class="ai-day-btn py-2 rounded-xl text-xs font-extrabold {{ 'bg-[#5516be] text-white shadow-sm' if d.day_index == today_idx else 'bg-[#f5f1fa] text-[#5516be]' }}">{{ d.short }}</button>
+        {% endfor %}
+      </div>
+
+      <div id="ai-coach-day-title" class="px-3.5 py-2 rounded-xl bg-[#e9ddff]/50 text-[#5516be] text-xs font-extrabold">
+        {{ week_days[today_idx].title if week_days else 'Thứ 2 • Mông Đùi & Siết Eo (45 phút)' }}
+      </div>
+
+      <!-- Danh sách bài tập của ngày đang chọn -->
+      <div id="ai-coach-exercises" class="flex flex-col gap-2.5">
+        {% for ex in exercises %}
+        <div class="p-3 rounded-2xl bg-[#fdfbfc] border border-[#e9ddff] flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+            <input type="checkbox" data-ex-toggle="{{ ex.key }}" {{ 'checked' if ex.done }} class="w-4 h-4 accent-[#b60051] rounded shrink-0">
+            <div class="min-w-0">
+              <p class="ex-name text-xs font-extrabold {{ 'line-through text-slate-400' if ex.done else 'text-[#1f1a1c]' }}">{{ ex.name }}{{ ' • ' ~ ex.sets if ex.sets }}</p>
+              <p class="ex-caution text-[10px] text-[#5c4f54]">{{ ex.caution }}</p>
+            </div>
+          </label>
+          <button type="button" data-ex-swap="{{ ex.key }}" class="px-2.5 py-1.5 rounded-lg bg-[#ffd9e4]/70 text-[#b60051] text-[10px] font-bold shrink-0">Đổi bài (khi mỏi khớp)</button>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Ô Hỏi / Điều chỉnh nhanh với AI Coach -->
+      <div class="p-3 rounded-2xl bg-[#f9f6fb] border border-[#e9ddff] flex flex-col gap-2">
+        <span class="text-[11px] font-extrabold text-[#5516be]">Hỏi / Điều chỉnh nhanh với AI Coach</span>
+        <div id="ai-coach-chat-reply" class="text-[11px] text-[#1f1a1c] hidden bg-white p-2.5 rounded-xl border border-[#e9ddff] leading-relaxed"></div>
+        <div class="flex gap-2">
+          <input id="ai-coach-chat-in" type="text" placeholder="VD: Hôm nay hơi đau gối, giảm tải giúp mình / Đang ngày đèn đỏ..." class="flex-1 rounded-xl border border-[#e9ddff] bg-white px-3 py-2 text-xs text-[#1f1a1c] focus:outline-none focus:border-[#5516be]">
+          <button type="button" id="ai-coach-chat-send" class="px-3.5 py-2 rounded-xl bg-[#5516be] text-white text-xs font-bold shrink-0">Gửi</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script id="ai-coach-week-data" type="application/json">{{ {"weekDays": week_days, "todayIdx": today_idx}|tojson }}</script>
+
+{% call ui.modal('m-ai-meal-photo', 'Lưu ảnh bữa ăn') %}
+  <form method="post" action="{{ photo_url }}" enctype="multipart/form-data" class="space-y-3">
+    {{ ui.csrf() }}
+    {% if role_mode == 'member' %}<input type="hidden" name="back" value="ai_suggest">{% endif %}
+    <div>
+      <label class="lbl">Chọn bữa ăn</label>
+      <select name="meal" id="ai-photo-meal-select" class="input">
+        <option value="bua_sang">Bữa sáng</option>
+        <option value="bua_trua">Bữa trưa</option>
+        <option value="bua_toi">Bữa tối</option>
+      </select>
+    </div>
+    <div>
+      <label class="lbl">Tải ảnh mâm cơm</label>
+      <input type="file" name="image" accept="image/*" capture="environment" required class="input">
+    </div>
+    {% if role_mode in ('member', 'coach') %}
+      <label class="flex items-center gap-2 text-xs font-semibold">
+        <input type="checkbox" name="share"> Chia sẻ lên Nhịp Sống Cộng Đồng
+      </label>
+    {% endif %}
+    <button type="submit" class="btn btn-primary w-full">Lưu ảnh bữa ăn</button>
+  </form>
+{% endcall %}
