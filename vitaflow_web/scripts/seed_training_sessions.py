@@ -1,7 +1,8 @@
 """Bổ sung idempotent lịch tập mẫu vào bảng training_session (chỉ THÊM, không sửa/xoá dữ liệu cũ).
 
-    python scripts/seed_training_sessions.py --db instance/vitaflow.db          # dry-run
-    python scripts/seed_training_sessions.py --db instance/vitaflow.db --apply  # sao lưu + ghi
+    python scripts/seed_training_sessions.py --db %TEMP%\\vitaflow_test.db          # dry-run trên DB tạm
+    python scripts/seed_training_sessions.py --db %TEMP%\\vitaflow_test.db --apply  # ghi vào DB tạm
+    # KHÔNG chạy vào instance/vitaflow.db (database thật)
 """
 import argparse
 import hashlib

@@ -12,3 +12,9 @@ Temp_Claude/
 **/logs/*.log
 vitaflow_web/cloudflared.exe
 *.py.bak*
+
+# Rust & Shared DB
+vitaflow_app/target/
+*.db
+*.sqlite
+*.sqlite3

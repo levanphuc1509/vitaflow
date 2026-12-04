@@ -3,7 +3,7 @@
 VitaFlow Web phục vụ giao diện PC, Mobile Web responsive và backend Flask. Nếu sau này có native app riêng, phải đánh giá lại bảo mật API, xác thực, quyền truy cập và chính sách dữ liệu trước khi triển khai client đó.
 
 ## 1. Chọn nơi chạy
-Bất kỳ nơi nào chạy được Docker/Python và có HTTPS: VPS (Ubuntu + nginx + certbot), Render, Fly.io, Railway… Cần tên miền và **ổ đĩa bền vững** cho thư mục `static/uploads` (ảnh hội viên); nếu dùng nền tảng có đĩa tạm, hãy gắn volume hoặc chuyển ảnh sang object storage trước khi chạy thật. SQLite là cấu hình mặc định trong local; chọn database production và kế hoạch backup/restore trước khi có dữ liệu thật.
+Bất kỳ nơi nào chạy được Docker/Python và có HTTPS: VPS (Ubuntu + nginx + certbot), Render, Fly.io, Railway… Cần tên miền và **ổ đĩa bền vững** cho thư mục `frontend/static/uploads` (ảnh hội viên); nếu dùng nền tảng có đĩa tạm, hãy gắn volume hoặc chuyển ảnh sang object storage trước khi chạy thật. SQLite là cấu hình mặc định trong local; chọn database production và kế hoạch backup/restore trước khi có dữ liệu thật.
 
 ## 2. Biến môi trường
 Sao chép `.env.example`, điền đủ. Tối thiểu: `APP_ENV=production`, `SECRET_KEY`, `DATABASE_URL`, `BEHIND_PROXY=1`, thông tin `COMPANY_NAME/SUPPORT_EMAIL/SUPPORT_PHONE`, tài khoản ngân hàng VietQR.
@@ -12,7 +12,7 @@ Nếu thiếu `SECRET_KEY`, ứng dụng **từ chối khởi động** (cố ý
 ## 3. Chạy
 ```bash
 docker build -t vitaflow .
-docker run -d --name vitaflow --env-file .env -p 8000:8000 -v vitaflow_uploads:/app/static/uploads vitaflow
+docker run -d --name vitaflow --env-file .env -p 8000:8000 -v vitaflow_uploads:/app/frontend/static/uploads vitaflow
 ```
 Đặt nginx/Caddy phía trước, trỏ domain → cổng 8000 và bật HTTPS (Let's Encrypt). Kiểm tra `https://domain/login`.
 
@@ -35,4 +35,4 @@ Backend có phần gửi push qua FCM/APNs nhưng repository hiện không chứ
 - Sao lưu PostgreSQL hằng ngày + sao lưu thư mục uploads.
 - Kiểm tra cấu hình rate limit, HTTPS, `SECRET_KEY`, quyền file và logging.
 - Giám sát lỗi (Sentry) và uptime.
-- Nhờ luật sư rà soát **Chính sách quyền riêng tư & Điều khoản** (`templates/public/legal.html`) — đây là bản mẫu theo đúng luồng dữ liệu của app, chưa phải tư vấn pháp lý.
+- Nhờ luật sư rà soát **Chính sách quyền riêng tư & Điều khoản** (`frontend/templates/public/legal.html`) — đây là bản mẫu theo đúng luồng dữ liệu của app, chưa phải tư vấn pháp lý.
