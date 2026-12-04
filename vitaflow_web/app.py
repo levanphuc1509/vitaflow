@@ -8,9 +8,9 @@ from flask_login import current_user
 
 from config import BASE_DIR, Config
 from extensions import db, migrate, login_manager
-from utils import apply_view_param, check_csrf, csrf_token, is_mobile, is_native_app, render_template, time_ago, vnd
-from security import init_security
-import throttle  # noqa
+from backend.utils import apply_view_param, check_csrf, csrf_token, is_mobile, is_native_app, render_template, time_ago, vnd
+from backend.security import init_security
+import backend.throttle  # noqa
 
 NAV = {
     "manager": [("manager.dashboard", "Tổng Quan Vận Hành", "dashboard"),
@@ -125,7 +125,7 @@ def create_app(config=None):
         if not current_user.is_authenticated:
             abort(403)
         from models import MealLog, Post, ProgressPhoto
-        from security import can_access_message
+        from backend.security import can_access_message
 
         media_url = url_for("static", filename=f"uploads/{filename}")
         progress_photos = ProgressPhoto.query.filter_by(url=media_url).all()
@@ -174,7 +174,7 @@ def create_app(config=None):
     app.add_template_filter(vnd, "vnd")
     app.add_template_filter(time_ago, "time_ago")
 
-    import services
+    import backend.services as services
     app.jinja_env.globals.update(csrf_token=csrf_token, rank_info=services.rank_info, sub_status=services.sub_status,
                                  MEAL_LABELS=services.MEAL_LABELS, today=date.today, ROLE_LABEL=ROLE_LABEL, qr_svg=services.qr_svg,
                                  COMPANY_NAME=app.config["COMPANY_NAME"], SUPPORT_EMAIL=app.config["SUPPORT_EMAIL"], SUPPORT_PHONE=app.config["SUPPORT_PHONE"])
