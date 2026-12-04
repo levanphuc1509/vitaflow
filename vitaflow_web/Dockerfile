@@ -4,7 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN mkdir -p instance static/uploads && useradd -m app && chown -R app /app
+RUN mkdir -p instance frontend/static/uploads && useradd -m app && chown -R app /app
 USER app
 EXPOSE 8000
 # SECRET_KEY, DATABASE_URL... truyền qua biến môi trường khi chạy container
