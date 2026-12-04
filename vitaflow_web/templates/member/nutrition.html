@@ -1,130 +1,182 @@
 {% extends "layout.html" %}
 {% import "partials/macros.html" as ui with context %}
-{% block title %}Dinh Dưỡng & Thực Đơn Cá Nhân{% endblock %}
-{% block page_title %}Dinh Dưỡng &amp; Nhật Ký Bữa Ăn{% endblock %}
+{% block title %}Dinh Dưỡng &amp; Chỉ Số Hiện Tại{% endblock %}
+{% block page_title %}Chỉ Số Cơ Thể Hiện Tại &amp; Bữa Ăn Đang Tuân Theo{% endblock %}
+{% block topbar_extra %}
+<button type="button" data-modal-open="m-measure" class="btn btn-outline btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">straighten</span>+ Cập nhật số đo hôm nay
+</button>
+<a href="{{ url_for('member.ai_suggest') }}" class="btn btn-primary btn-sm text-xs">
+  <span class="material-symbols-outlined text-[16px]">auto_awesome</span>Điều chỉnh tại AI Gợi Ý
+</a>
+{% endblock %}
 {% block content %}
-<div class="grid xl:grid-cols-[410px_1fr] gap-6 max-w-6xl mx-auto">
-  <div class="space-y-5">
-    <!-- Form 4 hàng chuẩn Stitch (ẩn hoàn toàn hằng số công thức y tế) -->
-    <form id="nutri-form" class="card p-5 space-y-4 border border-[#e9ddff]" data-ai-consent="{{ 1 if current_user.ai_consent else 0 }}">
-      {{ ui.csrf() }}
-      <input type="hidden" name="formula_parameter" value="{{ 'plus_5' if sex_choice == 'male' else 'minus_161' }}">
-      <div class="flex items-center justify-between">
-        <h3 class="font-head font-bold text-base flex items-center gap-2">
-          <span class="material-symbols-outlined text-primary">restaurant</span>Chỉ Số &amp; Lưu Ý Bữa Ăn
-        </h3>
-        <span class="pill bg-soft text-primary-dark text-[11px]">tham khảo</span>
+<div class="max-w-6xl mx-auto space-y-6">
+  <!-- Khối 1: Tổng quan Chỉ số cơ thể hiện tại & Mục tiêu dinh dưỡng đang theo -->
+  <section class="card p-6 space-y-4 bg-gradient-to-br from-white via-[#fff9fb] to-[#f9f6fb] border border-[#e9ddff]">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <span class="pill bg-soft text-primary-dark text-[11px]">HỒ SƠ CHỈ SỐ HIỆN TẠI · tham khảo</span>
+        <h2 class="font-head text-xl font-extrabold text-ink mt-1">Chỉ Số Cơ Thể &amp; Định Mức Dinh Dưỡng Đang Áp Dụng</h2>
+        <p class="text-xs text-muted">{{ body_disclaimer }}</p>
       </div>
-
-      <!-- Hàng 1: Độ tuổi | Cân nặng | Chiều cao -->
-      <div class="grid grid-cols-3 gap-2.5">
-        <div><label class="lbl">Độ tuổi</label><input name="age" type="number" min="18" max="100" required class="input" value="{{ prof.age }}"></div>
-        <div><label class="lbl">Cân nặng (kg)</label><input name="weight" type="number" step="0.1" min="25" max="300" required class="input" value="{{ last_body.weight_kg if last_body and last_body.weight_kg else prof.weight_kg }}"></div>
-        <div><label class="lbl">Chiều cao (cm)</label><input name="height" type="number" step="0.1" min="100" max="250" required class="input" value="{{ prof.height_cm }}"></div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        {% if 'vegetarian' in dietary_preferences %}<span class="pill bg-emerald-100 text-emerald-800">🌱 Chế độ Ăn chay</span>{% endif %}
+        {% if food_notes %}<span class="pill bg-[#e9ddff] text-[#5516be]">📝 Lưu ý: {{ food_notes }}</span>{% endif %}
       </div>
-
-      <!-- Hàng 2: Số đo 3 vòng (Ngực - Eo - Mông) -->
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-bold text-primary-dark">Số đo 3 vòng (tham khảo)</span>
-          <select name="source" class="rounded-lg border border-line bg-surf-low px-2 py-0.5 text-[11px] font-semibold">
-            <option value="manual" {{ 'selected' if not last_body or last_body.source != 'device' }}>Tự đo (manual)</option>
-            <option value="device" {{ 'selected' if last_body and last_body.source == 'device' }}>Thiết bị (device)</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-3 gap-2.5">
-          <div><label class="lbl">Ngực (cm)</label><input name="bust_cm" type="number" step="0.1" min="50" max="200" class="input" value="{{ last_body.bust_cm if last_body and last_body.bust_cm else '' }}"></div>
-          <div><label class="lbl">Eo (cm)</label><input name="waist_cm" type="number" step="0.1" min="40" max="200" class="input" value="{{ last_body.waist_cm if last_body and last_body.waist_cm else '' }}"></div>
-          <div><label class="lbl">Mông (cm)</label><input name="hip_cm" type="number" step="0.1" min="40" max="200" class="input" value="{{ last_body.hip_cm if last_body and last_body.hip_cm else '' }}"></div>
-        </div>
-      </div>
-
-      <!-- Hàng 3: Giới tính + Mục tiêu + Mức vận động -->
-      <div class="grid grid-cols-3 gap-2.5">
-        <div>
-          <label class="lbl">Giới tính</label>
-          <div class="grid grid-cols-2 gap-1 bg-surf-low p-1 rounded-xl">
-            <button type="button" data-nutri-sex="female" class="{{ 'py-1.5 rounded-lg text-xs font-extrabold bg-[#b60051] text-white shadow-sm' if sex_choice != 'male' else 'py-1.5 rounded-lg text-xs font-bold text-[#5c4f54]' }}">Nữ</button>
-            <button type="button" data-nutri-sex="male" class="{{ 'py-1.5 rounded-lg text-xs font-extrabold bg-[#b60051] text-white shadow-sm' if sex_choice == 'male' else 'py-1.5 rounded-lg text-xs font-bold text-[#5c4f54]' }}">Nam</button>
-          </div>
-        </div>
-        <div>
-          <label class="lbl">Mục tiêu</label>
-          <select name="goal" class="input text-xs">
-            <option value="giam_can" {{ 'selected' if prof.fitness_goal == 'giam_can' }}>Giảm mỡ siết eo</option>
-            <option value="tang_co" {{ 'selected' if prof.fitness_goal == 'tang_co' }}>Tăng cơ săn chắc</option>
-            <option value="can_bang" {{ 'selected' if prof.fitness_goal == 'can_bang' }}>Giữ dáng</option>
-          </select>
-        </div>
-        <div>
-          <label class="lbl">Vận động</label>
-          <select name="activity" class="input text-xs">
-            <option value="nhe" {{ 'selected' if prof.activity_level == 'nhe' }}>Nhẹ</option>
-            <option value="vua" {{ 'selected' if prof.activity_level == 'vua' }}>Vừa</option>
-            <option value="nhieu" {{ 'selected' if prof.activity_level == 'nhieu' }}>Nhiều</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Hàng 4: Lưu ý bữa ăn (Ăn chay + Đồ kiêng/dị ứng/sở thích) -->
-      <div class="p-3.5 rounded-2xl bg-[#f9f6fb] border border-[#e9ddff] space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold text-[#5516be]">Lưu ý bữa ăn</span>
-          {% for key, option in dietary_options.items() %}
-          <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-            <input type="checkbox" name="dietary" value="{{ key }}" {{ 'checked' if key in dietary_preferences }} class="w-4 h-4 accent-[#5516be] rounded"> Ăn chay
-          </label>
-          {% endfor %}
-        </div>
-        <input name="food_notes" type="text" value="{{ food_notes }}" placeholder="Đồ kiêng, dị ứng hoặc sở thích (VD: dị ứng hải sản, đậu phộng, thích ức gà...)" class="input !bg-white text-xs">
-      </div>
-
-      <p class="text-[11px] text-muted">{{ body_disclaimer }}</p>
-      <button class="btn btn-primary w-full" id="btn-gen">
-        <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
-        <span>{{ 'Tạo lại gợi ý thực đơn' if menu else 'Tạo gợi ý thực đơn' }}</span>
-      </button>
-    </form>
-
-    <div id="stats-box" class="grid grid-cols-2 gap-3 {{ '' if stats else 'hidden' }}">
-      {% for key, label in (('bmr','BMR (kcal)'),('tdee','TDEE (kcal)'),('calo_muc_tieu','Mục tiêu (kcal)')) %}
-      <div class="card p-4"><div class="text-xs text-muted">{{ label }}</div><div class="font-head text-2xl font-extrabold" data-stat="{{ key }}">{{ stats[key]|round|int if stats else '' }}</div></div>
-      {% endfor %}
-      <div class="card p-4"><div class="text-xs text-muted">Macro (P / C / F)</div><div class="font-head text-lg font-extrabold" data-stat="macro">{% if stats %}{{ stats.macro.protein_g }} / {{ stats.macro.carb_g }} / {{ stats.macro.fat_g }}g{% endif %}</div></div>
     </div>
 
-    <div class="card p-5">
-      <div class="flex items-center justify-between">
-        <h3 class="font-head font-bold flex items-center gap-2"><span class="material-symbols-outlined text-sky-500">water_drop</span>Nước hôm nay</h3>
-        <span class="text-sm font-semibold">{{ water }}/{{ goal }}ml</span>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="p-3.5 rounded-2xl bg-white border border-line/70 shadow-2xs">
+        <div class="text-xs text-muted">Cân nặng hiện tại</div>
+        <div class="font-head text-2xl font-extrabold mt-0.5">{{ last_body.weight_kg if last_body and last_body.weight_kg else (prof.weight_kg or '—') }} <span class="text-xs font-medium">kg</span></div>
+        {% if summary.count > 1 %}<div class="text-[11px] font-bold mt-0.5 {{ 'text-emerald-600' if summary.d_weight <= 0 else 'text-rose-600' }}">{{ '%+.1f'|format(summary.d_weight) }}kg từ đầu</div>{% endif %}
       </div>
-      <div class="mt-2 h-2.5 rounded-full bg-sky-100 overflow-hidden"><div class="h-full bg-sky-400" style="width:{{ [100, (water / goal * 100)|round]|min }}%"></div></div>
+      <div class="p-3.5 rounded-2xl bg-white border border-line/70 shadow-2xs">
+        <div class="text-xs text-muted">Chiều cao &amp; BMI</div>
+        <div class="font-head text-xl font-extrabold mt-0.5">{{ last_body.height_cm if last_body and last_body.height_cm else (prof.height_cm or '—') }} <span class="text-xs font-medium">cm</span></div>
+        <div class="text-[11px] text-muted mt-0.5">BMI: <strong>{{ bmi_val or '—' }}</strong></div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-line/70 shadow-2xs">
+        <div class="text-xs text-muted">Số đo 3 vòng (cm)</div>
+        <div class="font-head text-base font-extrabold mt-1 text-primary-dark">
+          {{ last_body.bust_cm if last_body and last_body.bust_cm else '—' }} · {{ last_body.waist_cm if last_body and last_body.waist_cm else '—' }} · {{ last_body.hip_cm if last_body and last_body.hip_cm else '—' }}
+        </div>
+        <div class="text-[11px] text-muted mt-0.5">Ngực · Eo · Mông</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-line/70 shadow-2xs">
+        <div class="text-xs text-muted">Tỷ lệ Eo (tham khảo)</div>
+        <div class="font-head text-lg font-extrabold mt-0.5">{{ last_body.whr if last_body and last_body.whr else '—' }} <span class="text-xs text-muted font-normal">/ {{ last_body.whtr if last_body and last_body.whtr else '—' }}</span></div>
+        <div class="text-[11px] text-muted mt-0.5">WHR / WHtR</div>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-[#ffd9e4] shadow-2xs">
+        <div class="text-xs text-muted">Calo đang tuân theo</div>
+        <div class="font-head text-2xl font-extrabold text-[#b60051] mt-0.5">{{ stats.calo_muc_tieu|round|int if stats else (menu_row.total_calo if menu_row else '—') }} <span class="text-xs font-medium">kcal</span></div>
+        {% if stats %}<div class="text-[11px] text-muted mt-0.5">TDEE {{ stats.tdee|round|int }} kcal</div>{% endif %}
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-[#e9ddff] shadow-2xs">
+        <div class="text-xs text-muted">Macro (Đạm/Bột/Béo)</div>
+        <div class="font-head text-base font-extrabold text-[#5516be] mt-1">
+          {% if stats %}{{ stats.macro.protein_g }}g / {{ stats.macro.carb_g }}g / {{ stats.macro.fat_g }}g{% else %}Cân bằng{% endif %}
+        </div>
+        <div class="text-[11px] text-muted mt-0.5">Mục tiêu mỗi ngày</div>
+      </div>
     </div>
-  </div>
 
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-      <h3 class="font-head font-bold text-xl">Thực đơn 3 bữa hôm nay</h3>
-      <div class="flex items-center gap-2">
-        <a href="{{ url_for('member.ai_suggest') }}" class="btn btn-outline btn-sm"><span class="material-symbols-outlined text-[17px]">bolt</span>Mở AI Coach + Lịch Tập 7 Ngày</a>
+    {% if last_body and last_body.coach_comment %}
+    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs">
+      <span class="material-symbols-outlined text-amber-700 text-[20px] shrink-0">verified</span>
+      <div class="space-y-0.5">
+        <div class="font-extrabold text-amber-900">
+          Đánh giá sự thay đổi chỉ số từ Coach {{ last_body.evaluated_by.full_name if last_body.evaluated_by else '' }}:
+          <span class="pill bg-white text-amber-800 ml-1">{{ {'excellent':'🌟 Tiến bộ vượt bậc','good':'👍 Đúng lộ trình','adjust':'⚠️ Cần điều chỉnh'}.get(last_body.coach_rating, 'Đánh giá') }}</span>
+        </div>
+        <p class="text-amber-900 leading-relaxed">{{ last_body.coach_comment }}</p>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Khối 2: Các bữa ăn đang tuân theo hôm nay (8 cột) + Tiến độ tuân thủ & Nước uống (4 cột) -->
+  <div class="grid lg:grid-cols-12 gap-6 items-start">
+    <div class="lg:col-span-8 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="font-head font-extrabold text-xl">Các Bữa Ăn Đang Tuân Theo Hôm Nay</h3>
+          <p class="text-xs text-muted">Đánh dấu bữa đã ăn đúng, đổi món tương đương hoặc chụp ảnh gửi Coach chấm điểm</p>
+        </div>
         {% if current_user.coach %}
-          <a href="{{ url_for('member.messages', peer=current_user.coach_id) }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[18px]">chat</span>Hỏi Coach {{ current_user.coach.first_name }}</a>
+          <a href="{{ url_for('member.messages', peer=current_user.coach_id) }}" class="btn btn-ghost btn-sm">
+            <span class="material-symbols-outlined text-[17px]">chat</span>Hỏi Coach {{ current_user.coach.first_name }}
+          </a>
+        {% endif %}
+      </div>
+
+      <div id="menu-area">
+        {% if menu %}
+          {% set editable = true %}
+          {% include "partials/menu_card.html" %}
+        {% else %}
+          <div class="card p-8 text-center space-y-3">
+            <span class="material-symbols-outlined text-5xl text-primary/40">restaurant_menu</span>
+            <h4 class="font-head font-bold text-base">Bạn chưa khởi tạo thực đơn cho hôm nay</h4>
+            <p class="text-xs text-muted max-w-md mx-auto">Hãy sang mục <strong>AI Gợi Ý</strong> để hệ thống phân tích chỉ số cơ thể, đồ kiêng/sở thích và tạo thực đơn 3 bữa kèm lịch tập 7 ngày cho bạn.</p>
+            <a href="{{ url_for('member.ai_suggest') }}" class="btn btn-primary btn-sm mx-auto">Mở AI Gợi Ý để tạo thực đơn →</a>
+          </div>
         {% endif %}
       </div>
     </div>
-    <div id="menu-area">
-      {% if menu %}{% set editable = true %}{% include "partials/menu_card.html" %}
-      {% else %}<div class="card">{{ ui.empty('restaurant_menu', 'Điền 4 hàng chỉ số bên trái và bấm “Tạo gợi ý thực đơn” để nhận mâm cơm Việt Nam phù hợp sở thích và tránh đồ kiêng/dị ứng.') }}</div>{% endif %}
+
+    <!-- Cột Phải: Kỷ luật bữa ăn hôm nay & Nước uống -->
+    <div class="lg:col-span-4 space-y-5">
+      <div class="card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-head font-bold text-base flex items-center gap-2">
+            <span class="material-symbols-outlined text-emerald-600">task_alt</span>Tiến Độ Tuân Thủ Hôm Nay
+          </h3>
+          <span class="pill bg-emerald-100 text-emerald-700">{{ followed_count }}/3 bữa</span>
+        </div>
+        <div class="h-2.5 rounded-full bg-surf-low overflow-hidden">
+          <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:{{ (followed_count / 3 * 100)|round }}%"></div>
+        </div>
+        <div class="space-y-1.5 text-xs">
+          {% for mk, mlbl in MEAL_LABELS.items() %}
+            {% set lg = logs.get(mk) %}
+            <div class="p-2.5 rounded-xl bg-surf-low flex items-center justify-between">
+              <span class="font-semibold">{{ mlbl }}</span>
+              {% if lg and lg.score %}<span class="text-emerald-700 font-bold">Coach chấm {{ lg.score }}/10</span>
+              {% elif lg and lg.followed_ai %}<span class="text-primary-dark font-bold">✓ Đã tuân theo</span>
+              {% else %}<span class="text-muted">Chưa xác nhận</span>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-head font-bold text-base flex items-center gap-2">
+            <span class="material-symbols-outlined text-sky-500">water_drop</span>Nước Uống Hôm Nay
+          </h3>
+          <span class="text-xs font-extrabold text-sky-700"><span id="water-ml">{{ water }}</span> / {{ goal }}ml</span>
+        </div>
+        <div class="h-2.5 rounded-full bg-sky-100 overflow-hidden">
+          <div id="water-bar" class="h-full bg-sky-400 transition-all" style="width:{{ [100, (water / goal * 100)|round]|min }}%"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="VitaFlow.post('/app/water',{ml:250}).then(j=>{if(j.ok)location.reload()})" class="btn btn-ghost btn-sm">+1 Ly (250ml)</button>
+          <button type="button" onclick="VitaFlow.post('/app/water',{ml:-250}).then(j=>{if(j.ok)location.reload()})" class="btn btn-outline btn-sm">-250ml</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-{% call ui.modal('m-photo', 'Ảnh bữa ăn') %}
-  <form method="post" action="{{ url_for('member.nutrition_photo') }}" enctype="multipart/form-data" class="space-y-3">{{ ui.csrf() }}
+<!-- Modal cập nhật nhanh số đo 3 vòng & cân nặng hiện tại -->
+{% call ui.modal('m-measure', 'Cập nhật nhanh chỉ số cơ thể hiện tại') %}
+  <form method="post" action="{{ url_for('member.profile_record') }}" class="space-y-3">
+    {{ ui.csrf() }}
+    <input type="hidden" name="back" value="nutrition">
+    <div class="grid grid-cols-2 gap-2.5">
+      <div><label class="lbl">Cân nặng (kg) *</label><input name="weight_kg" type="number" step="0.1" min="25" max="300" required class="input" value="{{ last_body.weight_kg if last_body and last_body.weight_kg else prof.weight_kg }}"></div>
+      <div><label class="lbl">Nguồn đo</label><select name="source" class="input"><option value="manual">Tự đo (manual)</option><option value="device">Thiết bị (device)</option></select></div>
+    </div>
+    <div class="grid grid-cols-3 gap-2.5">
+      <div><label class="lbl">Ngực (cm)</label><input name="bust_cm" type="number" step="0.1" min="50" max="200" class="input" value="{{ last_body.bust_cm if last_body and last_body.bust_cm else '' }}"></div>
+      <div><label class="lbl">Eo (cm)</label><input name="waist_cm" type="number" step="0.1" min="40" max="200" class="input" value="{{ last_body.waist_cm if last_body and last_body.waist_cm else '' }}"></div>
+      <div><label class="lbl">Mông (cm)</label><input name="hip_cm" type="number" step="0.1" min="40" max="200" class="input" value="{{ last_body.hip_cm if last_body and last_body.hip_cm else '' }}"></div>
+    </div>
+    <p class="text-[11px] text-muted">{{ body_disclaimer }}</p>
+    <button class="btn btn-primary w-full">Lưu số đo mới</button>
+  </form>
+{% endcall %}
+
+{% call ui.modal('m-photo', 'Ảnh bữa ăn thực tế') %}
+  <form method="post" action="{{ url_for('member.nutrition_photo') }}" enctype="multipart/form-data" class="space-y-3">
+    {{ ui.csrf() }}
     <div><label class="lbl">Bữa ăn</label><select name="meal" id="photo-meal" class="input"><option value="bua_sang">Bữa sáng</option><option value="bua_trua">Bữa trưa</option><option value="bua_toi">Bữa tối</option></select></div>
     <div><label class="lbl">Ảnh mâm cơm</label><input type="file" name="image" accept="image/*" capture="environment" required class="input"></div>
     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="share"> Đăng lên Bảng tin cộng đồng</label>
-    <button class="btn btn-primary w-full">{{ 'Gửi cho Coach' if current_user.coach and current_user.coach_share_consent else 'Lưu riêng tư' }}</button>
+    <button class="btn btn-primary w-full">{{ 'Gửi cho Coach' if current_user.coach and current_user.coach_share_consent else 'Lưu nhật ký bữa ăn' }}</button>
   </form>
 {% endcall %}
 {% endblock %}

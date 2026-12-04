@@ -3,30 +3,46 @@
 {% block title %}Khen Thưởng &amp; Hồ Sơ Coach{% endblock %}
 {% block content %}
 <div class="space-y-4">
-  <form method="post" action="{{ url_for('coach.gift') }}" class="card p-4 space-y-3">
+  <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card overflow-hidden">
     {{ ui.csrf() }}
-    <h1 class="font-head font-extrabold text-base">Tặng Quà &amp; Voucher Khích Lệ</h1>
-    <select name="member_id" class="input" required>{% for r in ranked %}<option value="{{ r.user.id }}">{{ r.user.full_name }} ({{ r.name }})</option>{% endfor %}</select>
-    <div class="grid grid-cols-2 gap-2">
-      <div><label class="lbl">Giảm (%)</label><input name="percent" type="number" min="1" max="20" value="10" required class="input"></div>
-      <div><label class="lbl">Hạn (ngày)</label><input name="days" type="number" value="30" class="input"></div>
+    <div class="h-24 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative">
+      {% if current_user.cover_url %}<img src="{{ current_user.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
     </div>
-    <input name="title" value="Thưởng chuyên cần" class="input">
-    <input name="message" placeholder="Lời nhắn động viên..." class="input">
-    <button type="submit" class="btn btn-primary w-full">Gửi tặng khích lệ</button>
+    <div class="p-4 -mt-9 space-y-3">
+      <div class="flex items-end justify-between">
+        <span class="ring-4 ring-white rounded-full bg-white">{{ ui.avatar(current_user, 60) }}</span>
+        <span class="pill bg-soft text-primary-dark">{{ current_user.coach_code or 'COACH' }}</span>
+      </div>
+      <div>
+        <div class="font-head font-extrabold text-base">{{ current_user.full_name }}</div>
+        <div class="text-xs text-muted">📍 {{ current_user.hometown or 'Chưa cập nhật quê quán' }} · 🎂 {{ current_user.birth_date.strftime('%d/%m/%Y') if current_user.birth_date else '—' }}</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="lbl">Ngày sinh</label><input type="date" name="birth_date" value="{{ current_user.birth_date.isoformat() if current_user.birth_date else '' }}" class="input text-xs"></div>
+        <div><label class="lbl">Quê quán</label><input name="hometown" value="{{ current_user.hometown or '' }}" placeholder="Quê quán" class="input text-xs"></div>
+      </div>
+      <input name="title" value="{{ current_user.title or '' }}" placeholder="Chức danh" class="input text-xs">
+      <input name="specialty" value="{{ current_user.specialty or '' }}" placeholder="Chuyên môn" class="input text-xs">
+      <textarea name="bio" rows="2" placeholder="Bio & lịch kèm 1:1..." class="input text-xs">{{ current_user.bio or '' }}</textarea>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div><label class="lbl">Ảnh đại diện</label><input type="file" name="avatar" accept="image/*" class="input text-xs"></div>
+        <div><label class="lbl">Ảnh bìa</label><input type="file" name="cover" accept="image/*" class="input text-xs"></div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full btn-sm">Lưu trang cá nhân Coach</button>
+    </div>
   </form>
 
-  <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card p-4 space-y-3">
+  <form method="post" action="{{ url_for('coach.gift') }}" class="card p-4 space-y-3">
     {{ ui.csrf() }}
-    <div class="flex items-center gap-3">
-      {{ ui.avatar(current_user, 48) }}
-      <div><h2 class="font-head font-bold text-sm">Hồ Sơ Cá Nhân Coach</h2><div class="text-xs text-muted">{{ current_user.coach_code or current_user.email }}</div></div>
+    <h2 class="font-head font-extrabold text-sm">Tặng Quà &amp; Voucher Khích Lệ</h2>
+    <select name="member_id" class="input text-xs" required>{% for r in ranked %}<option value="{{ r.user.id }}">{{ r.user.full_name }} ({{ r.name }})</option>{% endfor %}</select>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">Giảm (%)</label><input name="percent" type="number" min="1" max="20" value="10" required class="input text-xs"></div>
+      <div><label class="lbl">Hạn (ngày)</label><input name="days" type="number" value="30" class="input text-xs"></div>
     </div>
-    <input name="title" value="{{ current_user.title or '' }}" placeholder="Chức danh" class="input">
-    <input name="specialty" value="{{ current_user.specialty or '' }}" placeholder="Chuyên môn" class="input">
-    <textarea name="bio" rows="2" placeholder="Lịch rảnh cá nhân & giới thiệu..." class="input">{{ current_user.bio or '' }}</textarea>
-    <input type="file" name="avatar" accept="image/*" class="input text-xs">
-    <button type="submit" class="btn btn-outline w-full">Cập nhật hồ sơ Coach</button>
+    <input name="title" value="Thưởng chuyên cần" class="input text-xs">
+    <input name="message" placeholder="Lời nhắn động viên..." class="input text-xs">
+    <button type="submit" class="btn btn-outline w-full btn-sm">Gửi tặng khích lệ</button>
   </form>
 
   <form method="post" action="{{ url_for('coach.password_change') }}" class="card p-4 space-y-2.5">

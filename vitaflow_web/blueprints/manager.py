@@ -224,7 +224,7 @@ def staff():
         like = f"%{q}%"
         mq = mq.filter(User.full_name.ilike(like) | User.member_code.ilike(like) | User.email.ilike(like))
     filtered_members = mq.order_by(User.active.desc(), User.full_name).all()
-    member_rows = [{"user": m, "rank": rank_info(m), "status": sub_status(m)} for m in filtered_members]
+    member_rows = [{"user": m, "rank": rank_info(m), "status": sub_status(m), "body": body_summary(m.id)} for m in filtered_members]
     plans = Plan.query.filter_by(active=True).order_by(Plan.price).all()
     return render_template("manager/staff.html", coaches=coaches, all_members=all_members,
                            member_rows=member_rows, plans=plans, tab=tab, q=q, sel_branch=bid)
@@ -248,7 +248,13 @@ def member_create_at_counter():
         return redirect(url_for("manager.staff", tab="members"))
     branch_id = int_or(f.get("branch_id")) or _branch_id() or (Branch.query.first().id if Branch.query.first() else None)
     u = User(full_name=full_name, email=email, phone=(f.get("phone") or "").strip()[:30],
+             hometown=(f.get("hometown") or "").strip()[:160] or None,
              role=role, branch_id=branch_id, active=True)
+    if f.get("birth_date"):
+        try:
+            u.birth_date = date.fromisoformat(f.get("birth_date"))
+        except ValueError:
+            pass
     u.set_password(pw)
     if role == "coach":
         u.coach_code = next_coach_code()
@@ -461,23 +467,22 @@ def members():
 @manager_required
 @student_access("uid", as_kwarg="m")
 def member_card(uid, m):
-    return render_template("partials/manager_member_card.html", m=m, status=sub_status(m))
+    return render_template("partials/manager_member_card.html", m=m, status=sub_status(m), summary=body_summary(m.id))
 
 
 def member_card_ctx(m, viewer):
     from models import ProgressPhoto
-    if viewer == "manager" or (viewer == "coach" and not m.coach_share_consent):
-        return {"summary": None, "rank": rank_info(m), "status": sub_status(m),
-                "photos": {}, "photos_hidden": True, "health_shared": False}
-    s = body_summary(m.id, known_source_only=viewer == "coach")
-    show = m.photo_visibility != "only_me" or viewer == "self"
+    # Chỉ số cơ thể hiện tại & thông tin cơ bản luôn hiển thị cho Coach phụ trách & Quản lý;
+    # chỉ Kho ảnh Before/After riêng tư mới phụ thuộc quyền chia sẻ nhạy cảm.
+    s = body_summary(m.id)
+    show_photos = viewer == "self" or (viewer == "coach" and m.coach_share_consent and m.photo_visibility != "only_me")
     photos = {}
-    if show:
+    if show_photos:
         for kind in ("before", "after"):
             photos[kind] = (ProgressPhoto.query.filter_by(user_id=m.id, kind=kind)
                             .order_by(ProgressPhoto.id.desc()).first())
     return {"summary": s, "rank": rank_info(m), "status": sub_status(m), "photos": photos,
-            "photos_hidden": not show, "health_shared": True}
+            "photos_hidden": not show_photos, "health_shared": True}
 
 
 # ------------------------------------------------------------ Ca tập & Giám sát điểm danh

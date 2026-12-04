@@ -1,11 +1,75 @@
 {% extends "layout.html" %}
 {% import "partials/macros.html" as ui with context %}
 {% block title %}Khen Thưởng &amp; Hồ Sơ Coach{% endblock %}
-{% block page_title %}Khen Thưởng Học Viên &amp; Hồ Sơ Cá Nhân Coach{% endblock %}
+{% block page_title %}Khen Thưởng Học Viên &amp; Trang Cá Nhân Coach{% endblock %}
 {% block content %}
 <div class="max-w-6xl mx-auto grid lg:grid-cols-12 gap-6 items-start">
-  <!-- Left: Gift Voucher & Recent History (7 cols) -->
-  <div class="lg:col-span-7 space-y-5">
+  <!-- Left: Trang Cá Nhân Coach kiểu Facebook / Instagram / GitHub (6 cols) -->
+  <div class="lg:col-span-6 space-y-5">
+    <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card overflow-hidden">
+      {{ ui.csrf() }}
+      <!-- Cover Banner -->
+      <div class="h-36 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative">
+        {% if current_user.cover_url %}<img src="{{ current_user.cover_url }}" alt="Ảnh bìa" class="w-full h-full object-cover">{% endif %}
+        <label class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/70 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer backdrop-blur-sm">
+          <span class="material-symbols-outlined text-[15px]">photo_camera</span><span>Đổi ảnh bìa</span>
+          <input type="file" name="cover" accept="image/*" class="hidden">
+        </label>
+      </div>
+
+      <div class="p-6 -mt-12 space-y-4">
+        <div class="flex items-end justify-between gap-3">
+          <label class="relative cursor-pointer group">
+            <span class="ring-4 ring-white rounded-full bg-white shadow-md block">{{ ui.avatar(current_user, 84) }}</span>
+            <span class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-primary text-white grid place-items-center shadow ring-2 ring-white">
+              <span class="material-symbols-outlined text-[15px]">photo_camera</span>
+            </span>
+            <input type="file" name="avatar" accept="image/*" class="hidden">
+          </label>
+          <span class="pill bg-soft text-primary-dark text-xs">{{ current_user.coach_code or 'COACH' }}</span>
+        </div>
+
+        <div>
+          <h2 class="font-head text-xl font-extrabold">{{ current_user.full_name }}</h2>
+          <p class="text-xs text-muted">{{ current_user.title or 'Huấn luyện viên' }} · {{ current_user.specialty or 'Pilates & S-Line' }}</p>
+          <div class="flex flex-wrap gap-3 mt-2 text-xs text-muted">
+            <span>📍 {{ current_user.hometown or 'Chưa cập nhật quê quán' }}</span>
+            <span>🎂 {{ current_user.birth_date.strftime('%d/%m/%Y') if current_user.birth_date else 'Chưa cập nhật ngày sinh' }}</span>
+            {% if current_user.branch %}<span>🏢 {{ current_user.branch.name }}</span>{% endif %}
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-line/60">
+          <div><label class="lbl">Họ và tên hiển thị</label><input name="full_name" value="{{ current_user.full_name }}" required class="input"></div>
+          <div><label class="lbl">Số điện thoại</label><input name="phone" value="{{ current_user.phone or '' }}" class="input"></div>
+          <div><label class="lbl">🎂 Ngày tháng năm sinh</label><input type="date" name="birth_date" value="{{ current_user.birth_date.isoformat() if current_user.birth_date else '' }}" class="input"></div>
+          <div><label class="lbl">📍 Quê quán / Nơi sống</label><input name="hometown" value="{{ current_user.hometown or '' }}" placeholder="VD: Đô Lương, Nghệ An" class="input"></div>
+          <div><label class="lbl">Chức danh</label><input name="title" value="{{ current_user.title or '' }}" placeholder="Huấn luyện viên trưởng" class="input"></div>
+          <div><label class="lbl">Chuyên môn chính</label><input name="specialty" value="{{ current_user.specialty or '' }}" placeholder="Pilates Reformer & Siết eo" class="input"></div>
+        </div>
+        <div>
+          <label class="lbl">Tiểu sử (Bio) &amp; Lịch rảnh kèm 1:1</label>
+          <textarea name="bio" rows="3" placeholder="Giới thiệu phong cách huấn luyện, chứng chỉ & khung giờ nhận kèm 1:1..." class="input">{{ current_user.bio or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">Lưu Trang Cá Nhân Coach</button>
+      </div>
+    </form>
+
+    <form method="post" action="{{ url_for('coach.password_change') }}" class="card p-5 space-y-3">
+      {{ ui.csrf() }}
+      <h3 class="font-head font-bold text-base flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary-dark">lock_reset</span>Đổi Mật Khẩu Bảo Mật
+      </h3>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="lbl">Mật khẩu hiện tại</label><input type="password" name="old_password" required class="input"></div>
+        <div><label class="lbl">Mật khẩu mới (≥6 ký tự)</label><input type="password" name="new_password" minlength="6" required class="input"></div>
+      </div>
+      <button type="submit" class="btn btn-outline w-full">Cập Nhật Mật Khẩu</button>
+    </form>
+  </div>
+
+  <!-- Right: Gift Voucher & Recent History (6 cols) -->
+  <div class="lg:col-span-6 space-y-5">
     <form method="post" action="{{ url_for('coach.gift') }}" class="card p-6 space-y-4">
       {{ ui.csrf() }}
       <h2 class="font-head text-lg font-extrabold flex items-center gap-2">
@@ -49,37 +113,6 @@
         {% endfor %}
       </div>
     </section>
-  </div>
-
-  <!-- Right: Hồ Sơ Cá Nhân Coach (5 cols) -->
-  <div class="lg:col-span-5 space-y-5">
-    <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card p-6 space-y-4">
-      {{ ui.csrf() }}
-      <div class="flex items-center gap-4 pb-3 border-b border-line/60">
-        {{ ui.avatar(current_user, 64) }}
-        <div>
-          <span class="pill bg-soft text-primary-dark">{{ current_user.coach_code or 'COACH' }}</span>
-          <h2 class="font-head font-extrabold text-lg mt-1">{{ current_user.full_name }}</h2>
-          <div class="text-xs text-muted">{{ current_user.email }}</div>
-        </div>
-      </div>
-      <div><label class="lbl">Chức danh</label><input name="title" value="{{ current_user.title or '' }}" placeholder="Huấn luyện viên trưởng" class="input"></div>
-      <div><label class="lbl">Chuyên môn chính</label><input name="specialty" value="{{ current_user.specialty or '' }}" placeholder="Pilates Reformer & Siết eo S-Line" class="input"></div>
-      <div><label class="lbl">Số điện thoại liên hệ nội bộ</label><input name="phone" value="{{ current_user.phone or '' }}" class="input"></div>
-      <div><label class="lbl">Giới thiệu &amp; Lịch rảnh kèm 1:1</label><textarea name="bio" rows="3" placeholder="Ca trực cố định: Ca 1 & Ca 3. Nhận kèm 1:1 khung 15:00–17:00..." class="input">{{ current_user.bio or '' }}</textarea></div>
-      <div><label class="lbl">Ảnh đại diện mới (tuỳ chọn)</label><input type="file" name="avatar" accept="image/*" class="input text-xs"></div>
-      <button type="submit" class="btn btn-outline w-full">Lưu Hồ Sơ Cá Nhân Coach</button>
-    </form>
-
-    <form method="post" action="{{ url_for('coach.password_change') }}" class="card p-6 space-y-3">
-      {{ ui.csrf() }}
-      <h3 class="font-head font-bold text-base flex items-center gap-2">
-        <span class="material-symbols-outlined text-primary-dark">lock_reset</span>Đổi Mật Khẩu Tài Khoản
-      </h3>
-      <div><label class="lbl">Mật khẩu hiện tại</label><input type="password" name="old_password" required class="input"></div>
-      <div><label class="lbl">Mật khẩu mới (tối thiểu 6 ký tự)</label><input type="password" name="new_password" minlength="6" required class="input"></div>
-      <button type="submit" class="btn btn-ghost w-full">Cập Nhật Mật Khẩu</button>
-    </form>
   </div>
 </div>
 {% endblock %}

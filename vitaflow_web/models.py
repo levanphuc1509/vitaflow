@@ -42,6 +42,8 @@ class User(UserMixin, db.Model):
 
     # Member
     member_code = db.Column(db.String(20), unique=True)   # HV-102
+    birth_date = db.Column(db.Date)                       # Ngày tháng năm sinh
+    hometown = db.Column(db.String(160))                  # Quê quán / Nơi ở
     coach_id = db.Column(db.Integer, db.ForeignKey("user.id"))
     goal = db.Column(db.String(200))
     streak = db.Column(db.Integer, default=0)
@@ -54,6 +56,7 @@ class User(UserMixin, db.Model):
     ai_consent = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     coach_share_consent = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     avatar_url = db.Column(db.String(300))
+    cover_url = db.Column(db.String(300))
     bonus_points = db.Column(db.Integer, default=0)
 
     branch = db.relationship("Branch")
@@ -209,7 +212,12 @@ class BodyRecord(db.Model):
     body_fat_source = db.Column(db.String(10))
     lbm_kg = db.Column(db.Float)
     note = db.Column(db.String(200))
-    user = db.relationship("User")
+    coach_rating = db.Column(db.String(20))               # excellent | good | adjust
+    coach_comment = db.Column(db.String(400))             # Đánh giá sự thay đổi chỉ số từ Coach
+    evaluated_by_id = db.Column(db.Integer, db.ForeignKey("user.id"))
+    evaluated_at = db.Column(db.DateTime)
+    user = db.relationship("User", foreign_keys=[user_id])
+    evaluated_by = db.relationship("User", foreign_keys=[evaluated_by_id])
 
 
 class ProgressPhoto(db.Model):

@@ -321,6 +321,8 @@ def delete_user(u):
     ) if value)
     if u.avatar_url:
         media_urls.add(u.avatar_url)
+    if u.cover_url:
+        media_urls.add(u.cover_url)
     for media_url in media_urls:
         marker = "/static/uploads/"
         if not media_url.startswith(marker):
@@ -338,6 +340,7 @@ def delete_user(u):
     ShiftOverride.query.filter_by(approved_by_id=uid).update({"approved_by_id": None})
     Escalation.query.filter_by(handled_by_id=uid).update({"handled_by_id": None})
     TrainingSession.query.filter_by(reviewed_by_id=uid).update({"reviewed_by_id": None})
+    BodyRecord.query.filter_by(evaluated_by_id=uid).update({"evaluated_by_id": None})
     CoachShiftRequest.query.filter_by(handled_by_id=uid).update({"handled_by_id": None})
     CoachShiftRequest.query.filter_by(substitute_coach_id=uid).update({"substitute_coach_id": None})
     CoachShiftRequest.query.filter_by(coach_id=uid).delete(synchronize_session=False)

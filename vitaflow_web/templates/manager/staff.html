@@ -40,7 +40,7 @@
                 <span class="pill bg-champagne-soft text-champagne-dark">{{ c.coach_code or ('#HLV-' ~ c.id) }}</span>
               </div>
               <div class="text-xs text-muted truncate">{{ c.specialty or c.title or 'Huấn luyện viên' }}</div>
-              <div class="text-xs text-muted truncate">{{ c.email }}</div>
+              <div class="text-xs text-muted truncate">📍 {{ c.hometown or 'Chưa cập nhật' }}{% if c.birth_date %} · 🎂 {{ c.birth_date.strftime('%d/%m/%Y') }}{% endif %}</div>
             </div>
           </div>
           <span class="pill {{ 'bg-emerald-100 text-emerald-700' if c.active else 'bg-amber-100 text-amber-800' }}">{{ 'Đang hoạt động' if c.active else 'Tạm ngưng' }}</span>
@@ -121,7 +121,7 @@
             {{ ui.avatar(r.user, 42) }}
             <div class="min-w-0">
               <div class="font-head font-bold text-sm truncate">{{ r.user.full_name }}</div>
-              <div class="text-xs text-muted truncate">{{ r.user.member_code }} · {{ r.user.email }}</div>
+              <div class="text-xs text-muted truncate">{{ r.user.member_code }}{% if r.user.hometown %} · 📍 {{ r.user.hometown }}{% endif %}{% if r.user.birth_date %} · 🎂 {{ r.user.birth_date.strftime('%d/%m/%Y') }}{% endif %}</div>
             </div>
           </div>
           {% if not r.user.active %}
@@ -129,6 +129,13 @@
           {% else %}
             {{ ui.status_pill(r.status.gym.state, r.status.gym.days) }}
           {% endif %}
+        </div>
+
+        {% set lb = r.body.last if r.body else none %}
+        <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] bg-surf-low rounded-xl p-2">
+          <div><span class="text-muted block text-[10px]">Cân / Cao</span><b>{{ lb.weight_kg if lb and lb.weight_kg else '–' }}kg · {{ lb.height_cm if lb and lb.height_cm else '–' }}cm</b></div>
+          <div><span class="text-muted block text-[10px]">3 vòng (cm)</span><b>{{ lb.bust_cm if lb and lb.bust_cm else '–' }}·{{ lb.waist_cm if lb and lb.waist_cm else '–' }}·{{ lb.hip_cm if lb and lb.hip_cm else '–' }}</b></div>
+          <div><span class="text-muted block text-[10px]">Thay đổi</span><b class="{{ 'text-emerald-600' if r.body and r.body.d_weight <= 0 else 'text-rose-600' }}">{{ '%+.1f'|format(r.body.d_weight if r.body else 0) }}kg</b></div>
         </div>
 
         <form method="post" action="{{ url_for('manager.member_update_assignment', uid=r.user.id) }}" class="grid grid-cols-12 gap-1.5 text-xs items-center pt-2 border-t border-line/60">
@@ -180,6 +187,10 @@
       <div><label class="lbl">Mật khẩu khởi tạo (≥6 ký tự) *</label><input name="password" type="password" minlength="6" required value="vitaflow123" class="input"></div>
     </div>
     <div><label class="lbl">Số điện thoại</label><input name="phone" placeholder="09xxxxxxxx" class="input"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="lbl">🎂 Ngày sinh</label><input type="date" name="birth_date" class="input text-xs"></div>
+      <div><label class="lbl">📍 Quê quán</label><input name="hometown" placeholder="VD: Đô Lương, Nghệ An" class="input text-xs"></div>
+    </div>
     <div id="counter-member-opts" class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-surf-low">
       <div>
         <label class="lbl">Gán Coach kèm 1:1</label>

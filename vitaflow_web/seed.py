@@ -75,8 +75,11 @@ def seed_demo():
     db.session.add(mgr)
 
     coaches = []
+    HOMETOWNS = ["TP. Vinh, Nghệ An", "Đô Lương, Nghệ An", "Quận 2, TP. HCM", "Đà Nẵng", "Hà Nội", "Huế"]
     for idx, (name, email, title, spec) in enumerate(COACHES, start=1):
         c = User(full_name=name, email=email, role="coach", coach_code=f"HLV-{idx:02d}", title=title, specialty=spec,
+                 birth_date=date(1996 + idx, 5, 10 + idx), hometown=HOMETOWNS[idx % len(HOMETOWNS)],
+                 bio="Đồng hành chuẩn hóa form tập, siết eo S-Line và cân bằng dinh dưỡng bền vững.",
                  phone="09" + str(rnd.randint(10000000, 99999999)), branch_id=branches[0].id)
         c.set_password("coach123")
         db.session.add(c)
@@ -91,6 +94,9 @@ def seed_demo():
     for i, (name, email, weight, height) in enumerate(MEMBERS):
         coach = coaches[i % 3]
         m = User(full_name=name, email=email, role="member", member_code=f"HV-{102 + i}",
+                 birth_date=date(1995 + (i % 8), (i % 12) + 1, (i % 25) + 1),
+                 hometown=HOMETOWNS[i % len(HOMETOWNS)],
+                 bio="Yêu thích Pilates & giữ gìn vóc dáng khỏe đẹp mỗi ngày ✨",
                  phone="09" + str(rnd.randint(10000000, 99999999)), branch_id=branches[0].id, coach_id=coach.id,
                  goal=rnd.choice(["Siết eo S-Line", "Giảm mỡ bụng", "Săn chắc đùi", "Tăng cơ mông"]))
         m.set_password("member123")

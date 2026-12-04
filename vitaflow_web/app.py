@@ -132,7 +132,7 @@ def create_app(config=None):
         meal_logs = MealLog.query.filter_by(photo_url=media_url).all()
         messages = Message.query.filter_by(image_url=media_url).all()
         posts = Post.query.filter_by(image_url=media_url).all()
-        avatars = User.query.filter_by(avatar_url=media_url).count()
+        avatars = User.query.filter((User.avatar_url == media_url) | (User.cover_url == media_url)).count()
         has_health_reference = bool(progress_photos or meal_logs)
 
         for photo in progress_photos:

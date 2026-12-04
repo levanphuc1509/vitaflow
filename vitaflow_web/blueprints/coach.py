@@ -7,9 +7,9 @@ from flask_login import current_user
 
 from blueprints.manager import member_card_ctx
 from extensions import db
-from models import (Booking, Checkin, CoachShiftRequest, Escalation, MealLog, Message, Post, PostLike,
+from models import (BodyRecord, Booking, Checkin, CoachShiftRequest, Escalation, MealLog, Message, Post, PostLike,
                     ProgressPhoto, Shift, TrainingSession, User, Voucher)
-from services import (ESCALATION_CATEGORIES, MEAL_LABELS, ai_coach_context, body_summary, build_7day_workout_plan,
+from services import (ESCALATION_CATEGORIES, MEAL_LABELS, ai_coach_context, body_records, body_summary, build_7day_workout_plan,
                       can_chat, can_group, checked_in_ids, community_posts,
                       contacts_for, current_shift, expiring_members, generate_training_plan, grant_voucher,
                       groups_for, notify, parse_member_token, parse_training_exercises, qr_svg, rank_info,
@@ -193,7 +193,7 @@ def progress():
     ranked = ranked_members(students)
     for r in ranked:
         r["health_shared"] = r["user"].coach_share_consent
-        r["body"] = body_summary(r["user"].id, known_source_only=True) if r["health_shared"] else None
+        r["body"] = body_summary(r["user"].id)
         r["status"] = sub_status(r["user"])
     sel_uid = request.args.get("uid", type=int)
     tab = request.args.get("tab", "metrics")
@@ -209,49 +209,82 @@ def progress():
     if sel_student:
         today = date.today()
         bk = Booking.query.filter_by(user_id=sel_student.id, day=today, status="booked").first()
-        if sel_student.coach_share_consent:
-            ts = today_training(sel_student.id)
-            week_days = []
-            if ts and ts.plan_data:
-                try:
-                    week_days = json.loads(ts.plan_data).get("week_days") or []
-                except (ValueError, TypeError):
-                    week_days = []
-            if not week_days:
-                fallback_plan, _ = build_7day_workout_plan(sel_student, allow_ai=False)
-                week_days = fallback_plan["week_days"]
-            menu_row = today_menu(sel_student.id)
-            show_photos = sel_student.photo_visibility != "only_me"
-            photos = {}
-            if show_photos:
-                for pkind in ("before", "after"):
-                    photos[pkind] = (ProgressPhoto.query.filter_by(user_id=sel_student.id, kind=pkind)
-                                     .order_by(ProgressPhoto.id.desc()).first())
-            detail = {
-                "shared": True,
-                "booking": bk,
-                "ts": ts,
-                "exercises": parse_training_exercises(ts),
-                "week_days": week_days,
-                "menu": menu_row,
-                "menu_data": json.loads(menu_row.menu_data) if menu_row and menu_row.menu_data else None,
-                "meals": {m.meal_key: m for m in MealLog.query.filter_by(user_id=sel_student.id, day=today).all()},
-                "body": body_summary(sel_student.id, known_source_only=True),
-                "photos": photos,
-                "status": sub_status(sel_student),
-                "rank": rank_info(sel_student),
-            }
-        else:
-            detail = {"shared": False, "booking": bk, "status": sub_status(sel_student), "rank": rank_info(sel_student)}
+        ts = today_training(sel_student.id)
+        week_days = []
+        if ts and ts.plan_data:
+            try:
+                week_days = json.loads(ts.plan_data).get("week_days") or []
+            except (ValueError, TypeError):
+                week_days = []
+        if not week_days:
+            fallback_plan, _ = build_7day_workout_plan(sel_student, allow_ai=False)
+            week_days = fallback_plan["week_days"]
+        show_photos = bool(sel_student.coach_share_consent and sel_student.photo_visibility != "only_me")
+        photos = {}
+        if show_photos:
+            for pkind in ("before", "after"):
+                photos[pkind] = (ProgressPhoto.query.filter_by(user_id=sel_student.id, kind=pkind)
+                                 .order_by(ProgressPhoto.id.desc()).first())
+        menu_row = today_menu(sel_student.id) if sel_student.coach_share_consent else None
+        recs = list(reversed(body_records(sel_student.id)))
+        detail = {
+            "shared": True,
+            "sensitive_shared": bool(sel_student.coach_share_consent),
+            "photos_shared": show_photos,
+            "booking": bk,
+            "ts": ts,
+            "exercises": parse_training_exercises(ts),
+            "week_days": week_days,
+            "menu": menu_row,
+            "menu_data": json.loads(menu_row.menu_data) if menu_row and menu_row.menu_data else None,
+            "meals": {m.meal_key: m for m in MealLog.query.filter_by(user_id=sel_student.id, day=today).all()} if sel_student.coach_share_consent else {},
+            "body": body_summary(sel_student.id),
+            "recs": recs[:8],
+            "photos": photos,
+            "status": sub_status(sel_student),
+            "rank": rank_info(sel_student),
+        }
     return render_template("coach/progress.html", ranked=ranked, sel_student=sel_student,
                            detail=detail, tab=tab, saved_templates=saved_templates)
+
+
+@bp.post("/student/<int:uid>/evaluate-body")
+@coach_required
+def student_evaluate_body(uid):
+    """Coach đánh giá sự thay đổi chỉ số cơ thể của học viên đang phụ trách (không cần chờ hỏi quyền)."""
+    m = _student_or_404(uid)
+    rating = request.form.get("coach_rating", "good")
+    if rating not in ("excellent", "good", "adjust"):
+        rating = "good"
+    comment = (request.form.get("coach_comment") or "").strip()[:400]
+    if not comment:
+        flash("Vui lòng nhập nhận xét đánh giá tiến độ cơ thể.", "warning")
+        return redirect(url_for("coach.progress", uid=m.id, tab="metrics"))
+    rec = BodyRecord.query.filter_by(user_id=m.id).order_by(BodyRecord.day.desc(), BodyRecord.id.desc()).first()
+    if not rec:
+        hp = m.health_profile
+        rec = BodyRecord(
+            user_id=m.id, day=date.today(),
+            weight_kg=(hp.weight_kg if hp else None),
+            height_cm=(hp.height_cm if hp else None),
+            source="manual", note="Khởi tạo khi Coach đánh giá tiến độ",
+        )
+        db.session.add(rec)
+    rec.coach_rating = rating
+    rec.coach_comment = comment
+    rec.evaluated_by_id = current_user.id
+    rec.evaluated_at = datetime.now()
+    rating_lbl = {"excellent": "Tiến bộ vượt bậc 🌟", "good": "Đúng lộ trình 👍", "adjust": "Cần điều chỉnh chỉ số ⚠️"}[rating]
+    notify(m.id, f"Coach {current_user.first_name} vừa đánh giá chỉ số cơ thể của bạn ({rating_lbl})", "/app/nutrition", "monitoring")
+    db.session.commit()
+    flash(f"Đã lưu đánh giá tiến độ cơ thể cho {m.full_name}!", "success")
+    return redirect(url_for("coach.progress", uid=m.id, tab="metrics"))
 
 
 @bp.post("/student/<int:uid>/apply-plan")
 @coach_required
 def student_apply_plan(uid):
     m = _student_or_404(uid)
-    ensure_member_health_access(m)
     f = request.form
     tpl_id = int_or(f.get("template_id"))
     focus_area = f.get("focus_area") or None
@@ -291,7 +324,6 @@ def student_apply_plan(uid):
 @coach_required
 def student_feedback(uid):
     m = _student_or_404(uid)
-    ensure_member_health_access(m)
     note = (request.form.get("feedback") or "").strip()[:500]
     if not note:
         flash("Vui lòng nhập nội dung góp ý hoặc chọn gợi ý nhanh.", "warning")
@@ -583,13 +615,25 @@ def gift():
 @coach_required
 def profile_update():
     f = request.form
+    if f.get("full_name", "").strip():
+        current_user.full_name = f.get("full_name").strip()[:120]
     current_user.title = (f.get("title") or current_user.title or "").strip()[:120]
     current_user.specialty = (f.get("specialty") or current_user.specialty or "").strip()[:160]
     current_user.phone = (f.get("phone") or current_user.phone or "").strip()[:30]
+    current_user.hometown = (f.get("hometown") or "").strip()[:160] or None
+    if "birth_date" in f:
+        raw_bd = (f.get("birth_date") or "").strip()
+        try:
+            current_user.birth_date = date.fromisoformat(raw_bd) if raw_bd else None
+        except ValueError:
+            pass
     current_user.bio = (f.get("bio") or "").strip()[:500]
     img = save_image(request.files.get("avatar"))
     if img:
         current_user.avatar_url = img
+    cov = save_image(request.files.get("cover"))
+    if cov:
+        current_user.cover_url = cov
     db.session.commit()
     flash("Đã cập nhật hồ sơ cá nhân Coach.", "success")
     return redirect(url_for("coach.rewards"))

@@ -106,6 +106,22 @@
       .catch(() => { wx.innerHTML = '<span class="text-xs text-muted">Không tải được thời tiết</span>'; });
   }
 
+  // Nút mũi tên thu gọn / mở rộng thanh công cụ bên trái (PC/Web)
+  const collapseBtn = document.getElementById('sidebar-collapse-btn');
+  const collapseIcon = document.getElementById('side-collapse-icon');
+  function syncCollapseIcon() {
+    if (!collapseIcon) return;
+    collapseIcon.textContent = document.documentElement.classList.contains('sidebar-collapsed') ? 'chevron_right' : 'chevron_left';
+  }
+  syncCollapseIcon();
+  if (collapseBtn) {
+    collapseBtn.addEventListener('click', () => {
+      const collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+      try { sessionStorage.setItem('vf_side_collapsed', collapsed ? '1' : '0'); } catch (_) {}
+      syncCollapseIcon();
+    });
+  }
+
   // Lọc danh sách theo ô tìm kiếm (data-filter="#selector")
   document.querySelectorAll('[data-filter]').forEach(inp => inp.addEventListener('input', () => {
     const q = inp.value.toLowerCase().trim();

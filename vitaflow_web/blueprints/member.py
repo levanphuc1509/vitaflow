@@ -234,6 +234,37 @@ def profile_goal():
     return redirect(url_for("member.profile"))
 
 
+@bp.post("/profile/info")
+@member_required
+def profile_info():
+    f = request.form
+    if f.get("full_name", "").strip():
+        current_user.full_name = f.get("full_name").strip()[:120]
+    if "phone" in f:
+        current_user.phone = f.get("phone", "").strip()[:30]
+    if "hometown" in f:
+        current_user.hometown = f.get("hometown", "").strip()[:160] or None
+    if "birth_date" in f:
+        raw_bd = (f.get("birth_date") or "").strip()
+        try:
+            current_user.birth_date = date.fromisoformat(raw_bd) if raw_bd else None
+        except ValueError:
+            pass
+    if "bio" in f:
+        current_user.bio = f.get("bio", "").strip()[:500]
+    if "goal" in f:
+        current_user.goal = f.get("goal", "").strip()[:200]
+    img = save_image(request.files.get("avatar"))
+    if img:
+        current_user.avatar_url = img
+    cov = save_image(request.files.get("cover"))
+    if cov:
+        current_user.cover_url = cov
+    db.session.commit()
+    flash("Đã cập nhật trang cá nhân của bạn! ✨", "success")
+    return redirect(url_for("member.profile"))
+
+
 @bp.post("/profile/photo")
 @member_required
 def profile_photo():
@@ -436,13 +467,20 @@ def nutrition():
         dietary_preferences = normalize_preferences(json.loads(prof.dietary_preferences or "[]"))
     except (ValueError, TypeError):
         dietary_preferences = ()
-    last_body = body_summary(me.id)["last"]
+    bsum = body_summary(me.id)
+    last_body = bsum["last"]
+    h_val = (last_body.height_cm if last_body and last_body.height_cm else (prof.height_cm if prof else None))
+    w_val = (last_body.weight_kg if last_body and last_body.weight_kg else (prof.weight_kg if prof else None))
+    bmi_val = round(w_val / ((h_val / 100.0) ** 2), 1) if (w_val and h_val) else None
+    m_ctx = _menu_ctx(me)
+    followed_count = sum(1 for lg in m_ctx["logs"].values() if lg.followed_ai)
     return render_template("member/nutrition.html", prof=prof, stats=stats, water=water_today(me.id),
                            dietary_preferences=dietary_preferences, dietary_options=DIETARY_OPTIONS,
                            food_notes=(prof.food_notes or "") if prof else "",
                            sex_choice="male" if (prof and prof.formula_parameter == "plus_5") else "female",
-                           goal=current_app.config["WATER_GOAL_ML"], last_body=last_body,
-                           body_disclaimer=body_metrics.DISCLAIMER, **_menu_ctx(me))
+                           goal=current_app.config["WATER_GOAL_ML"], last_body=last_body, summary=bsum,
+                           bmi_val=bmi_val, followed_count=followed_count,
+                           body_disclaimer=body_metrics.DISCLAIMER, **m_ctx)
 
 
 @bp.post("/nutrition/generate")

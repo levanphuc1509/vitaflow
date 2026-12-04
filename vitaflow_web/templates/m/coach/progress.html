@@ -3,7 +3,6 @@
 {% block title %}Học Viên &amp; Theo Dõi 1:1{% endblock %}
 {% block content %}
 <div class="space-y-4">
-  <!-- Horizontal Student Selector Chips -->
   <div class="chips">
     {% for r in ranked %}
       <a href="{{ url_for('coach.progress', uid=r.user.id) }}" class="chip {{ 'on' if sel_student and sel_student.id == r.user.id }}">
@@ -13,94 +12,62 @@
   </div>
 
   {% if sel_student %}
-    <section class="card p-4 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        {{ ui.avatar(sel_student, 46) }}
-        <div class="min-w-0">
-          <h1 class="font-head font-extrabold text-sm truncate">{{ sel_student.full_name }} ({{ sel_student.member_code }})</h1>
-          <div class="text-xs text-muted">🔥 {{ sel_student.streak or 0 }} ngày · {{ sel_student.goal or 'Độ Body' }}</div>
+    {% set last = detail.body.last if detail.body else none %}
+    <section class="card overflow-hidden">
+      <div class="h-20 bg-gradient-to-r from-[#ff5a36] via-[#f59e0b] to-[#ffd9e4] relative">
+        {% if sel_student.cover_url %}<img src="{{ sel_student.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
+      </div>
+      <div class="p-4 -mt-8 space-y-3">
+        <div class="flex items-end justify-between gap-2">
+          <div class="flex items-end gap-3 min-w-0">
+            <span class="ring-4 ring-white rounded-full bg-white">{{ ui.avatar(sel_student, 52) }}</span>
+            <div class="min-w-0">
+              <h1 class="font-head font-extrabold text-sm truncate">{{ sel_student.full_name }}</h1>
+              <div class="text-[11px] text-muted">{{ sel_student.member_code }} · 🔥 {{ sel_student.streak or 0 }} ngày</div>
+            </div>
+          </div>
+          <a href="{{ url_for('coach.messages', peer=sel_student.id) }}" class="btn btn-primary btn-sm">Chat</a>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs bg-surf-low rounded-xl p-2.5">
+          <div><span class="text-[10px] text-muted block">🎂 Ngày sinh</span><b>{{ sel_student.birth_date.strftime('%d/%m/%Y') if sel_student.birth_date else 'Chưa cập nhật' }}</b></div>
+          <div><span class="text-[10px] text-muted block">📍 Quê quán</span><b class="truncate block">{{ sel_student.hometown or 'Chưa cập nhật' }}</b></div>
         </div>
       </div>
-      {% if detail.shared %}
-        <a href="{{ url_for('coach.messages', peer=sel_student.id) }}" class="btn btn-primary btn-sm">Chat 1:1</a>
-      {% endif %}
     </section>
 
-    {% if not detail.shared %}
-      <div class="card p-5 text-center space-y-2.5 text-xs">
-        <span class="material-symbols-outlined text-4xl text-amber-500">privacy_tip</span>
-        <div class="font-bold text-sm">Chưa bật chia sẻ dữ liệu sức khỏe</div>
-        <p class="text-muted">Nhắc học viên bật «Chia sẻ với Coach» trong Hồ sơ để xem lịch tập &amp; mâm cơm.</p>
-        <form method="post" action="{{ url_for('coach.remind_student', uid=sel_student.id) }}">
-          {{ ui.csrf() }}<button class="btn btn-primary btn-sm w-full">Gửi thông báo nhắc bật chia sẻ</button>
-        </form>
+    <section class="card p-4 space-y-2.5">
+      <div class="flex justify-between items-center">
+        <h2 class="font-head font-bold text-sm">Chỉ số cơ thể hiện tại</h2>
+        <span class="text-xs font-bold text-emerald-600">{{ '%+.1f'|format(detail.body.d_weight) }}kg / {{ '%+.1f'|format(detail.body.d_waist) }}cm</span>
       </div>
-    {% else %}
-      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-surf-low text-[11px] font-bold">
-        <a href="{{ url_for('coach.progress', uid=sel_student.id, tab='metrics') }}" class="py-1.5 text-center rounded-lg {{ 'bg-white text-primary-dark shadow-xs' if tab == 'metrics' else 'text-muted' }}">Chỉ số</a>
-        <a href="{{ url_for('coach.progress', uid=sel_student.id, tab='workout') }}" class="py-1.5 text-center rounded-lg {{ 'bg-white text-primary-dark shadow-xs' if tab == 'workout' else 'text-muted' }}">Lịch 7 ngày</a>
-        <a href="{{ url_for('coach.progress', uid=sel_student.id, tab='meals') }}" class="py-1.5 text-center rounded-lg {{ 'bg-white text-primary-dark shadow-xs' if tab == 'meals' else 'text-muted' }}">Bữa ăn</a>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="p-2 rounded-xl bg-surf-low"><span class="text-[10px] text-muted block">Cân / Cao</span><b>{{ last.weight_kg if last and last.weight_kg else '–' }}kg</b></div>
+        <div class="p-2 rounded-xl bg-surf-low"><span class="text-[10px] text-muted block">Ngực · Eo</span><b>{{ last.bust_cm if last and last.bust_cm else '–' }}·{{ last.waist_cm if last and last.waist_cm else '–' }}</b></div>
+        <div class="p-2 rounded-xl bg-surf-low"><span class="text-[10px] text-muted block">Vòng mông</span><b>{{ last.hip_cm if last and last.hip_cm else '–' }}cm</b></div>
       </div>
+      <form method="post" action="{{ url_for('coach.student_evaluate_body', uid=sel_student.id) }}" class="space-y-2 pt-2 border-t border-line/60">
+        {{ ui.csrf() }}
+        <select name="coach_rating" class="input text-xs">
+          <option value="excellent" {{ 'selected' if last and last.coach_rating == 'excellent' }}>🌟 Tiến bộ vượt bậc</option>
+          <option value="good" {{ 'selected' if not (last and last.coach_rating) or last.coach_rating == 'good' }}>👍 Đúng lộ trình</option>
+          <option value="adjust" {{ 'selected' if last and last.coach_rating == 'adjust' }}>⚠️ Cần điều chỉnh</option>
+        </select>
+        <input name="coach_comment" value="{{ last.coach_comment if last and last.coach_comment else '' }}" required placeholder="Đánh giá sự thay đổi chỉ số của học viên..." class="input text-xs">
+        <button class="btn btn-primary btn-sm w-full">Lưu đánh giá chỉ số</button>
+      </form>
+    </section>
 
-      {% if tab == 'workout' %}
-      <section class="card p-4 space-y-2.5">
-        <h2 class="font-head font-bold text-sm">Lộ trình 7 ngày &amp; Duyệt giáo án</h2>
-        {% for d in detail.week_days[:4] %}
-          <div class="p-2.5 rounded-xl bg-surf-low text-xs"><b class="text-primary-dark">{{ d.title }}</b></div>
-        {% endfor %}
-        <form method="post" action="{{ url_for('coach.student_apply_plan', uid=sel_student.id) }}" class="space-y-2 pt-1">
-          {{ ui.csrf() }}
-          <select name="template_id" class="input text-xs">
-            <option value="0">-- Tạo mới theo chỉ số HV --</option>
-            {% for tpl in saved_templates %}<option value="{{ tpl.id }}">Mẫu #{{ tpl.id }}</option>{% endfor %}
-          </select>
-          <input name="coach_feedback" placeholder="Lời dặn giáo án 7 ngày..." class="input text-xs">
-          <button class="btn btn-primary btn-sm w-full">Duyệt &amp; Cập nhật lịch 7 ngày</button>
-        </form>
-      </section>
-      {% endif %}
-
-      <section class="card p-4 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="font-head font-bold text-sm">Lịch tập hôm nay</h2>
-          <form method="post" action="{{ url_for('coach.training_generate_for_student', uid=sel_student.id) }}">
-            {{ ui.csrf() }}<input type="hidden" name="back" value="progress"><button class="btn btn-ghost btn-sm">+ Tạo giáo án</button>
-          </form>
-        </div>
-        {% if detail.booking %}<div class="text-xs font-semibold text-primary-dark">📍 {{ detail.booking.shift.label }}</div>{% endif %}
-        {% for ex in detail.exercises %}
-          <div class="p-2.5 rounded-xl bg-surf-low text-xs flex justify-between"><b>{{ ex.name }}</b><span class="text-muted">{{ ex.sets }}</span></div>
-        {% else %}
-          <p class="text-xs text-muted">Chưa có bài tập hôm nay.</p>
-        {% endfor %}
-      </section>
-
-      <section class="card p-4 space-y-2.5">
-        <h2 class="font-head font-bold text-sm">Nhật ký bữa ăn</h2>
-        {% for mk, mlbl in MEAL_LABELS.items() %}
-          {% set log = detail.meals.get(mk) %}
-          <form method="post" action="{{ url_for('coach.meal_score', uid=sel_student.id, meal_key=mk) }}" class="p-2.5 rounded-xl bg-surf-low space-y-1.5 text-xs">
-            {{ ui.csrf() }}<input type="hidden" name="back" value="progress">
-            <div class="flex justify-between"><b>{{ mlbl }}</b>{% if log and log.score %}<span class="text-emerald-700 font-bold">{{ log.score }}/10</span>{% endif %}</div>
-            {% if log and log.photo_url %}<img src="{{ log.photo_url }}" alt="" class="w-full h-24 object-cover rounded-lg">{% endif %}
-            <div class="flex gap-1.5">
-              <select name="score" class="input !w-16 !py-1 text-xs">{% for sc in range(10, 4, -1) %}<option value="{{ sc }}">{{ sc }}</option>{% endfor %}</select>
-              <input name="note" placeholder="Nhận xét..." class="input !py-1 text-xs flex-1">
-              <button class="btn btn-primary btn-sm">Chấm</button>
-            </div>
-          </form>
-        {% endfor %}
-      </section>
-
-      <section class="card p-4 space-y-2">
-        <h2 class="font-head font-bold text-sm">Góp ý / Điều chỉnh 1:1</h2>
-        <form method="post" action="{{ url_for('coach.student_feedback', uid=sel_student.id) }}" class="space-y-2">
-          {{ ui.csrf() }}
-          <textarea name="feedback" rows="2" required placeholder="Lời khuyên 1:1 gửi học viên..." class="input text-xs">{{ detail.ts.coach_feedback if detail.ts and detail.ts.coach_feedback else '' }}</textarea>
-          <button class="btn btn-primary w-full btn-sm">Gửi góp ý 1:1</button>
-        </form>
-      </section>
-    {% endif %}
+    <section class="card p-4 space-y-2.5">
+      <h2 class="font-head font-bold text-sm">Lộ trình 7 ngày &amp; Góp ý 1:1</h2>
+      {% for d in detail.week_days[:3] %}
+        <div class="p-2.5 rounded-xl bg-surf-low text-xs"><b class="text-primary-dark">{{ d.title }}</b></div>
+      {% endfor %}
+      <form method="post" action="{{ url_for('coach.student_feedback', uid=sel_student.id) }}" class="space-y-2 pt-1">
+        {{ ui.csrf() }}
+        <input name="feedback" value="{{ detail.ts.coach_feedback if detail.ts and detail.ts.coach_feedback else '' }}" required placeholder="Lời khuyên 1:1 gửi học viên..." class="input text-xs">
+        <button class="btn btn-outline btn-sm w-full">Gửi góp ý 1:1</button>
+      </form>
+    </section>
   {% else %}
     <div class="card">{{ ui.empty('groups', 'Chưa có học viên được phân công.') }}</div>
   {% endif %}

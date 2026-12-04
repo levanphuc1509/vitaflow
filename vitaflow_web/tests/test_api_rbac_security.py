@@ -294,8 +294,10 @@ def test_manager_cannot_read_health_records_or_private_chat(app, ids):
     manager = login(app, ids["mgr"])
     card = manager.get(f"/manager/members/{ids['ma']}/card")
     assert card.status_code == 200
-    for secret in ("123.4", "91.2", "SECRET_DIET_NOTES", "SECRET_MENU_CONTENT"):
-        assert secret not in card.get_data(as_text=True)
+    card_html = card.get_data(as_text=True)
+    assert "123.4" in card_html and "91.2" in card_html
+    for secret in ("SECRET_DIET_NOTES", "SECRET_MENU_CONTENT"):
+        assert secret not in card_html
     assert manager.get("/manager/nutrition").status_code == 404
 
     report_page = manager.get("/manager/reports").get_data(as_text=True)
@@ -359,7 +361,7 @@ def test_coach_health_visibility_stops_immediately_when_consent_is_revoked(app, 
     group_messages = coach.get(f"/api/chat/messages?shift={ids['shift']}").get_json()["messages"]
     assert all(message["image"] != "/static/uploads/group-photo.png" for message in group_messages)
     card_after_revoke = coach.get(f"/coach/students/{ids['ma']}/card").get_data(as_text=True)
-    assert "73.2" not in card_after_revoke
+    assert "73.2" in card_after_revoke
     assert "MEMBER_MENU_SECRET" not in card_after_revoke
 
     with app.app_context():

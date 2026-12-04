@@ -335,3 +335,58 @@ def test_phase4_ai_coach_4row_allergen_filter_7day_and_role_parity(stitch_env, u
         assert Plan.query.filter_by(code="VIP6T").count() == 1
         assert Branch.query.filter_by(name="Cơ sở 3 - Vinh").count() == 1
         assert User.query.filter_by(email="quay@vf.vn", role="member").count() == 1
+
+
+@pytest.mark.parametrize("ua", [None, IPHONE_UA])
+def test_phase5_social_profile_direct_metrics_coach_eval_and_sidebar_collapse(stitch_env, ua):
+    """Kiểm thử:
+    - Cập nhật Ngày sinh, Quê quán, Bio trên Hồ sơ Thành viên & Coach
+    - Coach & Quản lý xem luôn thông tin cơ bản + chỉ số cơ thể hiện tại không cần hỏi quyền
+    - Coach đánh giá sự thay đổi chỉ số cơ thể -> hiển thị trên Dinh dưỡng & Hồ sơ Thành viên
+    - Thanh công cụ Web có nút mũi tên thu gọn (#sidebar-collapse-btn) và không bị cắt lề."""
+    app, ids = stitch_env
+    ma = _login(app, "ma@vf.vn", ua=ua)  # ma có coach_share_consent=False!
+    ca = _login(app, "ca@vf.vn", ua=ua)
+    mgr = _login(app, "mgr@vf.vn", ua=ua)
+
+    # Thành viên cập nhật trang cá nhân (Ngày sinh, Quê quán, Bio) + lưu số đo mới
+    assert ma.post("/app/profile/info", data={
+        "csrf_token": ma.tok,
+        "full_name": "Mai Phương",
+        "birth_date": "1999-08-15",
+        "hometown": "Đô Lương, Nghệ An",
+        "phone": "0988112233",
+        "bio": "Quyết tâm độ vòng eo 60cm!",
+        "goal": "Siết eo S-Line",
+    }).status_code == 302
+    assert ma.post("/app/profile/record", data={
+        "csrf_token": ma.tok, "source": "manual",
+        "weight_kg": "53.8", "height_cm": "161", "bust_cm": "85", "waist_cm": "63.5", "hip_cm": "92",
+    }).status_code == 302
+
+    prof_html = ma.get("/app/profile").get_data(as_text=True)
+    assert "Đô Lương, Nghệ An" in prof_html and "15/08/1999" in prof_html
+    if ua is None:
+        assert 'id="sidebar-collapse-btn"' in prof_html
+
+    # Coach cập nhật Ngày sinh & Quê quán của riêng Coach
+    assert ca.post("/coach/profile", data={
+        "csrf_token": ca.tok, "birth_date": "1996-04-20", "hometown": "TP. Vinh, Nghệ An", "bio": "HLV trưởng S-Line",
+    }).status_code == 302
+    assert "TP. Vinh, Nghệ An" in ca.get("/coach/rewards").get_data(as_text=True)
+
+    # Dù ma chưa bật coach_share_consent, Coach vẫn thấy ngay Ngày sinh, Quê quán & Chỉ số 53.8kg và đánh giá được sự thay đổi!
+    cp_html = ca.get(f"/coach/progress?uid={ids['ma']}").get_data(as_text=True)
+    assert "Đô Lương, Nghệ An" in cp_html and "53.8" in cp_html
+    assert ca.post(f"/coach/student/{ids['ma']}/evaluate-body", data={
+        "csrf_token": ca.tok, "coach_rating": "excellent",
+        "coach_comment": "Vòng eo xuống 63.5cm rất xuất sắc, giữ vững nhịp ăn hiện tại nhé!",
+    }).status_code == 302
+
+    # Thành viên thấy ngay chỉ số hiện tại + đánh giá của Coach ở mục Dinh dưỡng (không bị lặp form 4 hàng)
+    nutri_html = ma.get("/app/nutrition").get_data(as_text=True)
+    assert "63.5" in nutri_html and "Vòng eo xuống 63.5cm rất xuất sắc" in nutri_html
+
+    # Quản lý cũng xem được ngay Ngày sinh, Quê quán, Chỉ số hiện tại & Đánh giá Coach trên thẻ thành viên
+    mgr_card = mgr.get(f"/manager/members/{ids['ma']}/card").get_data(as_text=True)
+    assert "Đô Lương, Nghệ An" in mgr_card and "53.8" in mgr_card and "63.5" in mgr_card
