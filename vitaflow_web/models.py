@@ -317,12 +317,15 @@ class MenuHistory(db.Model):
     source = db.Column(db.String(12), default="ai")  # ai | offline
     workout = db.Column(db.String(300))
     version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    status = db.Column(db.String(15), default="pending", server_default="pending")  # pending|approved|rejected|skipped
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
     parent_menu_id = db.Column(
         db.Integer,
         db.ForeignKey("menu_history.id", name="fk_menu_history_parent_menu_id"),
     )
     created_at = db.Column(db.DateTime, default=datetime.now)
-    user = db.relationship("User")
+    user = db.relationship("User", foreign_keys=[user_id])
 
 
 class Message(db.Model):

@@ -14,7 +14,7 @@ from models import (ReceptionRequest, Report, TrainingSession, UserBlock, Bookin
                     FreezeRequest, HealthProfile, MealLog, MenuHistory,
                     Order, Plan, Post, PostComment, PostLike, ProgressPhoto, Shift, User, Voucher, WaterLog)
 from services import (RECEPTION_LABELS, ai_coach_context, community_posts, delete_user, effective_shift_capacity, MEAL_LABELS,
-                      parse_training_exercises, RANK_ORDER, body_records, body_summary, contacts_for, current_shift,
+                      parse_training_exercises, RANK_ORDER, body_records, body_summary, body_trend_series, body_trend_hints, contacts_for, current_shift,
                       can_chat, can_group, extend_subscription, generate_menu, generate_training_plan, groups_for,
                       member_token, notify, nutrition_stats, parse_shift_token, qr_svg, rank_info, ranked_members,
                       register_checkin, run_personal_ai_coach, shift_extra_slots, shifts_today, similar_food, sub_status, today_menu,
@@ -480,7 +480,7 @@ def nutrition():
                            sex_choice="male" if (prof and prof.formula_parameter == "plus_5") else "female",
                            goal=current_app.config["WATER_GOAL_ML"], last_body=last_body, summary=bsum,
                            bmi_val=bmi_val, followed_count=followed_count,
-                           body_disclaimer=body_metrics.DISCLAIMER, **m_ctx)
+                            body_disclaimer=body_metrics.DISCLAIMER, trend_series=body_trend_series(me.id), trend_hints=body_trend_hints(me.id), **m_ctx)
 
 
 @bp.post("/nutrition/generate")

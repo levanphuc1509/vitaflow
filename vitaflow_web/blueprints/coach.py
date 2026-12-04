@@ -14,7 +14,7 @@ from services import (ESCALATION_CATEGORIES, MEAL_LABELS, ai_coach_context, body
                       contacts_for, current_shift, expiring_members, generate_training_plan, grant_voucher,
                       groups_for, notify, parse_member_token, parse_training_exercises, qr_svg, rank_info,
                       ranked_members, register_checkin, run_personal_ai_coach, shift_state, shift_token,
-                      students_of, sub_status, today_menu, today_training, unread_count)
+                       students_of, sub_status, today_menu, today_training, unread_count, review_menu)
 from utils import coach_required, int_or, is_mobile, render_template, save_image
 from security import ensure_member_access, ensure_member_health_access, shift_access, student_access
 
@@ -423,7 +423,21 @@ def nutrition():
                 "status": sub_status(peer), "rank": rank_info(peer),
                 "body": body_summary(peer.id, known_source_only=True)}
     return render_template("coach/nutrition.html", contacts=contacts_for(current_user), groups=groups_for(current_user),
-                           peer=peer, group=group, side=side)
+                            peer=peer, group=group, side=side)
+
+
+@bp.post("/nutrition/<int:menu_id>/review")
+@coach_required
+def nutrition_review(menu_id):
+    action = (request.form.get("action") or "").strip().lower()
+    menu, result = review_menu(menu_id, current_user, action)
+    if result != "ok":
+        abort(403 if result in ("forbidden", "consent_off") else 404)
+    flash(f"Da {action} ke hoach dinh duong.", "success")
+    peer_id = request.form.get("peer", type=int)
+    if peer_id:
+        return redirect(url_for("coach.nutrition", peer=peer_id))
+    return redirect(url_for("coach.nutrition"))
 
 
 @bp.post("/meal/<int:uid>/<meal_key>/score")

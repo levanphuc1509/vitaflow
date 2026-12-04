@@ -92,5 +92,25 @@
     <button class="btn btn-primary w-full">Lưu ảnh bữa ăn</button>
   </form>
 {% endcall %}
+    <div class="mt-4 p-3 rounded-xl bg-pink-50 text-xs text-pink-700">
+      <strong>Xu hướng số đo (tham khảo)</strong>
+      {% if trend_series %}
+        <ul class="mt-2 space-y-1">
+          {% for r in trend_series %}
+            <li>{{ r.day }} · {{ r.weight_kg }}kg · eo {{ r.waist_cm }} · nguồn {{ r.source }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="mt-2">Chưa đủ dữ liệu để xem xu hướng.</p>
+      {% endif %}
+      {% if trend_hints and trend_hints.hints %}
+        <ul class="mt-2 space-y-1">
+          {% for h in trend_hints.hints %}
+            <li>{{ h.text }} ({{ h.applies_when }})</li>
+          {% endfor %}
+        </ul>
+        <p class="mt-2 text-[11px]">{{ trend_hints.note }}</p>
+      {% endif %}
+    </div>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/nutrition.js') }}"></script>{% endblock %}

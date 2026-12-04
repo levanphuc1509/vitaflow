@@ -21,3 +21,8 @@
 2. **Quyền Migration:** Chỉ Alembic trong `vitaflow_web` được phép thay đổi schema database.
 3. **Phân quyền cứng (RBAC):** Giữ nghiêm ranh giới 3 vai trò (`manager`, `coach`, `member`). Manager chỉ quản lý vận hành, không xem dữ liệu sức khỏe/thực đơn riêng tư của member.
 4. **Kiểm thử trước khi chốt:** Mọi thay đổi ở `vitaflow_web` phải chạy qua `pytest` và báo cáo rõ số lượng test đạt.
+5. ## Cảnh báo sớm & Quản trị giới hạn phiên (Token / Context / Thời gian)
+- **Cảnh báo chủ động trước khi cạn tài nguyên:** Khi nhận thấy tác vụ quá lớn, ngữ cảnh/token/thời gian sắp chạm ngưỡng hoặc không đủ sức hoàn tất trọn vẹn trong lượt hiện tại, agent phải chủ động báo trước thay vì làm ẩu cho xong hoặc cố gắng dồn ép gây gãy luồng.
+- **Báo cáo trung thực trạng thái:** Tách bạch rõ ràng mục nào đã hoàn tất (`done`), mục nào đang làm dở (`in_progress`) và mục nào chưa làm / hoãn sang lượt sau (`pending` / `deferred`) — tuyệt đối không báo hoàn thành khi chưa xong.
+- **Bảo toàn baseline & DB thật:** Luôn nêu rõ kết quả test hiện tại (ví dụ trên SQLite tạm trong `%TEMP%` với `AUTO_CREATE_DB=0`, `SEED_DEMO=0`) và xác nhận database thật `vitaflow_web/instance/vitaflow.db` không bị đụng tới.
+- **Bàn giao gọn cho lượt/agent tiếp theo:** Khi dừng giữa chừng hoặc sắp hết lượt, tóm tắt ngắn gọn các file đã đụng tới, điểm còn dang dở và lát cắt nhỏ nhất có thể chạy tiếp ngay ở lượt sau.

@@ -58,7 +58,81 @@ def body_summary(user_id, known_source_only=False):
             "d_weight": d(first.weight_kg, last.weight_kg), "d_waist": d(first.waist_cm, last.waist_cm)}
 
 
+def body_trend_series(user_id, source=None):
+    """Chuỗi số đo theo thời gian, giữ nguyên lịch sử (không ghi đè).
+
+    Trả về list dict đã sắp xếp theo (day, id). source=None trả mọi nguồn;
+    source='manual'/'device'/'estimate' lọc theo nguồn đo.
+    """
+    q = BodyRecord.query.filter_by(user_id=user_id)
+    if source:
+        q = q.filter_by(source=source)
+    recs = q.order_by(BodyRecord.day, BodyRecord.id).all()
+    return [
+        {
+            "id": r.id,
+            "day": r.day,
+            "measured_at": r.measured_at,
+            "weight_kg": r.weight_kg,
+            "bust_cm": r.bust_cm,
+            "waist_cm": r.waist_cm,
+            "hip_cm": r.hip_cm,
+            "source": r.source,
+            "whr": r.whr,
+            "whtr": r.whtr,
+            "body_fat": r.body_fat,
+            "lbm_kg": r.lbm_kg,
+        }
+        for r in recs
+    ]
+
+
 # ------------------------------------------------------------------ hạng
+def body_trend_hints(user_id, source=None, goal=None, ai_consent=True):
+    """Goi y co giai thich tu chuoi xu huong so do.
+
+    - Khong tu dong doi muc tieu calo (calorie_target_change=None).
+    - Khong suy dien gioi tinh mac dinh.
+    - Fallback an toan khi thieu du lieu hoac tat consent.
+    """
+    if not ai_consent:
+        return {"hints": [{"key": "consent_off", "text": "Bat consent de nhan goi y AI.",
+                           "applies_when": "ai_consent=False"}],
+                "calorie_target_change": None, "requires_confirmation": True,
+                "note": "Fallback offline: khong gui du lieu."}
+    series = body_trend_series(user_id, source=source)
+    hints = []
+    if len(series) < 2:
+        hints.append({"key": "need_more_data",
+                      "text": "Can it nhat 2 ban ghi so do de xem xu huong.",
+                      "applies_when": "Thieu du lieu lich su"})
+        return {"hints": hints, "calorie_target_change": None,
+                "requires_confirmation": True,
+                "note": "Tham khao, khong chan doan y khoa."}
+    first, last = series[0], series[-1]
+    if first.get("weight_kg") and last.get("weight_kg"):
+        dw = round(last["weight_kg"] - first["weight_kg"], 1)
+        if dw <= -1:
+            hints.append({"key": "weight_down", "text": f"Can nang giam {abs(dw)} kg trong ky.",
+                          "applies_when": "So sanh ban ghi dau/cuoi"})
+        elif dw >= 1:
+            hints.append({"key": "weight_up", "text": f"Can nang tang {dw} kg trong ky.",
+                          "applies_when": "So sanh ban ghi dau/cuoi"})
+    if last.get("source") == "device" and last.get("body_fat") is not None:
+        hints.append({"key": "composition_ok",
+                      "text": "Co du lieu ty le mo tu thiet bi do (tham khao).",
+                      "applies_when": "source=device"})
+    if goal == "tang_co":
+        hints.append({"key": "protein_spread", "text": "Chia deu dam 3-4 bua, co bua phu sau tap.",
+                      "applies_when": "Muc tieu tang co do nguoi dung chon"})
+    if not hints:
+        hints.append({"key": "stable", "text": "Chi so on dinh; tiep tuc theo doi.",
+                      "applies_when": "Khong co thay doi dang ke"})
+    return {"hints": hints, "calorie_target_change": None,
+            "requires_confirmation": True,
+            "note": "Tham khao, khong chan doan y khoa."}
+
+
 def rank_info(user):
     """Điểm vận hành = chuyên cần 30 ngày + streak + thưởng."""
     since = date.today() - timedelta(days=30)
@@ -580,6 +654,36 @@ def today_menu(user_id):
 
 def today_training(user_id):
     return TrainingSession.query.filter_by(user_id=user_id, day=date.today()).order_by(TrainingSession.id.desc()).first()
+
+
+def review_menu(menu_id, coach, action, note=None):
+    """Coach duyet/tra lai/bo qua ke hoach dinh duong.
+
+    Chi cho phep neu hoc vien thuoc Coach phu trach va co coach_share_consent.
+    Khong xoa/ghi de lich su; tao audit qua Notification.
+    """
+    from models import MenuHistory, User
+    menu = MenuHistory.query.get(menu_id)
+    if not menu:
+        return None, "not_found"
+    member = User.query.get(menu.user_id)
+    if not member or member.coach_id != coach.id or member.role != "member":
+        return None, "forbidden"
+    if not member.coach_share_consent:
+        return None, "consent_off"
+    if action not in ("approve", "reject", "skip"):
+        return None, "bad_action"
+    menu.status = {"approve": "approved", "reject": "rejected", "skip": "skipped"}[action]
+    menu.reviewed_by_id = coach.id
+    menu.reviewed_at = datetime.now()
+    menu.version = (menu.version or 1) + 0
+    db.session.commit()
+    # audit notification to member
+    try:
+        notify(member.id, f"Coach da {action} ke hoach dinh duong.", url="/app/nutrition")
+    except Exception:
+        pass
+    return menu, "ok"
 
 
 def parse_training_exercises(ts, day_idx=None):

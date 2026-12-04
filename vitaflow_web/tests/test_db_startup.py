@@ -78,7 +78,7 @@ def test_empty_database_bootstraps_to_head_and_restarts_cleanly():
                 inspector = inspect(db.engine)
                 assert db.session.execute(
                     text("SELECT version_num FROM alembic_version")
-                ).scalar_one() == "f1c9a83b2d47"
+                ).scalar_one() == "f6edb68113a6"
                 assert {
                     "ai_consent",
                     "coach_share_consent",
@@ -128,7 +128,7 @@ def test_legacy_database_migrates_and_keeps_existing_measurements(monkeypatch):
         with app.app_context():
             assert db.session.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == "f1c9a83b2d47"
+            ).scalar_one() == "f6edb68113a6"
             assert db.session.execute(
                 text("SELECT ai_consent, coach_share_consent FROM user WHERE id = 1")
             ).one() == (0, 0)
