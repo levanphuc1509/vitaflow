@@ -1,6 +1,6 @@
 # Đối chiếu thiết kế mobile (Stitch) ↔ mã nguồn
 
-Cùng một route phục vụ cả PC lẫn mobile; `utils.render_template` tự chọn `templates/m/<tên>` khi là điện thoại.
+Cùng một route phục vụ cả PC lẫn mobile; `utils.render_template` tự chọn `frontend/templates/m/<tên>` khi là điện thoại.
 
 | Thiết kế mobile (thư mục trong zip) | Template mobile | Route (giống PC) |
 |---|---|---|
@@ -28,7 +28,7 @@ Cùng một route phục vụ cả PC lẫn mobile; `utils.render_template` tự
 - Nút “Giao diện điện thoại” ở sidebar PC; “Xem giao diện máy tính” trong menu tài khoản mobile.
 
 ## Dùng chung giữa hai giao diện (bảo đảm chức năng giống nhau)
-Toàn bộ route, API, phân quyền, CSRF; các file JS `static/js/{app,chat,feed,nutrition,profile,shop,checkin}.js`; các partial `menu_card`, `diet_side`, `member_card`.
+Toàn bộ route, API, phân quyền, CSRF; các file JS `frontend/static/js/{app,chat,feed,nutrition,profile,shop,checkin}.js`; các partial `menu_card`, `diet_side`, `member_card`.
 
 Quản lý chỉ trao đổi theo chủ đề vận hành định sẵn. Dữ liệu sức khỏe chỉ hiển thị cho hội viên và Coach được phân công khi hội viên bật consent chia sẻ.
 

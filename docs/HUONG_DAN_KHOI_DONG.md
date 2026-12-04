@@ -12,4 +12,4 @@ CHAY_SERVER.ps1 không build hoặc cấu hình ứng dụng native. Native mobi
 Database mặc định: vitaflow_web\instance\vitaflow.db. Không đổi tên hoặc reset.
 
 Trạng thái database (2026-12-02): DB demo đã ở Alembic revision aa0bb1cce2d3. Ứng dụng tự nâng cấp DB hiện hữu khi khởi động; không chạy lệnh reset. Backup trước migration: D:\DevWorkspace\Temp\vitaflow_pre_migration_20261202_145758.db.
-Mọi test/migration kiểm chứng phải dùng DB SQLite tạm trong %TEMP%. pytest -q tests gần nhất: 35 passed. Server chưa được smoke test sau migration.
+Mọi test/migration kiểm chứng phải dùng DB SQLite tạm trong %TEMP%. pytest -q tests gần nhất: 82 passed. Server chưa được smoke test sau migration.
