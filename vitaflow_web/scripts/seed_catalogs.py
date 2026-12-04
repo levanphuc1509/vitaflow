@@ -1,4 +1,4 @@
-"""Bổ sung idempotent 100 món ăn mới vào data/food_data.csv và tạo data/exercise_catalog.json.
+"""Bổ sung idempotent 100 món ăn mới vào backend/data/food_data.csv và tạo data/exercise_catalog.json.
 
 Chạy lại nhiều lần không sinh bản ghi trùng (kiểm tra chuẩn hóa theo TenMon / exercise id).
 """
@@ -8,7 +8,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FOOD_CSV = ROOT / "data" / "food_data.csv"
+FOOD_CSV = ROOT / "backend" / "data" / "food_data.csv"
 EXERCISE_JSON = ROOT / "data" / "exercise_catalog.json"
 
 # 100 món ăn Việt Nam đa dạng: (TenMon, Protein, Carb, Fat, TheLoai)

@@ -14,7 +14,7 @@ VitaFlow is a Flask-based gym management platform for members, coaches, and mana
 | Path | Purpose |
 |---|---|
 | [`vitaflow_web/`](./vitaflow_web/) | The single Flask application, responsive web UI, migrations, tests, and server launcher |
-| [`vitaflow_web/docs/`](./vitaflow_web/docs/) | Deployment and UI reference documentation |
+| [`docs/`](./docs/) | Deployment and UI reference documentation |
 
 ## Run locally (Windows PowerShell)
 
@@ -27,7 +27,7 @@ Copy-Item .env.example .env
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The default database remains `vitaflow_web/instance/vitaflow.db`; do not rename, reset, or replace it when running against existing data. For setup and deployment details, see the [application guide](./vitaflow_web/README.md) and [deployment guide](./vitaflow_web/docs/DEPLOY.md).
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The default database remains `vitaflow_web/instance/vitaflow.db`; do not rename, reset, or replace it when running against existing data. For setup and deployment details, see the [application guide](./vitaflow_web/README.md) and [deployment guide](./docs/DEPLOY.md).
 
 To open the responsive site on a phone on the same Wi-Fi, run `.\CHAY_SERVER.ps1` or `CHAY_SERVER.bat` from `vitaflow_web`.
 
@@ -49,9 +49,9 @@ Development mode creates demo accounts and sample data. They are for local testi
 ## More documentation
 
 - [Application guide](./vitaflow_web/README.md)
-- [Deployment guide](./vitaflow_web/docs/DEPLOY.md)
-- [Responsive UI mapping](./vitaflow_web/docs/UI_MOBILE_MAPPING.md)
-- [Store listing notes for possible future native clients](./vitaflow_web/docs/STORE_LISTING.md)
+- [Deployment guide](./docs/DEPLOY.md)
+- [Responsive UI mapping](./docs/UI_MOBILE_MAPPING.md)
+- [Store listing notes for possible future native clients](./docs/STORE_LISTING.md)
 
 ## License
 

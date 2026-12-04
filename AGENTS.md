@@ -9,7 +9,7 @@
   - `shared/database/migrations/`: Database migrations.
 - `vitaflow_web/`: Ứng dụng Web chính (Python / Flask / SQLite / Alembic).
   - `backend/`: Lớp nghiệp vụ (`services.py`, `security.py`, `api_guard.py`, `throttle.py`, `utils.py`, `ai_engine/`, `data/food_data.csv`). Các file gốc còn lại ở root `vitaflow_web/` (`services.py`, `security.py`, `api_guard.py`, `throttle.py`, `utils.py`, `ai_engine/*`) là shim tương thích ngược re-export từ `backend/*`. `app.py` import trực tiếp từ `backend.*`.
-  - `frontend/templates/`: 63 file template HTML (`auth/`, `coach/`, `manager/`, `member/`, `m/` mobile, `partials/`, `public/`).
+  - `frontend/templates/`: 80 file template HTML (`auth/`, `coach/`, `manager/`, `member/`, `m/` mobile, `partials/`, `public/`).
   - `frontend/static/`: Tài nguyên tĩnh (`css/`, `js/`, `img/`, `uploads/`).
   - `app.py`: Flask app factory, cấu hình `template_folder="frontend/templates"`, `static_folder="frontend/static"`.
   - `config.py`: `UPLOAD_FOLDER = str(BASE_DIR / "frontend" / "static" / "uploads")`.

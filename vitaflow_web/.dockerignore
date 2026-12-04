@@ -1,8 +1,12 @@
+.venv/
 venv/
 __pycache__/
+.pytest_cache/
 instance/
-static/uploads/
-mobile-app/
+backups/
+logs/
+frontend/static/uploads/
+chroma_db_data/
 .env
 *.db
 .git
