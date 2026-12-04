@@ -2,8 +2,11 @@
 
 ## 1. Cấu trúc Workspace
 - `agents/`: Trí nhớ & trạng thái dự án (`PROJECT_MEMORY.md`, `CONTEXT.md`, `PROGRESS_REPORT.md`, `NEXT_STEPS.txt`). Luôn đọc `agents/PROJECT_MEMORY.md` trước khi sửa code lớn.
-- `docs/`: Tài liệu vận hành & quy định dự án (`HUONG_DAN_KHOI_DONG.md`, quy tắc phân quyền, thiết kế).
-- `shared/`: Tài nguyên dùng chung giữa Web và App (SQLite database & catalog tĩnh).
+- `docs/`: Tài liệu vận hành & quy định dự án (`HUONG_DAN_KHOI_DONG.md`, `HUONG_DAN_CHAY_SERVER.txt`, `DEPLOY.md`, `STORE_LISTING.md`, `UI_MOBILE_MAPPING.md`, quy tắc phân quyền, thiết kế).
+- `shared/`: Tài nguyên dùng chung giữa Web và App (SQLite database, catalog tĩnh, migrations).
+  - `shared/catalogs/`: Catalog dữ liệu tĩnh dùng chung.
+  - `shared/database/`: SQLite database dùng chung.
+  - `shared/database/migrations/`: Database migrations.
 - `vitaflow_web/`: Ứng dụng Web chính (Python / Flask / SQLite / Alembic).
 - `vitaflow_app/`: Ứng dụng App (Rust — đang chuẩn bị khởi tạo).
 
