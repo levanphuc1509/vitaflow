@@ -25,7 +25,7 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'vitaflow.db'}")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     MAX_CONTENT_LENGTH = 6 * 1024 * 1024
-    UPLOAD_FOLDER = str(BASE_DIR / "static" / "uploads")
+    UPLOAD_FOLDER = str(BASE_DIR / "frontend" / "static" / "uploads")
     ALLOWED_IMAGE_EXT = {"png", "jpg", "jpeg", "webp", "gif"}
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

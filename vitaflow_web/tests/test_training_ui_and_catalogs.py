@@ -73,7 +73,7 @@ def test_training_7day_ui_pc_and_mobile(training_env, ua):
 
 
 def test_vitaflow_tools_js_has_no_mock_or_localstorage_override():
-    js = (ROOT / "static" / "js" / "vitaflow_tools.js").read_text(encoding="utf-8")
+    js = (ROOT / "frontend" / "static" / "js" / "vitaflow_tools.js").read_text(encoding="utf-8")
     assert "Marcus Vance" not in js
     assert "localStorage" not in js
     assert "#004628" not in js
