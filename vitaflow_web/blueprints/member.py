@@ -3,7 +3,7 @@ import calendar
 import json
 import time as _time
 from datetime import date, datetime, timedelta
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from flask import (Blueprint, Response, abort, current_app, flash, jsonify, redirect, request, session,
                    url_for)
@@ -19,7 +19,7 @@ from services import (RECEPTION_LABELS, ai_coach_context, community_posts, delet
                       member_token, notify, nutrition_stats, parse_shift_token, qr_svg, rank_info, ranked_members,
                       register_checkin, run_personal_ai_coach, shift_extra_slots, shifts_today, similar_food, sub_status, today_menu,
                       today_training, transfer_code, water_today)
-from utils import float_or, int_or, is_mobile, member_required, render_template, save_image
+from utils import float_or, int_or, is_mobile, member_required, render_template, safe_next, save_image
 from throttle import clear, key_for, locked_for, register
 from security import owned_record, resolve_member_target, scope_to_user
 from ai_engine.dietary import DIETARY_OPTIONS, normalize_preferences
@@ -896,9 +896,15 @@ def qr():
     tok = member_token(me)
     today_ck = Checkin.query.filter_by(user_id=me.id, day=date.today()).order_by(Checkin.at.desc()).first()
     recent_reqs = ReceptionRequest.query.filter_by(user_id=me.id).order_by(ReceptionRequest.id.desc()).limit(4).all()
+    prev_url = url_for("member.feed")
+    if request.referrer:
+        ref = urlsplit(request.referrer)
+        host = urlsplit(request.host_url)
+        if ref.netloc == host.netloc and ref.path.startswith("/app") and not ref.path.startswith("/app/qr"):
+            prev_url = ref.path + (f"?{ref.query}" if ref.query else "")
     return render_template("member/qr.html", svg=qr_svg(tok, scale=7), token=tok, status=sub_status(me),
                            today_ck=today_ck, cur_shift=current_shift(me.branch_id), recent_reqs=recent_reqs,
-                           reception_labels=RECEPTION_LABELS)
+                           reception_labels=RECEPTION_LABELS, prev_url=prev_url)
 
 
 @bp.get("/qr/svg")
@@ -933,13 +939,29 @@ def qr_request():
 @bp.route("/checkin/shift/<token>")
 @member_required
 def shift_checkin(token):
+    wants_json = (request.headers.get("X-Requested-With") == "XMLHttpRequest"
+                  or request.accept_mimetypes.best == "application/json")
     shift = parse_shift_token(token)
     if not shift:
-        flash("Mã QR của ca đã hết hạn. Hãy quét lại mã đang hiển thị ở quầy.", "warning")
+        err_msg = "Mã QR của ca đã hết hạn. Hãy quét lại mã đang hiển thị ở quầy."
+        if wants_json:
+            return jsonify(ok=False, expired_qr=True, message=err_msg), 400
+        flash(err_msg, "warning")
         return redirect(url_for("member.qr"))
-    ok, msg, _ = register_checkin(current_user, shift.id, method="qr")
+    ok, msg, ck = register_checkin(current_user, shift.id, method="qr")
+    back_target = safe_next(request.args.get("back"), fallback=url_for("member.feed"))
+    dest = back_target if ok else url_for("member.membership")
+    if wants_json:
+        return jsonify(
+            ok=ok,
+            message=msg,
+            shift_name=shift.label,
+            time=ck.at.strftime("%H:%M:%S") if ck else "",
+            streak=current_user.streak or 0,
+            redirect_url=dest,
+        ), (200 if ok else 400)
     flash(msg, "success" if ok else "error")
-    return redirect(url_for("member.feed" if ok else "member.membership"))
+    return redirect(dest)
 
 
 # ======================================================================= Tin nhắn

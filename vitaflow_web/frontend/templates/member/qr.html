@@ -33,7 +33,7 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-        <button type="button" id="btn-scan-shift" class="btn btn-primary">
+        <button type="button" id="btn-scan-shift" data-back-url="{{ prev_url or url_for('member.feed') }}" class="btn btn-primary">
           <span class="material-symbols-outlined text-[18px]">photo_camera</span>Bật Camera Quét Mã Kiosk Ca Tập
         </button>
         <a href="{{ url_for('member.qr_svg_download') }}" class="btn btn-outline">

@@ -380,6 +380,27 @@ def shift_qr(sid, s):
     return jsonify(ok=True, svg=qr_svg(url, scale=8), url=url, ttl=150)
 
 
+@bp.get("/checkin/status/<int:sid>")
+@coach_required
+@shift_access("sid", as_kwarg="s")
+def shift_checkin_status(sid, s):
+    ck = checked_in_ids(s.id)
+    done = sorted(ck.values(), key=lambda c: c.at, reverse=True)
+    mine_ids = {m.id for m in students_of(current_user)}
+    items = [{
+        "id": c.id,
+        "user_id": c.user_id,
+        "name": c.user.full_name,
+        "code": c.user.member_code or f"HV-{c.user_id}",
+        "initials": c.user.initials,
+        "avatar_url": c.user.avatar_url or "",
+        "time": c.at.strftime("%H:%M:%S"),
+        "method_label": "quét camera" if c.method == "scan" else "QR ca",
+    } for c in done]
+    return jsonify(ok=True, in_count=len(done), expected=s.capacity,
+                   mine_in=sum(1 for uid in ck if uid in mine_ids), items=items)
+
+
 @bp.post("/checkin/scan")
 @coach_required
 def scan():

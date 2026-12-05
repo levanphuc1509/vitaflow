@@ -16,7 +16,7 @@
 <div class="card mt-3 p-5 text-center">
   <span class="pill bg-soft text-primary-dark">Cổng điểm danh tự động</span>
   <h2 class="font-head text-lg font-extrabold mt-2">Mã QR check-in {{ sel.name }}</h2>
-  <div class="relative mx-auto mt-3 w-64 max-w-full p-4 rounded-3xl border-2 border-dashed border-primary/40 bg-white"><div id="qr-holder" class="qr-box min-h-[190px] grid place-items-center text-muted text-sm">Đang tạo mã…</div></div>
+  <div class="relative mx-auto mt-3 w-72 max-w-full p-3 rounded-3xl border border-line bg-white shadow-sm"><div id="qr-holder" class="qr-box min-h-[220px] grid place-items-center text-muted text-sm">Đang tạo mã…</div></div>
   <div class="mt-2 text-xs text-muted">Mã tự đổi sau: <b id="qr-count" class="font-mono text-primary-dark">--</b>s</div>
   <p class="mt-1 text-xs text-muted">Học viên mở ứng dụng {{ COMPANY_NAME }}, bật camera quét mã để điểm danh.</p>
 </div>
@@ -30,13 +30,13 @@
 </div>
 
 <div class="grid grid-cols-3 gap-2 mt-3 text-center">
-  <div class="card p-3"><div class="text-[11px] text-muted">Đã đến</div><div class="font-head text-xl font-extrabold">{{ stats.in }}<span class="text-xs text-muted">/{{ stats.expected }}</span></div></div>
-  <div class="card p-3"><div class="text-[11px] text-muted">HV của tôi</div><div class="font-head text-xl font-extrabold">{{ stats.mine_in }}</div></div>
+  <div class="card p-3"><div class="text-[11px] text-muted">Đã đến</div><div class="font-head text-xl font-extrabold"><span id="stat-in">{{ stats.in }}</span><span class="text-xs text-muted">/{{ stats.expected }}</span></div></div>
+  <div class="card p-3"><div class="text-[11px] text-muted">HV của tôi</div><div id="stat-mine" class="font-head text-xl font-extrabold">{{ stats.mine_in }}</div></div>
   <div class="card p-3"><div class="text-[11px] text-muted">Cảnh báo hạn</div><div class="font-head text-xl font-extrabold text-rose-600">{{ alerts|length }}</div></div>
 </div>
 
 <div class="m-sec"><h2>Đối soát điểm danh</h2></div>
-<div class="seg" id="ck-seg"><button type="button" class="on" data-p="done">Đã điểm danh ({{ done|length }})</button><button type="button" data-p="alert">Cảnh báo hạn ({{ alerts|length }})</button></div>
+<div class="seg" id="ck-seg"><button type="button" class="on" data-p="done">Đã điểm danh (<span id="done-count">{{ done|length }}</span>)</button><button type="button" data-p="alert">Cảnh báo hạn ({{ alerts|length }})</button></div>
 <div id="p-done" class="mt-3 space-y-2">
   {% for c in done %}<div class="card p-3 flex items-center gap-3">{{ ui.avatar(c.user, 42) }}
     <div class="min-w-0 flex-1"><div class="font-semibold text-sm truncate">{{ c.user.full_name }} <span class="text-xs text-muted font-normal">{{ c.user.member_code }}</span></div><div class="text-xs text-muted">{{ c.at.strftime('%H:%M:%S') }} · {{ 'quét camera' if c.method == 'scan' else 'QR ca' }}</div></div>

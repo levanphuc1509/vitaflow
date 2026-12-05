@@ -390,3 +390,46 @@ def test_phase5_social_profile_direct_metrics_coach_eval_and_sidebar_collapse(st
     # Quản lý cũng xem được ngay Ngày sinh, Quê quán, Chỉ số hiện tại & Đánh giá Coach trên thẻ thành viên
     mgr_card = mgr.get(f"/manager/members/{ids['ma']}/card").get_data(as_text=True)
     assert "Đô Lương, Nghệ An" in mgr_card and "53.8" in mgr_card and "63.5" in mgr_card
+
+
+def test_qr_direct_scan_and_smooth_member_checkin(stitch_env):
+    """Kiểm tra QR có nền trắng chuẩn quiet-zone, JSON check-in trả về trang trước đó và Coach status đồng bộ."""
+    from services import shift_token
+    app, ids = stitch_env
+    ma = _login(app, "ma@vf.vn")
+    ca = _login(app, "ca@vf.vn")
+    cb = _login(app, "cb@vf.vn")
+
+    # 1. QR ca tập có viewBox co giãn không cắt góc + nền trắng (#fff) chuẩn quiet-zone
+    qr_json = ca.get(f"/coach/checkin/qr/{ids['shift']}").get_json()
+    assert qr_json["ok"] is True and 'viewbox="0 0 ' in qr_json["svg"].lower() and 'fill="#fff"' in qr_json["svg"].lower()
+
+    # 2. Mở /app/qr từ /app/schedule -> ghi nhớ data-back-url="/app/schedule"
+    qr_page = ma.get("/app/qr", headers={"Referer": "http://localhost/app/schedule?d=2026-12-05"}).get_data(as_text=True)
+    assert 'data-back-url="/app/schedule?d=2026-12-05"' in qr_page
+
+    # 3. Hội viên quét mã QR qua AJAX -> trả JSON thành công + redirect_url mượt về trang trước đó
+    with app.app_context():
+        tok = shift_token(db.session.get(Shift, ids["shift"]))
+    res = ma.get(
+        f"/app/checkin/shift/{tok}?back=/app/schedule",
+        headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
+    )
+    assert res.status_code == 200
+    payload = res.get_json()
+    assert payload["ok"] is True
+    assert payload["redirect_url"] == "/app/schedule"
+    assert payload["streak"] >= 1
+
+    # Chặn open-redirect ở tham số back
+    res_safe = ma.get(
+        f"/app/checkin/shift/{tok}?back=https://evil.example/phish",
+        headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
+    ).get_json()
+    assert res_safe["redirect_url"] == "/app/"
+
+    # 4. API đồng bộ trực tiếp cho Coach trực ca (chặn Coach không được phân ca)
+    st = ca.get(f"/coach/checkin/status/{ids['shift']}").get_json()
+    assert st["ok"] is True and st["in_count"] >= 1
+    assert any(it["user_id"] == ids["ma"] for it in st["items"])
+    assert cb.get(f"/coach/checkin/status/{ids['shift']}").status_code == 403

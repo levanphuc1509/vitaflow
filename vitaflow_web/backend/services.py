@@ -1626,7 +1626,12 @@ def parse_shift_token(token, max_age=180):
 
 def qr_svg(data, scale=6, dark="#111827"):
     import segno
-    return segno.make(data, error="m").svg_inline(scale=scale, dark=dark, light=None, border=1)
+    svg = segno.make(data, error="m").svg_inline(dark=dark, light="#ffffff", border=4, omitsize=True)
+    m = re.match(r'^<svg viewBox="0 0 (\d+) \1"', svg)
+    if m:
+        px = int(m.group(1)) * scale
+        svg = svg.replace("<svg ", f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" ', 1)
+    return svg
 
 
 def grant_voucher(owner, by, title, percent, message="", days=30):
