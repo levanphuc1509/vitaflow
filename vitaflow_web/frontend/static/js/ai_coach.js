@@ -59,7 +59,8 @@
       const f = tplBtn.closest('form');
       const h = f?.querySelector('input[name="save_as_template"]');
       if (h) h.value = '1';
-      f?.submit();
+      if (f?.requestSubmit) f.requestSubmit();
+      else f?.submit();
     });
   }
 
@@ -118,18 +119,23 @@
     exContainer.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-ex-swap]');
       if (!btn) return;
-      btn.disabled = true;
+      if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(btn, true);
+      else btn.disabled = true;
       const key = btn.dataset.exSwap;
-      const j = await VitaFlow.post('/api/ai-coach/exercise-swap', { key });
-      btn.disabled = false;
-      if (j.ok && j.exercise) {
-        const d = weekDays[currentDayIdx];
-        const idx = d ? (d.exercises || []).findIndex((x) => x.key === key) : -1;
-        if (idx >= 0) d.exercises[idx] = j.exercise;
-        renderDay(currentDayIdx);
-        VitaFlow.toast('Đã chuyển sang bài tập giảm áp lực khớp!');
-      } else {
-        VitaFlow.toast(j.error || 'Không đổi được bài tập.', 'error');
+      try {
+        const j = await VitaFlow.post('/api/ai-coach/exercise-swap', { key });
+        if (j.ok && j.exercise) {
+          const d = weekDays[currentDayIdx];
+          const idx = d ? (d.exercises || []).findIndex((x) => x.key === key) : -1;
+          if (idx >= 0) d.exercises[idx] = j.exercise;
+          renderDay(currentDayIdx);
+          VitaFlow.toast('Đã chuyển sang bài tập giảm áp lực khớp!');
+        } else {
+          VitaFlow.toast(j.error || 'Không đổi được bài tập.', 'error');
+        }
+      } finally {
+        if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(btn, false);
+        else btn.disabled = false;
       }
     });
   }
@@ -140,21 +146,26 @@
     mealsBox.addEventListener('click', async (e) => {
       const swapBtn = e.target.closest('[data-ai-meal-swap]');
       if (swapBtn) {
-        swapBtn.disabled = true;
+        if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(swapBtn, true);
+        else swapBtn.disabled = true;
         const meal = swapBtn.dataset.aiMealSwap;
         const idx = swapBtn.dataset.index || '0';
-        const j = await VitaFlow.post('/api/ai-coach/meal-swap', { meal, index: idx });
-        swapBtn.disabled = false;
-        if (j.ok) {
-          const card = swapBtn.closest('[data-meal-card]');
-          const txt = card?.querySelector('.meal-text');
-          const cal = card?.querySelector('.meal-kcal');
-          if (txt) txt.textContent = j.meal_summary;
-          if (cal) cal.textContent = j.meal_calo + ' kcal';
-          swapBtn.dataset.index = String((Number(idx) + 1) % 3);
-          VitaFlow.toast('Đã đổi sang món phù hợp bộ lọc của bạn! 🥗');
-        } else {
-          VitaFlow.toast(j.error || 'Chưa có món thay thế.', 'error');
+        try {
+          const j = await VitaFlow.post('/api/ai-coach/meal-swap', { meal, index: idx });
+          if (j.ok) {
+            const card = swapBtn.closest('[data-meal-card]');
+            const txt = card?.querySelector('.meal-text');
+            const cal = card?.querySelector('.meal-kcal');
+            if (txt) txt.textContent = j.meal_summary;
+            if (cal) cal.textContent = j.meal_calo + ' kcal';
+            swapBtn.dataset.index = String((Number(idx) + 1) % 3);
+            VitaFlow.toast('Đã đổi sang món phù hợp bộ lọc của bạn! 🥗');
+          } else {
+            VitaFlow.toast(j.error || 'Chưa có món thay thế.', 'error');
+          }
+        } finally {
+          if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(swapBtn, false);
+          else swapBtn.disabled = false;
         }
         return;
       }
@@ -188,15 +199,20 @@
   async function sendQuickChat() {
     if (!chatIn || !chatRep || !chatIn.value.trim()) return;
     const message = chatIn.value.trim();
-    chatBtn.disabled = true;
-    const j = await VitaFlow.post('/api/ai-coach/quick-chat', { message });
-    chatBtn.disabled = false;
-    if (j.ok) {
-      chatRep.textContent = j.reply;
-      chatRep.classList.remove('hidden');
-      chatIn.value = '';
-    } else {
-      VitaFlow.toast(j.error || 'Không gửi được yêu cầu.', 'error');
+    if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(chatBtn, true);
+    else if (chatBtn) chatBtn.disabled = true;
+    try {
+      const j = await VitaFlow.post('/api/ai-coach/quick-chat', { message });
+      if (j.ok) {
+        chatRep.textContent = j.reply;
+        chatRep.classList.remove('hidden');
+        chatIn.value = '';
+      } else {
+        VitaFlow.toast(j.error || 'Không gửi được yêu cầu.', 'error');
+      }
+    } finally {
+      if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(chatBtn, false);
+      else if (chatBtn) chatBtn.disabled = false;
     }
   }
   if (chatBtn) chatBtn.addEventListener('click', sendQuickChat);

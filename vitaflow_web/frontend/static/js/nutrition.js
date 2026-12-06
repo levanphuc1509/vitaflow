@@ -43,21 +43,26 @@ if (form) {
     const fd = new FormData(e.target);
     fd.set('fresh', area && area.querySelector('[data-followed],[data-swap]') ? '1' : '');
     if (btn) {
-      btn.disabled = true;
+      if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(btn, true);
+      else btn.disabled = true;
       btn.lastElementChild.textContent = form.dataset.aiConsent === '1' ? 'Đang tạo gợi ý…' : 'Đang tạo gợi ý offline…';
     }
-    const j = await VitaFlow.post('/app/nutrition/generate', fd);
-    if (btn) {
-      btn.disabled = false;
-      btn.lastElementChild.textContent = 'Tạo lại gợi ý thực đơn';
-    }
-    if (j.ok) {
-      if (area) area.innerHTML = j.html;
-      showStats(j.stats);
-      document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
-      VitaFlow.toast('Đã cập nhật thực đơn phù hợp chỉ số & sở thích! 🥗');
-    } else {
-      VitaFlow.toast(j.error, 'error');
+    try {
+      const j = await VitaFlow.post('/app/nutrition/generate', fd);
+      if (j.ok) {
+        if (area) area.innerHTML = j.html;
+        showStats(j.stats);
+        document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden'));
+        VitaFlow.toast('Đã cập nhật thực đơn phù hợp chỉ số & sở thích! 🥗');
+      } else {
+        VitaFlow.toast(j.error, 'error');
+      }
+    } finally {
+      if (btn) {
+        if (window.VitaFlow && VitaFlow.setLoading) VitaFlow.setLoading(btn, false);
+        else btn.disabled = false;
+        btn.lastElementChild.textContent = 'Tạo lại gợi ý thực đơn';
+      }
     }
   };
 }

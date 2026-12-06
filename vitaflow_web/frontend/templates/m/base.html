@@ -7,6 +7,8 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   {% if current_user.is_authenticated %}<meta name="vitaflow-auth" content="1">{% endif %}
   <title>{% block title %}{{ COMPANY_NAME }}{% endblock %} · {{ COMPANY_NAME }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo-mark.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/logo-mark.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">

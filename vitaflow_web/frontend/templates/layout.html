@@ -16,11 +16,11 @@
     <div class="flex flex-col flex-1 min-h-0">
       <div class="side-head px-5 pt-5 pb-3">
         <div class="side-logo-row flex items-center justify-between gap-2">
-          <a href="{{ url_for(nav_items[0][0]) if nav_items else '/' }}" class="flex items-center gap-2.5 min-w-0" title="{{ COMPANY_NAME }}">
-            <div class="w-10 h-10 rounded-xl bg-primary text-white grid place-items-center font-head font-extrabold shadow-sm shrink-0">
-              {% if current_user.role == 'member' %}<span class="material-symbols-outlined text-[21px]">spa</span>
-              {% elif current_user.role == 'coach' %}<span class="material-symbols-outlined text-[21px]">bolt</span>
-              {% else %}{{ COMPANY_NAME[:1]|upper }}{% endif %}
+          <a href="{{ url_for(nav_items[0][0]) if nav_items else '/' }}" class="flex items-center gap-2.5 min-w-0 group" title="{{ COMPANY_NAME }}">
+            <div class="brand-mark-badge w-10 h-10 rounded-xl bg-primary text-white grid place-items-center shadow-sm shrink-0 transition-transform duration-200 group-hover:scale-[1.03]">
+              <svg class="w-6 h-6 text-white" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                <use href="{{ url_for('static', filename='images/logo-mark.svg') }}#vf-mark"></use>
+              </svg>
             </div>
             <div class="side-hide leading-tight min-w-0">
               <div class="font-head font-extrabold text-[17px] tracking-tight text-primary-dark truncate">{{ COMPANY_NAME }}</div>
@@ -84,6 +84,11 @@
   <!-- Stitch Top Header -->
   <header class="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur-xl border-b border-line/80 px-4 sm:px-7 flex items-center gap-3">
     <button class="lg:hidden icon-btn" data-side-toggle aria-label="Mở menu"><span class="material-symbols-outlined">menu</span></button>
+    <a href="{{ url_for(nav_items[0][0]) if nav_items else '/' }}" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg bg-soft text-primary-dark shrink-0" aria-label="{{ COMPANY_NAME }}">
+      <svg class="w-5 h-5 text-primary-dark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <use href="{{ url_for('static', filename='images/logo-mark.svg') }}#vf-mark"></use>
+      </svg>
+    </a>
     <div class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-soft text-primary-dark text-[11px] font-extrabold uppercase tracking-wider shrink-0">
       {% if current_user.role == 'manager' %}MANAGER • QUẢN LÝ{% elif current_user.role == 'coach' %}COACH • HLV{% else %}CỔNG HỘI VIÊN{% endif %}
     </div>

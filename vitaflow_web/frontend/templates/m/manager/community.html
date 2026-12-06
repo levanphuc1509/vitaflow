@@ -63,6 +63,13 @@
             {{ ui.csrf() }}<button class="text-xs text-rolex font-bold">{{ 'Bỏ ghim' if p.pinned else 'Ghim đầu bảng' }}</button>
           </form>
         </div>
+        {% if p.comments %}
+        <div class="space-y-1.5 pt-1">
+          {% for c in p.comments[-3:] %}
+          <div class="text-xs bg-surf-low rounded-xl px-3 py-2 flex items-start gap-2">{{ ui.avatar(c.user, 22) }}<span><strong>{{ c.user.full_name }}:</strong> {{ c.body }}</span></div>
+          {% endfor %}
+        </div>
+        {% endif %}
       </article>
       {% endfor %}
     </div>

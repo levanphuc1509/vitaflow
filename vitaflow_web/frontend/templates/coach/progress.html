@@ -37,7 +37,7 @@
       <!-- Social-Style Profile Banner (Facebook / Instagram / GitHub) -->
       <section class="card overflow-hidden">
         <div class="h-28 bg-gradient-to-r from-[#ff5a36] via-[#f59e0b] to-[#ffd9e4] relative">
-          {% if sel_student.cover_url %}<img src="{{ sel_student.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
+          {% set st_cov = user_cover_url(sel_student) %}{% if st_cov %}<img src="{{ st_cov }}" alt="" class="w-full h-full object-cover">{% endif %}
         </div>
         <div class="px-6 pb-5 -mt-10 space-y-4">
           <div class="flex flex-wrap items-end justify-between gap-4">
@@ -159,8 +159,8 @@
             {% if not detail.photos_shared %}<span class="pill bg-amber-100 text-amber-800 text-[10px]">🔒 Ảnh nhạy cảm đang để riêng tư</span>{% endif %}
           </div>
           {% if detail.photos_shared %}
-            <div class="grid grid-cols-2 gap-4">
-              {% for pk, plbl in [('before','Ảnh Trước (Before)'), ('after','Ảnh Hiện Tại (After)')] %}
+            <div class="grid grid-cols-3 gap-3.5">
+              {% for pk, plbl in [('before','Tuần 1 (Khởi đầu)'), ('week4','Tuần 4 (Giữa kỳ)'), ('after','Hiện tại (S-Line)')] %}
                 {% set ph = detail.photos.get(pk) if detail.photos else None %}
                 <div class="p-3 rounded-2xl bg-surf-low border border-line/60 text-center space-y-2">
                   <div class="text-xs font-bold text-muted">{{ plbl }}</div>

@@ -18,7 +18,7 @@ from werkzeug.exceptions import HTTPException
 from api_guard import api_login_required, json_error, json_http_error
 from extensions import db
 from models import DeviceToken, Message, Notification, Post, PostComment, PostLike, Shift, User, UserBlock
-from services import (can_chat, can_group, member_token, message_channel_filter, notify, qr_svg, serialize_message, thread_filter)
+from services import (can_chat, can_group, member_token, message_channel_filter, notify, qr_svg, serialize_message, supplemental_demo_messages, thread_filter)
 from throttle import rate_limit
 from utils import save_image
 
@@ -68,7 +68,12 @@ def chat_messages():
             if m.recipient_id == current_user.id and not m.read_at:
                 m.read_at = datetime.now()
         db.session.commit()
-    return jsonify(ok=True, messages=[serialize_message(m, current_user) for m in msgs])
+    serialized = [serialize_message(m, current_user) for m in msgs]
+    if after == 0:
+        extra = supplemental_demo_messages(current_user, peer_id, shift_id, msgs)
+        if extra:
+            serialized = extra + serialized
+    return jsonify(ok=True, messages=serialized)
 
 
 @bp.post("/chat/send")

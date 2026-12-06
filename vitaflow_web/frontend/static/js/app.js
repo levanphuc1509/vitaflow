@@ -12,18 +12,39 @@
       return json;
     },
     toast(msg, type) {
+      const kind = type || 'success';
+      const iconMap = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
       const el = document.createElement('div');
-      el.className = 'toast toast-' + (type || 'success');
-      el.innerHTML = '<span class="material-symbols-outlined text-[20px]">' + (type === 'error' ? 'error' : 'check_circle') + '</span><span></span>';
+      el.className = 'toast toast-' + kind;
+      el.setAttribute('role', 'status');
+      el.innerHTML = '<span class="material-symbols-outlined text-[20px]">' + (iconMap[kind] || 'info') + '</span><span></span>';
       el.lastChild.textContent = msg;
       document.getElementById('toasts').appendChild(el);
-      setTimeout(() => el.remove(), 4000);
+      setTimeout(() => { el.classList.add('is-leaving'); setTimeout(() => el.remove(), 220); }, 3800);
+    },
+    setLoading(btn, loading) {
+      if (!btn) return;
+      btn.disabled = !!loading;
+      btn.classList.toggle('is-loading', !!loading);
+      if (loading) {
+        btn.setAttribute('aria-disabled', 'true');
+        if (!btn.querySelector('.submit-spinner')) {
+          const sp = document.createElement('span');
+          sp.className = 'submit-spinner';
+          sp.setAttribute('aria-hidden', 'true');
+          btn.prepend(sp);
+        }
+      } else {
+        btn.removeAttribute('aria-disabled');
+        const sp = btn.querySelector('.submit-spinner');
+        if (sp) sp.remove();
+      }
     },
     esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; },
   };
 
-  // Toast tự tắt
-  document.querySelectorAll('#toasts .toast').forEach(t => setTimeout(() => t.remove(), 5000));
+  // Toast tự tắt mượt
+  document.querySelectorAll('#toasts .toast').forEach(t => setTimeout(() => { t.classList.add('is-leaving'); setTimeout(() => t.remove(), 220); }, 4800));
 
   // Modal
   document.addEventListener('click', (e) => {

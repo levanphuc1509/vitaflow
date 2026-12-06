@@ -81,6 +81,16 @@ class User(UserMixin, db.Model):
         parts = (self.full_name or "?").split()
         return (parts[0][0] + parts[-1][0]).upper() if len(parts) > 1 else parts[0][:2].upper()
 
+    @property
+    def resolved_avatar_url(self):
+        from backend.media_sync import user_avatar_url
+        return user_avatar_url(self)
+
+    @property
+    def resolved_cover_url(self):
+        from backend.media_sync import user_cover_url
+        return user_cover_url(self)
+
 
 class Shift(db.Model):
     id = db.Column(db.Integer, primary_key=True)

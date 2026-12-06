@@ -120,6 +120,14 @@ def create_app(config=None):
         except (TypeError, ValueError):
             return None
 
+    @app.get("/media-assets/<path:filename>")
+    def design_media_asset(filename):
+        from backend.media_sync import resolve_external_or_static_path
+        resolved = resolve_external_or_static_path(filename)
+        if not resolved:
+            abort(404)
+        return send_from_directory(str(resolved.parent), resolved.name)
+
     @app.get("/static/uploads/<path:filename>")
     def uploaded_media(filename):
         if not current_user.is_authenticated:
@@ -177,6 +185,8 @@ def create_app(config=None):
     import backend.services as services
     app.jinja_env.globals.update(csrf_token=csrf_token, rank_info=services.rank_info, sub_status=services.sub_status,
                                  MEAL_LABELS=services.MEAL_LABELS, today=date.today, ROLE_LABEL=ROLE_LABEL, qr_svg=services.qr_svg,
+                                 user_avatar_url=services.user_avatar_url, user_cover_url=services.user_cover_url,
+                                 media_asset_url=services.media_asset_url, PROGRESS_SLOT_LABELS=services.PROGRESS_SLOT_LABELS,
                                  COMPANY_NAME=app.config["COMPANY_NAME"], SUPPORT_EMAIL=app.config["SUPPORT_EMAIL"], SUPPORT_PHONE=app.config["SUPPORT_PHONE"])
 
     @app.context_processor

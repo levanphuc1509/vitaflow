@@ -10,7 +10,7 @@
       {{ ui.csrf() }}
       <!-- Cover Banner -->
       <div class="h-36 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative">
-        {% if current_user.cover_url %}<img src="{{ current_user.cover_url }}" alt="Ảnh bìa" class="w-full h-full object-cover">{% endif %}
+        {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}<img src="{{ my_cov }}" alt="Ảnh bìa" class="w-full h-full object-cover">{% endif %}
         <label class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/70 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer backdrop-blur-sm">
           <span class="material-symbols-outlined text-[15px]">photo_camera</span><span>Đổi ảnh bìa</span>
           <input type="file" name="cover" accept="image/*" class="hidden">
@@ -66,6 +66,18 @@
       </div>
       <button type="submit" class="btn btn-outline w-full">Cập Nhật Mật Khẩu</button>
     </form>
+    {% if personal_gallery %}
+    <section class="card p-5 space-y-3">
+      <h3 class="font-head font-bold text-base flex items-center gap-2"><span class="material-symbols-outlined text-primary-dark">photo_library</span>Khoảnh Khắc Huấn Luyện Đã Chia Sẻ</h3>
+      <div class="grid grid-cols-2 gap-3">
+        {% for gi in personal_gallery[:4] %}
+          <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-line/60 bg-surf-low">
+            <img src="{{ gi.url }}" alt="{{ gi.label }}" class="w-full h-full object-cover" loading="lazy">
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
   </div>
 
   <!-- Right: Gift Voucher & Recent History (6 cols) -->

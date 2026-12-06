@@ -4,16 +4,30 @@
   const list = document.getElementById('chat-list'), form = document.getElementById('chat-form');
   const q = box.dataset.peer ? 'peer=' + box.dataset.peer : 'shift=' + box.dataset.shift;
   let last = 0, busy = false, pollNoticeShown = false;
+  const seen = new Set();
+
+  const renderAvatar = (m) => {
+    if (m.avatar) {
+      return '<img src="' + VitaFlow.esc(m.avatar) + '" alt="' + VitaFlow.esc(m.sender) + '" class="w-8 h-8 rounded-full object-cover shrink-0 self-end mb-4 ring-1 ring-line/60">';
+    }
+    return '<span class="w-8 h-8 rounded-full bg-soft text-primary-dark text-[11px] font-extrabold grid place-items-center shrink-0 self-end mb-4">' + VitaFlow.esc(m.initials || '?') + '</span>';
+  };
+
   const bubble = (m) => {
-    const wrap = document.createElement('div'); wrap.className = 'flex gap-2 ' + (m.mine ? 'justify-end' : 'justify-start');
+    const wrap = document.createElement('div');
+    wrap.className = 'flex gap-2.5 ' + (m.mine ? 'justify-end' : 'justify-start');
     let inner = '';
-    if (m.image) inner += '<a href="' + m.image + '" target="_blank"><img src="' + m.image + '" class="rounded-xl mb-1 max-h-56 object-cover" alt="Ảnh"></a>';
+    if (m.image) inner += '<a href="' + VitaFlow.esc(m.image) + '" target="_blank"><img src="' + VitaFlow.esc(m.image) + '" class="rounded-xl mb-1.5 max-h-56 object-cover w-full" alt="Ảnh"></a>';
     if (m.body) inner += VitaFlow.esc(m.body);
-    wrap.innerHTML = '<div class="' + (m.mine ? 'items-end' : 'items-start') + ' flex flex-col max-w-[82%]">' +
-      (!m.mine && box.dataset.shift ? '<span class="text-[11px] font-semibold text-muted ml-1">' + VitaFlow.esc(m.sender) + '</span>' : '') +
-      '<div class="bubble ' + (m.mine ? 'bubble-me' : 'bubble-them') + '">' + inner + '</div><span class="text-[10px] text-muted mx-1 mt-0.5">' + m.time + '</span></div>';
+    const avHtml = m.mine ? '' : renderAvatar(m);
+    wrap.innerHTML = avHtml +
+      '<div class="' + (m.mine ? 'items-end' : 'items-start') + ' flex flex-col max-w-[80%]">' +
+      (!m.mine && box.dataset.shift ? '<span class="text-[11px] font-semibold text-muted ml-1 mb-0.5">' + VitaFlow.esc(m.sender) + '</span>' : '') +
+      '<div class="bubble ' + (m.mine ? 'bubble-me' : 'bubble-them') + '">' + inner + '</div>' +
+      '<span class="text-[10px] text-muted mx-1 mt-0.5">' + VitaFlow.esc(m.time) + '</span></div>';
     return wrap;
   };
+
   async function poll() {
     if (busy) return; busy = true;
     try {
@@ -28,7 +42,13 @@
       }
       if (j.ok && j.messages.length) {
         const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120 || last === 0;
-        j.messages.forEach(m => { list.appendChild(bubble(m)); last = Math.max(last, m.id); });
+        j.messages.forEach(m => {
+          if (!seen.has(m.id)) {
+            seen.add(m.id);
+            list.appendChild(bubble(m));
+          }
+          if (m.id > 0) last = Math.max(last, m.id);
+        });
         if (nearBottom) list.scrollTop = list.scrollHeight;
       }
     } catch (e) {

@@ -1,5 +1,5 @@
 {% macro avatar(u, size=40) %}
-  {% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" class="avatar object-cover" style="width:{{ size }}px;height:{{ size }}px">
+  {% set av = user_avatar_url(u) if u else none %}{% if av %}<img src="{{ av }}" alt="{{ u.full_name }}" class="avatar object-cover" style="width:{{ size }}px;height:{{ size }}px" loading="lazy">
   {% else %}<span class="avatar" style="width:{{ size }}px;height:{{ size }}px;font-size:{{ (size * 0.36)|int }}px;background:hsl({{ (u.id * 47) % 360 }} 70% 90%);color:hsl({{ (u.id * 47) % 360 }} 45% 28%)">{{ u.initials }}</span>{% endif %}
 {% endmacro %}
 
@@ -30,7 +30,12 @@
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 
 {% macro empty(icon, text) %}
-<div class="text-center py-10 text-muted"><span class="material-symbols-outlined text-5xl opacity-40">{{ icon }}</span><p class="mt-2 text-sm">{{ text }}</p></div>
+<div class="text-center py-10 px-4 text-muted">
+  <span class="w-12 h-12 rounded-2xl bg-soft/75 text-primary-dark/70 grid place-items-center mx-auto mb-2.5">
+    <span class="material-symbols-outlined text-[26px]">{{ icon }}</span>
+  </span>
+  <p class="text-sm max-w-xs mx-auto leading-relaxed">{{ text }}</p>
+</div>
 {% endmacro %}
 
 {% macro stat(icon, label, value, sub='') %}

@@ -155,7 +155,7 @@
         <div class="space-y-2 pt-1">
           {% for c in p.comments[-4:] if c.user_id not in blocked %}
           <div class="flex items-start gap-2.5 text-xs bg-surf-low rounded-2xl px-3.5 py-2.5">
-            <div class="flex-1"><strong class="font-bold text-ink">{{ c.user.full_name }}:</strong> {{ c.body }}</div>
+            {{ ui.avatar(c.user, 26) }}<div class="flex-1 min-w-0"><strong class="font-bold text-ink">{{ c.user.full_name }}:</strong> {{ c.body }}</div>
             {% if c.user_id != current_user.id %}
               <button type="button" data-report-comment="{{ c.id }}" class="text-muted hover:text-rose-600" title="Báo cáo bình luận"><span class="material-symbols-outlined text-[14px]">flag</span></button>
             {% endif %}

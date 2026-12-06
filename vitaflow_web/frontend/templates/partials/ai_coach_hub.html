@@ -155,12 +155,12 @@
           <span>Chia sẻ lộ trình với Coach</span>
         </label>
         {% elif role_mode == 'coach' %}
-        <button type="button" id="btn-save-template" class="px-3.5 py-2 rounded-xl bg-[#e9ddff] text-[#5516be] text-xs font-extrabold hover:opacity-90 transition">
+        <button type="button" id="btn-save-template" class="px-3.5 py-2 rounded-xl bg-[#e9ddff] text-[#5516be] text-xs font-extrabold hover:opacity-90 transition-all duration-200 active:scale-[0.98] inline-flex items-center gap-1.5">
           Lưu làm lịch mẫu tham khảo
         </button>
         {% endif %}
       </div>
-      <button type="submit" class="w-full sm:w-auto justify-center px-5 py-3 rounded-2xl bg-gradient-to-r from-[#b60051] to-[#5516be] text-white text-xs font-extrabold shadow-md hover:opacity-95 transition flex items-center gap-2">
+      <button type="submit" class="w-full sm:w-auto justify-center px-5 py-3 rounded-2xl bg-gradient-to-r from-[#b60051] to-[#5516be] text-white text-xs font-extrabold shadow-md hover:shadow-lg hover:opacity-95 transition-all duration-200 active:scale-[0.98] flex items-center gap-2">
         <span class="material-symbols-outlined text-[18px]">bolt</span>
         <span>Phân tích &amp; Tạo Thực Đơn + Lịch Tập 7 Ngày</span>
       </button>
@@ -283,7 +283,7 @@
         <div id="ai-coach-chat-reply" class="text-[11px] text-[#1f1a1c] hidden bg-white p-2.5 rounded-xl border border-[#e9ddff] leading-relaxed"></div>
         <div class="flex gap-2">
           <input id="ai-coach-chat-in" type="text" placeholder="VD: Hôm nay hơi đau gối, giảm tải giúp mình / Đang ngày đèn đỏ..." class="flex-1 rounded-xl border border-[#e9ddff] bg-white px-3 py-2 text-xs text-[#1f1a1c] focus:outline-none focus:border-[#5516be]">
-          <button type="button" id="ai-coach-chat-send" class="px-3.5 py-2 rounded-xl bg-[#5516be] text-white text-xs font-bold shrink-0">Gửi</button>
+          <button type="button" id="ai-coach-chat-send" class="px-3.5 py-2 rounded-xl bg-[#5516be] text-white text-xs font-bold shrink-0 inline-flex items-center gap-1.5 transition-all duration-200 active:scale-[0.98] hover:opacity-95">Gửi</button>
         </div>
       </div>
     </div>

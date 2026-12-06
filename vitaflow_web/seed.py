@@ -5,9 +5,10 @@ import sys
 from datetime import date, datetime, time, timedelta
 
 from extensions import db
+from backend.media_sync import FEED_SHOWCASE_ITEMS, HV102_PROGRESS_MILESTONES, media_asset_url, user_avatar_url, user_cover_url
 from models import (Booking, BodyRecord, Branch, Checkin, FreezeRequest, HealthProfile, MealLog,
-                    Message, MenuHistory, Notification, Order, Plan, Post, PostComment, PostLike, Shift, User,
-                    Voucher, WaterLog)
+                    Message, MenuHistory, Notification, Order, Plan, Post, PostComment, PostLike,
+                    ProgressPhoto, Shift, User, Voucher, WaterLog)
 
 DEMO_ACCOUNTS = [
     ("Quản lý", "manager@vitaflow.vn", "manager123"),
@@ -72,6 +73,8 @@ def seed_demo():
     mgr = User(full_name="Nguyễn Lan Hương", email="manager@vitaflow.vn", role="manager",
                phone="0900000001", title="Quản lý chuỗi", branch_id=branches[0].id)
     mgr.set_password("manager123")
+    mgr.avatar_url = user_avatar_url(mgr)
+    mgr.cover_url = user_cover_url(mgr)
     db.session.add(mgr)
 
     coaches = []
@@ -82,6 +85,8 @@ def seed_demo():
                  bio="Đồng hành chuẩn hóa form tập, siết eo S-Line và cân bằng dinh dưỡng bền vững.",
                  phone="09" + str(rnd.randint(10000000, 99999999)), branch_id=branches[0].id)
         c.set_password("coach123")
+        c.avatar_url = user_avatar_url(c)
+        c.cover_url = user_cover_url(c)
         db.session.add(c)
         coaches.append(c)
     db.session.flush()
@@ -106,22 +111,52 @@ def seed_demo():
         m.best_streak = m.streak + rnd.randint(0, 6)
         m.bonus_points = rnd.choice([0, 20, 60, 120, 200])
         m.photo_visibility = "me_coach"
+        m.avatar_url = user_avatar_url(m)
+        m.cover_url = user_cover_url(m)
         db.session.add(m)
         members.append(m)
+
+    # Thêm HV-101 ở cuối danh sách (id=17) để giữ nguyên id=1..16 cho các bài smoke test hiện hành
+    hv101 = User(
+        full_name="Đặng Linh Đan", email="linh.dan@gmail.com", role="member", member_code="HV-101",
+        birth_date=date(1998, 4, 18), hometown="Quận 2, TP. HCM",
+        bio="Mỗi sáng chạy bộ, ghi sổ tay hành trình và tập Pilates chiều ✨🌿",
+        phone="0912345101", branch_id=branches[0].id, coach_id=coaches[0].id,
+        goal="Dẻo dai & Giữ dáng cân bằng",
+        gym_expires=today + timedelta(days=65), coach_expires=today + timedelta(days=65),
+        streak=15, best_streak=18, bonus_points=120, photo_visibility="me_coach",
+    )
+    hv101.set_password("member123")
+    hv101.avatar_url = user_avatar_url(hv101)
+    hv101.cover_url = user_cover_url(hv101)
+    db.session.add(hv101)
     db.session.flush()
 
     # Số đo 8 tuần
-    for i, m in enumerate(members):
-        w0, h = MEMBERS[i][2] + rnd.uniform(2, 4.5), MEMBERS[i][3]
-        waist0 = rnd.uniform(70, 80)
+    all_seed_members = members + [hv101]
+    specs = MEMBERS + [("Đặng Linh Đan", "linh.dan@gmail.com", 51.8, 161)]
+    for i, m in enumerate(all_seed_members):
+        w0, h = specs[i][2] + rnd.uniform(2, 4.5), specs[i][3]
+        waist0 = 73.0 if i == 0 else rnd.uniform(70, 80)
+        target_waist = 63.5 if i == 0 else (waist0 - 9)
         for wk in range(8):
             f = wk / 7
             db.session.add(BodyRecord(user_id=m.id, day=today - timedelta(days=7 * (7 - wk)),
-                                      weight_kg=round(w0 - (w0 - MEMBERS[i][2]) * f, 1), height_cm=h,
-                                      waist_cm=round(waist0 - 9 * f, 1), hip_cm=round(95 - 2 * f + rnd.uniform(-.5, .5), 1),
-                                      bust_cm=round(86 + rnd.uniform(-.5, .5), 1)))
-        db.session.add(HealthProfile(user_id=m.id, age=rnd.randint(25, 42), height_cm=h, weight_kg=MEMBERS[i][2],
+                                      weight_kg=round(w0 - (w0 - specs[i][2]) * f, 1), height_cm=h,
+                                      waist_cm=round(waist0 - (waist0 - target_waist) * f, 1),
+                                      hip_cm=round(95 - 2 * f + rnd.uniform(-.5, .5), 1),
+                                      bust_cm=round(86 + rnd.uniform(-.5, .5), 1),
+                                      source="manual"))
+        db.session.add(HealthProfile(user_id=m.id, age=rnd.randint(25, 42), height_cm=h, weight_kg=specs[i][2],
                                      activity_level="vua", fitness_goal="giam_can"))
+
+    # Kho tiến trình 3 mốc của HV-102 (Trần Mai Phương)
+    for slot, _caption, fname, days_ago in HV102_PROGRESS_MILESTONES:
+        purl = media_asset_url(fname)
+        if purl:
+            db.session.add(ProgressPhoto(
+                user_id=members[0].id, kind=slot, url=purl, taken_on=today - timedelta(days=days_ago)
+            ))
 
     # Check-in 30 ngày
     ca3 = b0[2]
@@ -138,33 +173,107 @@ def seed_demo():
         db.session.add(Checkin(user_id=m.id, shift_id=ca3.id, day=today,
                                at=datetime.combine(today, time(16, 45 + i % 14)), method="qr"))
         db.session.add(Booking(user_id=m.id, shift_id=ca3.id, day=today))
+    hv101.last_checkin_day = today
+    db.session.add(Checkin(user_id=hv101.id, shift_id=ca3.id, day=today,
+                           at=datetime.combine(today, time(16, 42)), method="qr"))
+    db.session.add(Booking(user_id=hv101.id, shift_id=ca3.id, day=today))
     for m in members[9:]:
         db.session.add(Booking(user_id=m.id, shift_id=b0[3].id, day=today + timedelta(days=1)))
 
-    # Bảng tin
-    captions = [("checkin", "Check-in Ca 3 ✨ Hôm nay tập mông & core, mồ hôi rơi đã đời!"),
-                ("meal", "Mâm cơm tối nay theo AI: cá kho, canh bí, rau luộc 🥦"),
-                ("general", "Tuần 8 rồi, vòng eo giảm 10cm. Cảm ơn Coach Mai Anh ❤️"),
-                ("invite", "Ai tập Ca 3 chiều nay cùng mình không? Rủ bạn tập cùng nè 💪")]
-    for i in range(8):
-        k, t = captions[i % 4]
-        p = Post(user_id=members[i].id, kind=k, body=t, shift_id=ca3.id if k in ("checkin", "invite") else None,
-                 created_at=datetime.now() - timedelta(hours=2 * i + 1))
+    # Bảng tin Nhịp Sống đồng bộ ảnh & nội dung 100%
+    key_to_user = {
+        "mgr": mgr,
+        "coach_1": coaches[0],
+        "coach_2": coaches[1],
+        "coach_3": coaches[2],
+        "hv101": hv101,
+        "hv102": members[0],
+        "hv103": members[1],
+        "hv104": members[2],
+        "hv105": members[3],
+    }
+    for idx, spec in enumerate(FEED_SHOWCASE_ITEMS):
+        author = key_to_user.get(spec["author_key"], members[idx % len(members)])
+        p = Post(
+            user_id=author.id,
+            kind=spec["kind"],
+            body=spec["body"],
+            image_url=media_asset_url(spec["image"]),
+            shift_id=ca3.id if spec["kind"] in ("checkin", "tip") else None,
+            pinned=spec.get("pinned", False),
+            event_title=spec.get("event_title"),
+            event_date=spec.get("event_date"),
+            cta_label=spec.get("cta_label"),
+            cta_url=spec.get("cta_url"),
+            created_at=datetime.now() - timedelta(hours=2 * idx + 1),
+        )
         db.session.add(p)
         db.session.flush()
-        for lm in rnd.sample(members, rnd.randint(1, 5)):
+        for lm in rnd.sample(members, rnd.randint(3, 6)):
             db.session.add(PostLike(post_id=p.id, user_id=lm.id))
-        if i % 2 == 0:
-            db.session.add(PostComment(post_id=p.id, user_id=members[(i + 1) % 12].id, body="Quá đỉnh luôn chị ơi! 🔥"))
+        ckey, cbody = spec["comment"]
+        c_author = key_to_user.get(ckey, members[(idx + 1) % len(members)])
+        db.session.add(PostComment(post_id=p.id, user_id=c_author.id, body=cbody))
 
-    # Chat
+    # Tin nhắn 1:1 & Nhóm chat Ca 3 liên kết tự nhiên với bài đăng & thực đơn
+    meal1_url = media_asset_url("feed_meal_1.jpg")
+    meal2_url = media_asset_url("feed_meal_2.jpg")
     db.session.add_all([
-        Message(sender_id=members[0].id, recipient_id=coaches[0].id, body="Coach ơi, tối nay em đi sinh nhật ở nhà hàng Nhật, em có thể ăn sashimi cá hồi với salad không ạ?", created_at=datetime.now() - timedelta(minutes=9)),
-        Message(sender_id=coaches[0].id, recipient_id=members[0].id, body="Được nhé em, ưu tiên 150g cá hồi + salad, hạn chế sốt mayonnaise.", created_at=datetime.now() - timedelta(minutes=6), read_at=datetime.now()),
-        Message(sender_id=members[0].id, recipient_id=coaches[0].id, body="Dạ em cảm ơn Coach ạ ❤️", created_at=datetime.now() - timedelta(minutes=3)),
-        Message(sender_id=mgr.id, recipient_id=members[0].id, body="Chào chị Phương, VitaFlow gửi chị voucher Diamond tháng này nhé!", created_at=datetime.now() - timedelta(days=1), read_at=datetime.now()),
-        Message(sender_id=members[1].id, shift_id=ca3.id, body="Chiều nay mình tập Ca 3 nha cả nhà 💕", created_at=datetime.now() - timedelta(hours=2)),
+        # 1:1 HV-102 (Trần Mai Phương) <-> Coach Mai Anh (coach_1)
+        Message(sender_id=members[0].id, recipient_id=coaches[0].id, channel="private",
+                image_url=meal1_url,
+                body="Coach Mai Anh ơi, trưa nay em chuẩn bị mẹt cơm cá kho tộ, chén gạo lứt với canh bí đao rau muống luộc đúng thực đơn AI gợi ý nè ạ 🥢",
+                created_at=datetime.now() - timedelta(minutes=38)),
+        Message(sender_id=coaches[0].id, recipient_id=members[0].id, channel="private",
+                body="Nhìn mẹt cơm cân đối xuất sắc quá Phương ơi, chị chấm 10/10 điểm nhé! 💚 Chiều 17h vào Ca 3 chị chỉnh thêm động tác Bird-Dog siết rãnh bụng nha.",
+                created_at=datetime.now() - timedelta(minutes=31), read_at=datetime.now()),
+        Message(sender_id=members[0].id, recipient_id=coaches[0].id, channel="private",
+                body="Coach ơi, tối nay em đi sinh nhật ở nhà hàng Nhật, em có thể ăn sashimi cá hồi với salad không ạ?",
+                created_at=datetime.now() - timedelta(minutes=9)),
+        Message(sender_id=coaches[0].id, recipient_id=members[0].id, channel="private",
+                body="Được nhé em, ưu tiên 150g cá hồi + salad, hạn chế sốt mayonnaise là giữ form cực chuẩn!",
+                created_at=datetime.now() - timedelta(minutes=6), read_at=datetime.now()),
+        Message(sender_id=members[0].id, recipient_id=coaches[0].id, channel="private",
+                body="Dạ em cảm ơn Coach Mai Anh nhiều ạ ❤️",
+                created_at=datetime.now() - timedelta(minutes=3)),
+
+        # 1:1 HV-103 (Hoàng Lan Chi) <-> Coach Yến Vy (coach_2)
+        Message(sender_id=members[1].id, recipient_id=coaches[1].id, channel="private",
+                image_url=meal2_url,
+                body="Coach Yến Vy ơi, bữa trưa văn phòng em ăn tô ức gà áp chảo, bơ tươi với khoai lang mật hạt quinoa như này đủ sức cho buổi chiều chưa ạ? 🥗",
+                created_at=datetime.now() - timedelta(minutes=48)),
+        Message(sender_id=coaches[1].id, recipient_id=members[1].id, channel="private",
+                body="Đủ đạm sạch và tinh bột chậm luôn Lan Chi ơi! Chiều vào lớp giữ nhịp thở sâu nhé 🌸",
+                created_at=datetime.now() - timedelta(minutes=40), read_at=datetime.now()),
+
+        # Kênh vận hành có cấu trúc với Quản lý (tuân thủ nghiêm RBAC: channel='operations', không đính kèm ảnh)
+        Message(sender_id=members[0].id, recipient_id=mgr.id, channel="operations", topic="schedule",
+                body="Yêu cầu hỗ trợ về lịch ca", created_at=datetime.now() - timedelta(hours=5), read_at=datetime.now()),
+        Message(sender_id=mgr.id, recipient_id=members[0].id, channel="operations", topic="schedule",
+                body="Phản hồi hỗ trợ về lịch ca", created_at=datetime.now() - timedelta(hours=4, minutes=40), read_at=datetime.now()),
+        Message(sender_id=members[3].id, recipient_id=mgr.id, channel="operations", topic="membership",
+                body="Yêu cầu hỗ trợ về gói tập", created_at=datetime.now() - timedelta(hours=3)),
+        Message(sender_id=mgr.id, recipient_id=members[3].id, channel="operations", topic="membership",
+                body="Phản hồi hỗ trợ về gói tập", created_at=datetime.now() - timedelta(hours=2, minutes=45)),
+
+        # Nhóm chat Ca 3 sôi nổi giữa Coach Mai Anh & hội chị em (HV-101..HV-104)
+        Message(sender_id=coaches[0].id, shift_id=ca3.id,
+                body="Chào cả lớp! Chiều nay 17h Ca 3 mình tập Glutes & Core kết hợp bài Bird-Dog giữ trục lưng - hông nhé 💪✨",
+                created_at=datetime.now() - timedelta(hours=2, minutes=20)),
+        Message(sender_id=members[1].id, shift_id=ca3.id,
+                body="Chiều nay mình tập Ca 3 nha cả nhà 💕 Em vừa ăn trưa ức gà quinoa xong nhẹ bụng lắm!",
+                created_at=datetime.now() - timedelta(hours=2)),
+        Message(sender_id=members[2].id, shift_id=ca3.id,
+                body="Em với chị Mai Phương chuẩn bị sẵn set đồ tím Lavender qua phòng tập đập tay high-five rồi đây ạ 🙌💜",
+                created_at=datetime.now() - timedelta(hours=1, minutes=42)),
+        Message(sender_id=members[0].id, shift_id=ca3.id,
+                body="Hẹn cả nhà ở thảm tập nhé, nay quyết tâm giữ vững chuỗi streak 12 ngày liên tiếp! 🔥",
+                created_at=datetime.now() - timedelta(hours=1, minutes=25)),
+        Message(sender_id=hv101.id, shift_id=ca3.id,
+                body="Tập xong mình ghé sảnh Lounge nhâm nhi trà thảo mộc rồi đặt lịch lớp Yoga sáng cuối tuần chung nha các chị 🌿🧘‍♀️",
+                created_at=datetime.now() - timedelta(minutes=52)),
     ])
+
     # Voucher, đơn, bảo lưu, bữa ăn, nước
     db.session.add_all([
         Voucher(owner_id=members[0].id, granted_by_id=mgr.id, title="Quà Diamond tháng 10", percent=10,
@@ -175,13 +284,17 @@ def seed_demo():
     db.session.add(Order(user_id=members[4].id, plan_id=plan.id, branch_id=branches[0].id, shift_id=ca3.id,
                          coach_id=coaches[1].id, amount=plan.price, transfer_code="VF HV106 G3T", status="claimed"))
     db.session.add(FreezeRequest(user_id=members[6].id, days=14, reason="Đi công tác Hà Nội 2 tuần"))
-    menu = {"bua_sang": [{"ten_mon": "Xôi xéo (1 gói ~150g)", "dinh_luong_g": 150, "calo": 322}],
-            "bua_trua": [{"ten_mon": "Cơm gạo lứt (1 chén ~150g)", "dinh_luong_g": 150, "calo": 182}],
-            "bua_toi": [{"ten_mon": "Cơm trắng (1 chén ~150g)", "dinh_luong_g": 150, "calo": 188}]}
-    db.session.add(MenuHistory(user_id=members[0].id, title="Thực đơn hôm nay", total_calo=1500,
+    menu = {"bua_sang": [{"ten_mon": "Yến mạch sữa chua Hy Lạp & hạt chia (~180g)", "dinh_luong_g": 180, "calo": 310}],
+            "bua_trua": [{"ten_mon": "Cá kho tộ + Cơm gạo lứt + Canh bí đao rau muống", "dinh_luong_g": 380, "calo": 485}],
+            "bua_toi": [{"ten_mon": "Ức gà áp chảo mè rang + Bơ & Khoai lang nướng", "dinh_luong_g": 320, "calo": 445}]}
+    db.session.add(MenuHistory(user_id=members[0].id, title="Thực đơn cân bằng S-Line hôm nay", total_calo=1240,
                                menu_data=json.dumps(menu, ensure_ascii=False), source="offline",
                                workout="Glutes & Core 35' + giãn cơ 10'"))
-    db.session.add(MealLog(user_id=members[0].id, meal_key="bua_sang", followed_ai=True, score=9, coach_note="Tốt lắm!"))
+    db.session.add(MealLog(user_id=members[0].id, meal_key="bua_sang", followed_ai=True, score=9, coach_note="Bữa sáng rất chuẩn!"))
+    db.session.add(MealLog(user_id=members[0].id, meal_key="bua_trua", followed_ai=True, photo_url=meal1_url, score=10,
+                           coach_note="Mâm cơm cá kho gạo lứt rau xanh cân bằng đạm - xơ xuất sắc!"))
+    db.session.add(MealLog(user_id=members[1].id, meal_key="bua_trua", followed_ai=True, photo_url=meal2_url, score=9,
+                           coach_note="Salad ức gà bơ quinoa rất gọn nhẹ trước ca tập!"))
     db.session.add(WaterLog(user_id=members[0].id, ml=1250))
     db.session.add(Notification(user_id=members[0].id, text="Bạn nhận được voucher giảm 10% từ Quản lý", url="/app/rewards", icon="redeem"))
     db.session.commit()

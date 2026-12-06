@@ -91,7 +91,7 @@
         {% if p.comments %}
         <div class="space-y-1.5">
           {% for c in p.comments[-4:] %}
-          <div class="text-xs bg-surf-low rounded-xl px-3.5 py-2"><strong>{{ c.user.full_name }}:</strong> {{ c.body }}</div>
+          <div class="text-xs bg-surf-low rounded-xl px-3.5 py-2 flex items-start gap-2.5">{{ ui.avatar(c.user, 24) }}<div class="min-w-0"><strong>{{ c.user.full_name }}:</strong> {{ c.body }}</div></div>
           {% endfor %}
         </div>
         {% endif %}

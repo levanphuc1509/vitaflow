@@ -22,12 +22,12 @@
     <!-- Main Stitch Auth Card -->
     <div class="bg-white rounded-3xl shadow-xl border border-line/70 p-7 sm:p-10">
       <div class="flex flex-col items-center text-center mb-7">
-        <div class="w-12 h-12 rounded-2xl bg-rolex-soft flex items-center justify-center text-rolex mb-3 shadow-sm">
-          <span class="material-symbols-outlined text-[26px]" style="font-variation-settings:'FILL' 1">spa</span>
-        </div>
-        <span class="text-[11px] uppercase tracking-[0.18em] text-champagne-dark font-extrabold mb-1">Boutique &amp; Clinical Precision</span>
-        <h1 class="font-head text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">{{ COMPANY_NAME }}</h1>
-        <p class="text-xs sm:text-sm text-muted mt-1">Hệ Thống Thể Thao, Dinh Dưỡng &amp; Chăm Sóc Vóc Dáng Cá Nhân Hóa</p>
+        <a href="{{ url_for('public.landing') }}" class="inline-block mb-3 focus:outline-none rounded-xl" aria-label="{{ COMPANY_NAME }}">
+          <img src="{{ url_for('static', filename='images/logo-full.svg') }}" alt="{{ COMPANY_NAME }}" class="h-12 sm:h-14 w-auto select-none">
+        </a>
+        <h1 class="sr-only">{{ COMPANY_NAME }}</h1>
+        <span class="text-[11px] uppercase tracking-[0.18em] text-champagne-dark font-extrabold mb-1">Clinical Precision &amp; Wellness</span>
+        <p class="text-xs sm:text-sm text-muted mt-0.5">Hệ Thống Thể Thao, Dinh Dưỡng &amp; Chăm Sóc Vóc Dáng Cá Nhân Hóa</p>
       </div>
 
       <!-- Segmented Tabs -->
@@ -80,7 +80,7 @@
           </span>
         </div>
 
-        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2">
           <span>Đăng Nhập Vào Hệ Thống</span>
           <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
         </button>
@@ -119,7 +119,7 @@
           <input type="checkbox" name="agree" value="1" class="mt-0.5 w-4 h-4 rounded accent-[#006039]">
           <span>Tôi đồng ý với <a href="{{ url_for('public.terms') }}" class="text-rolex font-bold underline">Điều khoản sử dụng</a> và <a href="{{ url_for('public.privacy') }}" class="text-rolex font-bold underline">Chính sách quyền riêng tư</a> (dữ liệu sức khỏe mặc định tắt chia sẻ cho tới khi bạn bật).</span>
         </label>
-        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+        <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2">
           <span>Tạo Tài Khoản Hội Viên</span>
           <span class="material-symbols-outlined text-[18px]">person_add</span>
         </button>
@@ -152,7 +152,7 @@
         {% for role_name, email, pw in demo %}
           {% set style = 'border-emerald-200 bg-emerald-50/70 text-emerald-900' if loop.index == 1 else ('border-orange-200 bg-orange-50/70 text-orange-900' if loop.index == 2 else 'border-pink-200 bg-pink-50/70 text-pink-900') %}
           <button type="button" data-demo-email="{{ email }}" data-demo-pw="{{ pw }}"
-                  class="p-3 rounded-xl border {{ style }} text-left hover:shadow-md transition">
+                  class="p-3 rounded-xl border {{ style }} text-left hover:shadow-md transition-all duration-200 active:scale-[0.98]">
             <div class="text-xs font-extrabold">{{ role_name }}</div>
             <div class="text-[11px] opacity-80 truncate mt-0.5">{{ email }}</div>
           </button>

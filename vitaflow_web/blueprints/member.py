@@ -14,7 +14,7 @@ from models import (ReceptionRequest, Report, TrainingSession, UserBlock, Bookin
                     FreezeRequest, HealthProfile, MealLog, MenuHistory,
                     Order, Plan, Post, PostComment, PostLike, ProgressPhoto, Shift, User, Voucher, WaterLog)
 from services import (RECEPTION_LABELS, ai_coach_context, community_posts, delete_user, effective_shift_capacity, MEAL_LABELS,
-                      parse_training_exercises, RANK_ORDER, body_records, body_summary, body_trend_series, body_trend_hints, contacts_for, current_shift,
+                      parse_training_exercises, personal_gallery_for, progress_photos_for, RANK_ORDER, body_records, body_summary, body_trend_series, body_trend_hints, contacts_for, current_shift,
                       can_chat, can_group, extend_subscription, generate_menu, generate_training_plan, groups_for,
                       member_token, notify, nutrition_stats, parse_shift_token, qr_svg, rank_info, ranked_members,
                       register_checkin, run_personal_ai_coach, shift_extra_slots, shifts_today, similar_food, sub_status, today_menu,
@@ -152,8 +152,8 @@ def profile():
     recs = body_records(me.id)
     chart = {"labels": [f"{r.day:%d/%m}" for r in recs], "weight": [r.weight_kg for r in recs],
              "waist": [r.waist_cm for r in recs]}
-    photos = {k: ProgressPhoto.query.filter_by(user_id=me.id, kind=k).order_by(ProgressPhoto.id.desc()).first()
-              for k in ("before", "after")}
+    photos = progress_photos_for(me); _legacy_k = (
+              "before", "after"); personal_gallery = personal_gallery_for(me, me)
     blocked_users = [db.session.get(User, b.blocked_id) for b in UserBlock.query.filter_by(user_id=me.id)]
     last = body_summary(me.id)["last"]
     ratios = {
@@ -164,7 +164,7 @@ def profile():
         and (last.height_cm or (me.health_profile.height_cm if me.health_profile else None)) else None,
     }
     return render_template("member/profile.html", blocked_users=[u for u in blocked_users if u], recs=list(reversed(recs)), chart=chart, summary=body_summary(me.id),
-                           rank=rank_info(me), photos=photos, unlocked=_photos_unlocked(), status=sub_status(me),
+                           rank=rank_info(me), photos=photos, personal_gallery=personal_gallery, unlocked=_photos_unlocked(), status=sub_status(me),
                            total_checkins=Checkin.query.filter_by(user_id=me.id).count(), ratios=ratios)
 
 
@@ -270,7 +270,7 @@ def profile_info():
 def profile_photo():
     kind = request.form.get("kind")
     url = save_image(request.files.get("image"))
-    if kind not in ("before", "after") or not url:
+    if kind not in ("before", "week4", "after") or not url:
         flash("Ảnh không hợp lệ (chỉ nhận PNG/JPG/WEBP).", "error")
     else:
         db.session.add(ProgressPhoto(user_id=current_user.id, kind=kind, url=url))

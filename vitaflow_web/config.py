@@ -26,6 +26,8 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     MAX_CONTENT_LENGTH = 6 * 1024 * 1024
     UPLOAD_FOLDER = str(BASE_DIR / "frontend" / "static" / "uploads")
+    STATIC_MEDIA_FOLDER = str(BASE_DIR / "frontend" / "static" / "images" / "media")
+    DESIGN_ASSETS_DIR = os.getenv("DESIGN_ASSETS_DIR", r"D:\DevWorkspace\Design_Assets\ảnh vitaflow")
     ALLOWED_IMAGE_EXT = {"png", "jpg", "jpeg", "webp", "gif"}
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

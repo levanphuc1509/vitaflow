@@ -2,7 +2,7 @@
 {% block title %}{{ {'privacy':'Chính sách quyền riêng tư','terms':'Điều khoản sử dụng','support':'Hỗ trợ'}[page] }}{% endblock %}
 {% block body %}
 <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-line"><div class="max-w-3xl mx-auto px-4 h-14 flex items-center gap-3">
-  <a href="{{ url_for('public.landing') }}" class="flex items-center gap-2"><span class="w-8 h-8 rounded-lg bg-primary text-white grid place-items-center font-head font-extrabold">{{ COMPANY_NAME[:1]|upper }}</span><span class="font-head font-extrabold hidden sm:inline">{{ COMPANY_NAME }}</span></a>
+  <a href="{{ url_for('public.landing') }}" class="flex items-center" aria-label="{{ COMPANY_NAME }}"><img src="{{ url_for('static', filename='images/logo-full.svg') }}" alt="{{ COMPANY_NAME }}" class="h-8 w-auto select-none"></a>
   <nav class="ml-auto flex gap-3 text-[13px] sm:text-sm font-semibold text-muted whitespace-nowrap"><a href="{{ url_for('public.privacy') }}" class="{{ 'text-primary-dark' if page == 'privacy' }}">Quyền riêng tư</a><a href="{{ url_for('public.terms') }}" class="{{ 'text-primary-dark' if page == 'terms' }}">Điều khoản</a><a href="{{ url_for('public.support') }}" class="{{ 'text-primary-dark' if page == 'support' }}">Hỗ trợ</a></nav></div></header>
 <main class="max-w-3xl mx-auto px-4 py-8 pb-16 leading-relaxed [&_h2]:font-head [&_h2]:font-extrabold [&_h2]:text-xl [&_h2]:mt-8 [&_h2]:mb-2 [&_h1]:font-head [&_h1]:font-extrabold [&_h1]:text-3xl [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_li]:my-1 [&_a]:text-primary-dark [&_a]:underline">
 {% if page == 'privacy' %}

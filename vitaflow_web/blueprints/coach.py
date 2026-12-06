@@ -12,9 +12,9 @@ from models import (BodyRecord, Booking, Checkin, CoachShiftRequest, Escalation,
 from services import (ESCALATION_CATEGORIES, MEAL_LABELS, ai_coach_context, body_records, body_summary, build_7day_workout_plan,
                       can_chat, can_group, checked_in_ids, community_posts,
                       contacts_for, current_shift, expiring_members, generate_training_plan, grant_voucher,
-                      groups_for, notify, parse_member_token, parse_training_exercises, qr_svg, rank_info,
+                      groups_for, notify, parse_member_token, parse_training_exercises, personal_gallery_for, progress_photos_for, qr_svg, rank_info,
                       ranked_members, register_checkin, run_personal_ai_coach, shift_state, shift_token,
-                       students_of, sub_status, today_menu, today_training, unread_count, review_menu)
+                       students_of, sub_status, today_menu, today_training, unread_count, user_avatar_url, review_menu)
 from utils import coach_required, int_or, is_mobile, render_template, save_image
 from security import ensure_member_access, ensure_member_health_access, shift_access, student_access
 
@@ -220,8 +220,8 @@ def progress():
             fallback_plan, _ = build_7day_workout_plan(sel_student, allow_ai=False)
             week_days = fallback_plan["week_days"]
         show_photos = bool(sel_student.coach_share_consent and sel_student.photo_visibility != "only_me")
-        photos = {}
-        if show_photos:
+        photos = progress_photos_for(sel_student) if show_photos else {}
+        if False and show_photos:
             for pkind in ("before", "after"):
                 photos[pkind] = (ProgressPhoto.query.filter_by(user_id=sel_student.id, kind=pkind)
                                  .order_by(ProgressPhoto.id.desc()).first())
@@ -240,7 +240,7 @@ def progress():
             "meals": {m.meal_key: m for m in MealLog.query.filter_by(user_id=sel_student.id, day=today).all()} if sel_student.coach_share_consent else {},
             "body": body_summary(sel_student.id),
             "recs": recs[:8],
-            "photos": photos,
+            "photos": photos, "personal_gallery": personal_gallery_for(sel_student, current_user),
             "status": sub_status(sel_student),
             "rank": rank_info(sel_student),
         }
@@ -393,7 +393,7 @@ def shift_checkin_status(sid, s):
         "name": c.user.full_name,
         "code": c.user.member_code or f"HV-{c.user_id}",
         "initials": c.user.initials,
-        "avatar_url": c.user.avatar_url or "",
+        "avatar_url": user_avatar_url(c.user) or "",
         "time": c.at.strftime("%H:%M:%S"),
         "method_label": "quét camera" if c.method == "scan" else "QR ca",
     } for c in done]
@@ -627,7 +627,7 @@ def rewards():
         r["suggest"] = r["name"] in ("Diamond", "Gold") or (r["user"].streak or 0) >= 10
         r["status"] = sub_status(r["user"])
     sent = (Voucher.query.filter_by(granted_by_id=current_user.id).order_by(Voucher.id.desc()).limit(10).all())
-    return render_template("coach/rewards.html", ranked=ranked, sent=sent)
+    return render_template("coach/rewards.html", ranked=ranked, sent=sent, personal_gallery=personal_gallery_for(current_user, current_user))
 
 
 @bp.post("/rewards/gift")

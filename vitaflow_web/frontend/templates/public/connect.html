@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kết nối ứng dụng VitaFlow</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo-mark.svg') }}">
   <style>
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6f5;color:#11241c;font:16px/1.55 Inter,"Segoe UI",sans-serif}
@@ -18,7 +19,7 @@
 </head>
 <body>
   <main>
-    <div class="logo">V</div>
+    <img src="{{ url_for('static', filename='images/logo-full.svg') }}" alt="VitaFlow" style="height:48px;width:auto;margin:0 auto 16px;display:block">
     <h1>Kết nối app VitaFlow</h1>
     <p>Đảm bảo điện thoại và PC đang dùng cùng Wi-Fi, sau đó mở app VitaFlow và quét mã này.</p>
     <div class="qr">{{ qr|safe }}</div>

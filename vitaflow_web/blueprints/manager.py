@@ -11,7 +11,7 @@ from models import (CoachShiftRequest, ConsultationLead, Escalation, MealLog, Pl
 from services import (ESCALATION_CATEGORIES, MEAL_LABELS, RECEPTION_LABELS, RANK_ORDER, ai_coach_context, body_summary,
                       can_chat, can_group, checked_in_ids, community_posts, contacts_for, current_shift, delete_user,
                       effective_shift_capacity, expiring_members, extend_subscription, grant_voucher, groups_for,
-                      next_coach_code, next_member_code, notify, rank_info, ranked_members, run_personal_ai_coach,
+                      next_coach_code, next_member_code, notify, personal_gallery_for, progress_photos_for, rank_info, ranked_members, run_personal_ai_coach,
                       shift_extra_slots, shift_state, students_of, sub_status, transfer_code)
 from utils import render_template, float_or, int_or, manager_required, save_image
 from security import student_access, shift_access, owned_record
@@ -467,20 +467,16 @@ def members():
 @manager_required
 @student_access("uid", as_kwarg="m")
 def member_card(uid, m):
-    return render_template("partials/manager_member_card.html", m=m, status=sub_status(m), summary=body_summary(m.id))
+    return render_template("partials/manager_member_card.html", m=m, status=sub_status(m),
+                           summary=body_summary(m.id), personal_gallery=personal_gallery_for(m, current_user))
 
 
 def member_card_ctx(m, viewer):
-    from models import ProgressPhoto
     # Chỉ số cơ thể hiện tại & thông tin cơ bản luôn hiển thị cho Coach phụ trách & Quản lý;
     # chỉ Kho ảnh Before/After riêng tư mới phụ thuộc quyền chia sẻ nhạy cảm.
     s = body_summary(m.id)
     show_photos = viewer == "self" or (viewer == "coach" and m.coach_share_consent and m.photo_visibility != "only_me")
-    photos = {}
-    if show_photos:
-        for kind in ("before", "after"):
-            photos[kind] = (ProgressPhoto.query.filter_by(user_id=m.id, kind=kind)
-                            .order_by(ProgressPhoto.id.desc()).first())
+    photos = progress_photos_for(m) if show_photos else {}
     return {"summary": s, "rank": rank_info(m), "status": sub_status(m), "photos": photos,
             "photos_hidden": not show_photos, "health_shared": True}
 

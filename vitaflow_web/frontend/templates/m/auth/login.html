@@ -18,11 +18,11 @@
   <div class="my-auto py-4 relative z-10 space-y-4">
     <div class="bg-white rounded-3xl shadow-lg border border-line/70 p-6">
       <div class="flex flex-col items-center text-center mb-5">
-        <div class="w-11 h-11 rounded-2xl bg-rolex-soft text-rolex grid place-items-center mb-2">
-          <span class="material-symbols-outlined text-[24px]" style="font-variation-settings:'FILL' 1">spa</span>
-        </div>
-        <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-champagne-dark">Boutique &amp; Clinic</span>
-        <h1 class="font-head text-2xl font-extrabold text-ink">{{ COMPANY_NAME }}</h1>
+        <a href="{{ url_for('public.landing') }}" class="inline-block mb-2" aria-label="{{ COMPANY_NAME }}">
+          <img src="{{ url_for('static', filename='images/logo-full.svg') }}" alt="{{ COMPANY_NAME }}" class="h-11 w-auto select-none">
+        </a>
+        <h1 class="sr-only">{{ COMPANY_NAME }}</h1>
+        <p class="text-xs text-muted">Thể Thao &amp; Dinh Dưỡng Cá Nhân Hóa</p>
       </div>
 
       <div class="grid grid-cols-2 p-1 bg-surf-low rounded-xl mb-5 text-center text-xs font-bold">
@@ -48,7 +48,7 @@
         <label class="inline-flex items-center gap-2 text-xs text-muted">
           <input type="checkbox" name="remember" value="1" checked class="w-4 h-4 rounded accent-[#006039]">Duy trì đăng nhập
         </label>
-        <button type="submit" class="w-full py-3.5 rounded-xl bg-rolex text-white font-bold text-sm shadow-md flex items-center justify-center gap-2">
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2">
           <span>Đăng Nhập Vào Hệ Thống</span><span class="material-symbols-outlined text-[18px]">arrow_forward</span>
         </button>
       </form>
@@ -66,7 +66,7 @@
           <input type="checkbox" name="agree" value="1" class="mt-0.5 w-4 h-4 rounded accent-[#006039]">
           <span>Đồng ý <a href="{{ url_for('public.terms') }}" class="text-rolex font-bold underline">Điều khoản</a> &amp; <a href="{{ url_for('public.privacy') }}" class="text-rolex font-bold underline">Quyền riêng tư</a>.</span>
         </label>
-        <button type="submit" class="w-full py-3.5 rounded-xl bg-rolex text-white font-bold text-sm shadow-md">Tạo Tài Khoản Hội Viên</button>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-rolex hover:bg-rolex-dark text-white font-bold text-sm shadow-md transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"><span>Tạo Tài Khoản Hội Viên</span></button>
       </form>
     </div>
 

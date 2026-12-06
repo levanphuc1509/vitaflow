@@ -15,7 +15,7 @@
     {% set last = detail.body.last if detail.body else none %}
     <section class="card overflow-hidden">
       <div class="h-20 bg-gradient-to-r from-[#ff5a36] via-[#f59e0b] to-[#ffd9e4] relative">
-        {% if sel_student.cover_url %}<img src="{{ sel_student.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
+        {% set st_cov = user_cover_url(sel_student) %}{% if st_cov %}<img src="{{ st_cov }}" alt="" class="w-full h-full object-cover">{% endif %}
       </div>
       <div class="p-4 -mt-8 space-y-3">
         <div class="flex items-end justify-between gap-2">

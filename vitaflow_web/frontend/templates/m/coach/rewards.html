@@ -6,7 +6,7 @@
   <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card overflow-hidden">
     {{ ui.csrf() }}
     <div class="h-24 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative">
-      {% if current_user.cover_url %}<img src="{{ current_user.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
+      {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}<img src="{{ my_cov }}" alt="" class="w-full h-full object-cover">{% endif %}
     </div>
     <div class="p-4 -mt-9 space-y-3">
       <div class="flex items-end justify-between">

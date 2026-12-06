@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 48" fill="none" role="img" aria-label="VitaFlow Boutique &amp; Clinic">
+  <defs>
+    <linearGradient id="vf-badge-bg" x1="2" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#004628" />
+      <stop offset="100%" stop-color="#006039" />
+    </linearGradient>
+    <linearGradient id="vf-gold-wave" x1="7" y1="36" x2="37" y2="15" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C5A059" />
+      <stop offset="100%" stop-color="#E5C883" />
+    </linearGradient>
+  </defs>
+
+  <!-- Brand Emblem Container -->
+  <rect x="2" y="4" width="40" height="40" rx="12" fill="url(#vf-badge-bg)" />
+  <rect x="2.5" y="4.5" width="39" height="39" rx="11.5" stroke="#C5A059" stroke-opacity="0.42" />
+
+  <!-- Stylized V + Soft Energy Wave inside Emblem -->
+  <g transform="translate(2, 4)">
+    <path
+      d="M8.4 10.2C7.9 9.1 8.7 8 9.9 8H13C13.8 8 14.5 8.5 14.8 9.2L20 20.8L25.2 9.2C25.5 8.5 26.2 8 27 8H30.1C31.3 8 32.1 9.1 31.6 10.2L22.6 28C21.5 30.1 18.5 30.1 17.4 28L8.4 10.2Z"
+      fill="#FFFFFF"
+    />
+    <circle cx="20" cy="11.2" r="2.15" fill="#E5C883" />
+    <path
+      d="M5.5 28.5C10.2 25 14.5 34.2 20.5 34.2C26.8 34.2 30.5 24.8 35 20"
+      stroke="url(#vf-gold-wave)"
+      stroke-width="2.75"
+      stroke-linecap="round"
+    />
+  </g>
+
+  <!-- Geometric Vector Wordmark: VITA (Deep Emerald Ink) + FLOW (Rolex Green) -->
+  <g fill="#11241C">
+    <!-- V -->
+    <path d="M54 10.5H57.6L61.8 22.2L66 10.5H69.6L63.5 26.8H60.1L54 10.5Z" />
+    <!-- I -->
+    <path d="M73 10.5H76.5V26.8H73V10.5Z" />
+    <!-- T -->
+    <path d="M80.2 10.5H93.4V13.6H88.55V26.8H85.05V13.6H80.2V10.5Z" />
+    <!-- A -->
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M100.4 10.5H103.9L110.3 26.8H106.6L105.25 23.15H98.95L97.6 26.8H93.9L100.4 10.5ZM100 20.3H104.2L102.1 14.4L100 20.3Z" />
+  </g>
+  <g fill="#006039">
+    <!-- F -->
+    <path d="M113.8 10.5H125.3V13.6H117.3V17.35H124V20.35H117.3V26.8H113.8V10.5Z" />
+    <!-- L -->
+    <path d="M128.8 10.5H132.3V23.7H140.1V26.8H128.8V10.5Z" />
+    <!-- O -->
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M150.2 10.2C154.95 10.2 158.8 13.92 158.8 18.65C158.8 23.38 154.95 27.1 150.2 27.1C145.45 27.1 141.6 23.38 141.6 18.65C141.6 13.92 145.45 10.2 150.2 10.2ZM150.2 13.4C147.25 13.4 145.1 15.65 145.1 18.65C145.1 21.65 147.25 23.9 150.2 23.9C153.15 23.9 155.3 21.65 155.3 18.65C155.3 15.65 153.15 13.4 150.2 13.4Z" />
+    <!-- W -->
+    <path d="M161.2 10.5H164.6L167.45 21.8L170.55 10.5H173.65L176.75 21.8L179.6 10.5H183L178.4 26.8H175.2L172.1 15.6L169 26.8H165.8L161.2 10.5Z" />
+  </g>
+  <!-- Champagne Gold Signature Dot -->
+  <circle cx="187.8" cy="24.5" r="2.2" fill="#C5A059" />
+
+  <!-- Sub-brand Descriptor -->
+  <line x1="54.5" y1="35.2" x2="66.5" y2="35.2" stroke="#C5A059" stroke-width="1.5" stroke-linecap="round" />
+  <text
+    x="71.5"
+    y="38.2"
+    fill="#8A6A28"
+    font-family="'Plus Jakarta Sans', Inter, 'Segoe UI', system-ui, sans-serif"
+    font-size="8.4"
+    font-weight="800"
+    letter-spacing="2.1"
+  >BOUTIQUE &amp; CLINIC</text>
+</svg>

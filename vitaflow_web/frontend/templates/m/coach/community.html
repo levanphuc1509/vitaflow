@@ -54,6 +54,13 @@
         </button>
         <span class="text-muted">💬 {{ p.comments|length }}</span>
       </div>
+      {% if p.comments %}
+      <div class="space-y-1.5">
+        {% for c in p.comments[-3:] %}
+        <div class="text-xs bg-surf-low rounded-xl px-3 py-2 flex items-start gap-2">{{ ui.avatar(c.user, 22) }}<span><strong>{{ c.user.full_name }}:</strong> {{ c.body }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
       <form data-feed-comment="{{ p.id }}" class="flex gap-2">
         <input name="body" required maxlength="500" placeholder="Bình luận..." class="input !py-1.5 text-xs">
         <button class="btn btn-ghost btn-sm">Gửi</button>

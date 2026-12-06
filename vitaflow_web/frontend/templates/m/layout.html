@@ -12,7 +12,10 @@
   {% endif %}
   <div class="min-w-0 flex-1">
     {% if current_user.role == 'manager' %}
-      <div class="text-[10px] font-extrabold tracking-[.16em] text-primary-dark uppercase leading-none">VitaFlow · Quản lý</div>
+      <div class="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-[.16em] text-primary-dark uppercase leading-none">
+        <svg class="w-3.5 h-3.5 text-primary shrink-0" viewBox="0 0 40 40" fill="none" aria-hidden="true"><use href="{{ url_for('static', filename='images/logo-mark.svg') }}#vf-mark"></use></svg>
+        <span>VitaFlow · Quản lý</span>
+      </div>
       <form method="get" action="{{ request.path }}" class="flex items-center gap-1 mt-0.5">
         <span class="material-symbols-outlined text-primary text-[16px]">location_on</span>
         <select name="branch" onchange="this.form.submit()" class="bg-transparent font-head font-bold text-[14px] outline-none max-w-[50vw] truncate">
@@ -21,11 +24,14 @@
         </select>
       </form>
     {% elif current_user.role == 'coach' %}
-      <div class="text-[10px] font-extrabold tracking-[.14em] text-primary-dark uppercase leading-none truncate">COACH · {{ current_user.coach_code or current_user.specialty or 'HLV' }}</div>
+      <div class="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-[.14em] text-primary-dark uppercase leading-none max-w-full">
+        <svg class="w-3.5 h-3.5 text-primary shrink-0" viewBox="0 0 40 40" fill="none" aria-hidden="true"><use href="{{ url_for('static', filename='images/logo-mark.svg') }}#vf-mark"></use></svg>
+        <span class="truncate">COACH · {{ current_user.coach_code or current_user.specialty or 'HLV' }}</span>
+      </div>
       <div class="font-head font-bold text-[15px] truncate mt-0.5">{{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</div>
     {% else %}
       <div class="flex items-center gap-1.5">
-        <span class="material-symbols-outlined text-primary-dark text-[18px]">location_on</span>
+        <svg class="w-4 h-4 text-primary shrink-0" viewBox="0 0 40 40" fill="none" aria-hidden="true"><use href="{{ url_for('static', filename='images/logo-mark.svg') }}#vf-mark"></use></svg>
         <span class="font-head font-bold text-[14px] truncate max-w-[34vw]">{{ current_user.branch.name if current_user.branch else COMPANY_NAME }}</span>
         {% if me_rank %}{{ ui.rank_badge(me_rank.name) }}{% endif %}
       </div>
@@ -50,11 +56,13 @@
   <aside class="relative w-[82vw] max-w-[310px] h-full bg-white shadow-2xl flex flex-col justify-between p-4 overflow-y-auto">
     <div class="space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-line">
-        <div class="flex items-center gap-2.5">
-          {{ ui.avatar(current_user, 40) }}
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-9 h-9 rounded-xl bg-primary text-white grid place-items-center shadow-sm shrink-0">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 40 40" fill="none" aria-hidden="true"><use href="{{ url_for('static', filename='images/logo-mark.svg') }}#vf-mark"></use></svg>
+          </span>
           <div class="min-w-0">
             <div class="font-head font-extrabold text-sm truncate">{{ current_user.full_name }}</div>
-            <div class="text-[11px] font-bold text-primary-dark">{{ ROLE_LABEL[current_user.role] }}</div>
+            <div class="text-[11px] font-bold text-primary-dark">{{ ROLE_LABEL[current_user.role] }} · {{ COMPANY_NAME }}</div>
           </div>
         </div>
         <button type="button" onclick="document.getElementById('vfDrawer').classList.add('hidden')" class="icon-btn" aria-label="Đóng menu">

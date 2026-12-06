@@ -3,7 +3,7 @@
 <div class="overflow-hidden rounded-[1.15rem]">
   <!-- Social-style cover strip -->
   <div class="h-16 bg-gradient-to-r from-[#004628] via-[#006039] to-[#c5a059] relative">
-    {% if m.cover_url %}<img src="{{ m.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
+    {% set cov = user_cover_url(m) %}{% if cov %}<img src="{{ cov }}" alt="" class="w-full h-full object-cover">{% endif %}
   </div>
   <div class="p-4 -mt-8 space-y-3">
     <div class="flex items-end gap-3">
@@ -49,5 +49,15 @@
       <div class="flex justify-between gap-2"><span class="text-muted">Gói Gym</span>{{ ui.status_pill(status.gym.state, status.gym.days if status.gym.state == 'expiring' else none) }}</div>
       <div class="flex justify-between gap-2"><span class="text-muted">Gói Coach</span>{{ ui.status_pill(status.coach.state, status.coach.days if status.coach.state == 'expiring' else none) }}</div>
     </div>
+    {% if personal_gallery %}
+    <div class="space-y-1.5">
+      <span class="text-[10px] font-bold uppercase text-muted block">Khoảnh khắc cộng đồng ({{ personal_gallery|length }})</span>
+      <div class="grid grid-cols-3 gap-1.5">
+        {% for gi in personal_gallery[:3] %}
+          <img src="{{ gi.url }}" alt="{{ gi.label }}" class="w-full aspect-square object-cover rounded-xl border border-line/60">
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>

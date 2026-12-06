@@ -4,7 +4,7 @@
 {% set first = summary.first if summary else none %}
 <div class="overflow-hidden rounded-[1.15rem]">
   <div class="h-16 bg-gradient-to-r from-[#ff5a36] via-[#f59e0b] to-[#ffd9e4] relative">
-    {% if m.cover_url %}<img src="{{ m.cover_url }}" alt="" class="w-full h-full object-cover">{% endif %}
+    {% set cov = user_cover_url(m) %}{% if cov %}<img src="{{ cov }}" alt="" class="w-full h-full object-cover">{% endif %}
   </div>
   <div class="p-4 -mt-8 space-y-3">
     <div class="flex items-end gap-3">
@@ -37,11 +37,11 @@
       <p class="text-xs text-muted text-center py-2">Học viên chưa có số đo nào.</p>
     {% endif %}
 
-    {% if not photos_hidden and (photos.get('before') or photos.get('after')) %}
-    <div class="grid grid-cols-2 gap-2">
-      {% for kind, label in (('before', 'Trước'), ('after', 'Hiện tại')) %}
-        <div class="aspect-[3/4] rounded-xl bg-soft overflow-hidden grid place-items-center text-xs text-muted">
-          {% if photos.get(kind) %}<img src="{{ photos[kind].url }}" class="w-full h-full object-cover" alt="{{ label }}">{% else %}Chưa có ảnh{% endif %}
+    {% if not photos_hidden and (photos.get('before') or photos.get('week4') or photos.get('after')) %}
+    <div class="grid {{ 'grid-cols-3' if photos.get('week4') else 'grid-cols-2' }} gap-2">
+      {% for kind, label in (('before', 'Tuần 1'), ('week4', 'Tuần 4'), ('after', 'Hiện tại')) if kind != 'week4' or photos.get('week4') %}
+        <div class="relative aspect-[3/4] rounded-xl bg-soft overflow-hidden grid place-items-center text-xs text-muted">
+          {% if photos.get(kind) %}<img src="{{ photos[kind].url }}" class="w-full h-full object-cover" alt="{{ label }}"><span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/55 text-white text-[9px] font-bold">{{ label }}</span>{% else %}Chưa có ảnh{% endif %}
         </div>
       {% endfor %}
     </div>

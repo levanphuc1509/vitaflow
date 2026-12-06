@@ -116,7 +116,7 @@
 
       {% for c in p.comments[-3:] if c.user_id not in blocked %}
       <div class="text-xs bg-surf-low rounded-xl px-3 py-2 flex items-start justify-between gap-2">
-        <span><strong>{{ c.user.full_name }}:</strong> {{ c.body }}</span>
+        <span class="flex items-start gap-2 min-w-0">{{ ui.avatar(c.user, 22) }}<span><strong>{{ c.user.full_name }}:</strong> {{ c.body }}</span></span>
         {% if c.user_id != current_user.id %}<button type="button" data-report-comment="{{ c.id }}" class="text-muted"><span class="material-symbols-outlined text-[14px]">flag</span></button>{% endif %}
       </div>
       {% endfor %}

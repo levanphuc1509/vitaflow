@@ -5,13 +5,28 @@
 {% block topbar_extra %}{{ ui.branch_filter(sel_branch) }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
-  <!-- Stitch Operations Top Banner -->
-  <section class="card p-6 flex flex-wrap items-center justify-between gap-4 border-l-4 !border-l-rolex">
-    <div>
-      <span class="pill bg-champagne-soft text-champagne-dark border border-champagne/40 uppercase tracking-wider">Quản lý vận hành · {{ branch.name if branch else 'Toàn hệ thống' }}</span>
-      <h2 class="mt-2 font-head text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Xin chào, {{ current_user.full_name }}</h2>
-      <p id="live-clock" class="text-muted text-xs sm:text-sm mt-1">…</p>
+  <!-- Stitch Operations Top Banner with Synchronized Manager Cover & Avatar -->
+  <section class="card overflow-hidden border-l-4 !border-l-rolex">
+    {% set mgr_cov = user_cover_url(current_user) %}
+    {% if mgr_cov %}
+    <div class="h-32 sm:h-40 relative overflow-hidden bg-rolex-dark">
+      <img src="{{ mgr_cov }}" alt="Sảnh điều hành VitaFlow" class="w-full h-full object-cover object-center">
+      <div class="absolute inset-0 bg-gradient-to-r from-[#004628]/80 via-[#006039]/45 to-transparent"></div>
+      <div class="absolute bottom-3 left-6 flex items-center gap-2 text-white/95 text-xs font-bold">
+        <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+        <span>Không gian vận hành chuẩn Boutique &amp; Clinic</span>
+      </div>
     </div>
+    {% endif %}
+    <div class="p-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        <span class="ring-4 ring-rolex-soft rounded-full shrink-0 shadow-sm">{{ ui.avatar(current_user, 64) }}</span>
+        <div class="min-w-0">
+          <span class="pill bg-champagne-soft text-champagne-dark border border-champagne/40 uppercase tracking-wider">Quản lý vận hành · {{ branch.name if branch else 'Toàn hệ thống' }}</span>
+          <h2 class="mt-1.5 font-head text-2xl sm:text-3xl font-extrabold tracking-tight text-ink truncate">Xin chào, {{ current_user.full_name }}</h2>
+          <p id="live-clock" class="text-muted text-xs sm:text-sm mt-0.5">…</p>
+        </div>
+      </div>
     <div class="flex flex-wrap items-center gap-3">
       {% if branch %}
       <div class="card px-4 py-3 flex items-center gap-3 min-w-[180px] !bg-surf-low" id="weather" data-lat="{{ branch.lat }}" data-lng="{{ branch.lng }}">
@@ -21,6 +36,7 @@
       <a href="{{ url_for('manager.shifts') }}" class="btn btn-primary">
         <span class="material-symbols-outlined text-[18px]">event_available</span>Điều phối ca tập
       </a>
+    </div>
     </div>
   </section>
 

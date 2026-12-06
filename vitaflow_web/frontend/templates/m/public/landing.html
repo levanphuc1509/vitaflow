@@ -3,13 +3,9 @@
 {% block title %}Giới thiệu {{ COMPANY_NAME }}{% endblock %}
 {% block body %}
 <header class="m-hdr justify-between">
-  <div class="flex items-center gap-2">
-    <div class="w-8 h-8 rounded-xl bg-rolex text-white grid place-items-center font-head font-extrabold text-sm">{{ COMPANY_NAME[:1]|upper }}</div>
-    <div>
-      <div class="font-head font-extrabold text-sm text-rolex leading-none">{{ COMPANY_NAME }}</div>
-      <div class="text-[9px] font-bold uppercase tracking-widest text-champagne-dark">Boutique &amp; Clinic</div>
-    </div>
-  </div>
+  <a href="/" class="flex items-center" aria-label="{{ COMPANY_NAME }}">
+    <img src="{{ url_for('static', filename='images/logo-full.svg') }}" alt="{{ COMPANY_NAME }}" class="h-8 w-auto select-none">
+  </a>
   <div class="flex items-center gap-1.5">
     <a href="{{ url_for('auth.login') }}" class="btn btn-ghost btn-sm text-xs">Đăng nhập</a>
     <button type="button" data-modal-open="m-lead" class="btn btn-primary btn-sm text-xs">Tư vấn</button>

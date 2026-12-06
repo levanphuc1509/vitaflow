@@ -9,6 +9,21 @@ from flask import current_app
 from sqlalchemy import and_, func, or_
 
 from extensions import db
+from backend.media_sync import (
+    FEED_SHOWCASE_ITEMS,
+    HV102_PROGRESS_MILESTONES,
+    PROGRESS_SLOT_LABELS,
+    USER_MEDIA_ASSETS,
+    enrich_legacy_posts_for_view,
+    media_asset_url,
+    personal_gallery_for,
+    progress_photos_for,
+    resolve_external_or_static_path,
+    resolve_user_media_key,
+    supplemental_demo_messages,
+    user_avatar_url,
+    user_cover_url,
+)
 from models import (CoachShiftRequest, ConsultationLead, DeviceToken, ReceptionRequest, Report, ShiftOverride, TrainingSession, UserBlock,
                     Booking, BodyRecord, Checkin, Escalation, FreezeRequest, HealthProfile, MealLog,
                     Message, MenuHistory, Notification, Order, Post, PostComment, PostLike, ProgressPhoto,
@@ -239,7 +254,10 @@ def community_posts(viewer, filter_kind="all", limit=30):
         student_ids = db.session.query(User.id).filter_by(role="member", coach_id=viewer.id)
         mgr_ids = db.session.query(User.id).filter_by(role="manager")
         q = q.filter(or_(Post.user_id.in_(student_ids), Post.user_id == viewer.id, Post.user_id.in_(mgr_ids)))
-    return q.order_by(Post.pinned.desc(), Post.created_at.desc(), Post.id.desc()).limit(limit).all()
+    posts = q.order_by(Post.pinned.desc(), Post.created_at.desc(), Post.id.desc()).limit(limit).all()
+    enriched = enrich_legacy_posts_for_view(posts, viewer)
+    enriched.sort(key=lambda p: (1 if getattr(p, "pinned", False) else 0, getattr(p, "created_at", datetime.min), getattr(p, "id", 0)), reverse=True)
+    return enriched
 
 
 def register_checkin(user, shift_id=None, method="qr"):
@@ -376,7 +394,9 @@ def groups_for(me):
 
 def serialize_message(m, me):
     return {"id": m.id, "mine": m.sender_id == me.id, "sender": m.sender.full_name,
-            "initials": m.sender.initials, "body": m.body or "", "image": m.image_url,
+            "role": m.sender.role, "initials": m.sender.initials,
+            "avatar": user_avatar_url(m.sender) or "",
+            "body": m.body or "", "image": m.image_url,
             "time": m.created_at.strftime("%H:%M · %d/%m")}
 
 
