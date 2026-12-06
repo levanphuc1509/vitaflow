@@ -5,12 +5,12 @@
 <div class="space-y-4">
   <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card overflow-hidden">
     {{ ui.csrf() }}
-    <div class="h-24 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative">
+    <div class="h-28 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative overflow-hidden">
       {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}<img src="{{ my_cov }}" alt="" class="w-full h-full object-cover">{% endif %}
     </div>
-    <div class="p-4 -mt-9 space-y-3">
-      <div class="flex items-end justify-between">
-        <span class="ring-4 ring-white rounded-full bg-white">{{ ui.avatar(current_user, 60) }}</span>
+    <div class="px-4 pt-2.5 pb-4 relative z-10 bg-white space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="-mt-11 relative z-20 shrink-0 ring-4 ring-white rounded-full bg-white shadow-sm">{{ ui.avatar(current_user, 64) }}</span>
         <span class="pill bg-soft text-primary-dark">{{ current_user.coach_code or 'COACH' }}</span>
       </div>
       <div>

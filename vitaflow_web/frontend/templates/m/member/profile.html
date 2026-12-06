@@ -3,14 +3,14 @@
 {% block content %}
 {% set last = summary.last %}{% set first = summary.first %}
 <div class="card overflow-hidden">
-  <div class="h-28 bg-gradient-to-r from-[#b10e6b] via-[#d23284] to-[#8455ef] relative">
+  <div class="h-32 bg-gradient-to-r from-[#b10e6b] via-[#d23284] to-[#8455ef] relative overflow-hidden">
     {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}<img src="{{ my_cov }}" alt="" class="w-full h-full object-cover">{% endif %}
-    <button type="button" data-modal-open="m-edit-info-mob" class="absolute bottom-2.5 right-3 px-2.5 py-1 rounded-full bg-black/50 text-white text-[11px] font-bold inline-flex items-center gap-1">
+    <button type="button" data-modal-open="m-edit-info-mob" class="absolute bottom-2.5 right-3 z-10 px-2.5 py-1 rounded-full bg-black/55 text-white text-[11px] font-bold inline-flex items-center gap-1">
       <span class="material-symbols-outlined text-[14px]">edit</span>Sửa hồ sơ &amp; ảnh
     </button>
   </div>
-  <div class="p-4 -mt-12 text-center space-y-2.5">
-    <div class="mx-auto w-24 rounded-full p-1 bg-white shadow-md">{{ ui.avatar(current_user, 88) }}</div>
+  <div class="px-4 pb-4 pt-2 relative z-10 bg-white text-center space-y-2.5">
+    <div class="mx-auto -mt-14 relative z-20 w-24 h-24 rounded-full p-1 bg-white shadow-md grid place-items-center">{{ ui.avatar(current_user, 88) }}</div>
     <div class="flex items-center justify-center gap-2 flex-wrap"><h1 class="font-head text-xl font-extrabold">{{ current_user.full_name }}</h1>{{ ui.rank_badge(rank.name) }}</div>
     <p class="text-xs text-muted">{{ current_user.bio or (current_user.member_code ~ ' · ' ~ (current_user.branch.name if current_user.branch else '')) }}</p>
     <div class="flex flex-wrap justify-center gap-3 text-xs text-muted">

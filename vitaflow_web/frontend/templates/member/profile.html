@@ -7,25 +7,25 @@
 <div class="max-w-6xl mx-auto space-y-6">
   <!-- Trang cá nhân phong cách Facebook / Instagram / GitHub -->
   <section class="card overflow-hidden">
-    <div class="h-44 sm:h-52 bg-gradient-to-r from-[#b10e6b] via-[#d23284] to-[#8455ef] relative">
+    <div class="h-44 sm:h-56 bg-gradient-to-r from-[#b10e6b] via-[#d23284] to-[#8455ef] relative overflow-hidden">
       {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}
-        <img src="{{ my_cov }}" alt="Ảnh bìa" class="w-full h-full object-cover">
+        <img src="{{ my_cov }}" alt="Ảnh bìa" class="w-full h-full object-cover object-[center_35%]">
       {% endif %}
-      <button type="button" data-modal-open="m-edit-info" class="absolute bottom-3.5 right-4 px-3.5 py-1.5 rounded-full bg-black/50 hover:bg-black/70 text-white text-xs font-bold inline-flex items-center gap-1.5 backdrop-blur-sm">
+      <button type="button" data-modal-open="m-edit-info" class="absolute bottom-3.5 right-4 z-10 px-3.5 py-1.5 rounded-full bg-black/55 hover:bg-black/75 text-white text-xs font-bold inline-flex items-center gap-1.5 backdrop-blur-sm">
         <span class="material-symbols-outlined text-[16px]">photo_camera</span>Đổi ảnh bìa &amp; Hồ sơ
       </button>
     </div>
 
-    <div class="px-6 pb-6 -mt-14 space-y-4">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div class="flex flex-wrap items-end gap-4 min-w-0">
-          <button type="button" data-modal-open="m-edit-info" class="relative group cursor-pointer" title="Đổi ảnh đại diện">
+    <div class="px-6 pt-3.5 pb-6 relative z-10 bg-white space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-start sm:items-center gap-4 min-w-0">
+          <button type="button" data-modal-open="m-edit-info" class="-mt-14 sm:-mt-16 relative z-20 shrink-0 group cursor-pointer" title="Đổi ảnh đại diện">
             <span class="ring-4 ring-white rounded-full bg-white shadow-lg block">{{ ui.avatar(current_user, 96) }}</span>
             <span class="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-primary-dark text-white grid place-items-center shadow ring-2 ring-white">
               <span class="material-symbols-outlined text-[16px]">photo_camera</span>
             </span>
           </button>
-          <div class="pb-1 min-w-0">
+          <div class="pt-0.5 min-w-0">
             <div class="flex items-center gap-2.5 flex-wrap">
               <h2 class="font-head text-2xl font-extrabold text-ink">{{ current_user.full_name }}</h2>
               {{ ui.rank_badge(rank.name) }}

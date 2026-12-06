@@ -9,17 +9,17 @@
     <form method="post" action="{{ url_for('coach.profile_update') }}" enctype="multipart/form-data" class="card overflow-hidden">
       {{ ui.csrf() }}
       <!-- Cover Banner -->
-      <div class="h-36 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative">
-        {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}<img src="{{ my_cov }}" alt="Ảnh bìa" class="w-full h-full object-cover">{% endif %}
+      <div class="h-36 sm:h-44 bg-gradient-to-r from-[#e6411e] via-[#ff5a36] to-[#f59e0b] relative overflow-hidden">
+        {% set my_cov = user_cover_url(current_user) %}{% if my_cov %}<img src="{{ my_cov }}" alt="Ảnh bìa" class="w-full h-full object-cover object-[center_35%]">{% endif %}
         <label class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/70 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer backdrop-blur-sm">
           <span class="material-symbols-outlined text-[15px]">photo_camera</span><span>Đổi ảnh bìa</span>
           <input type="file" name="cover" accept="image/*" class="hidden">
         </label>
       </div>
 
-      <div class="p-6 -mt-12 space-y-4">
-        <div class="flex items-end justify-between gap-3">
-          <label class="relative cursor-pointer group">
+      <div class="px-6 pt-3.5 pb-6 relative z-10 bg-white space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <label class="-mt-14 relative z-20 shrink-0 cursor-pointer group">
             <span class="ring-4 ring-white rounded-full bg-white shadow-md block">{{ ui.avatar(current_user, 84) }}</span>
             <span class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-primary text-white grid place-items-center shadow ring-2 ring-white">
               <span class="material-symbols-outlined text-[15px]">photo_camera</span>

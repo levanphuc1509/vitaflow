@@ -36,14 +36,14 @@
     {% if sel_student %}
       <!-- Social-Style Profile Banner (Facebook / Instagram / GitHub) -->
       <section class="card overflow-hidden">
-        <div class="h-28 bg-gradient-to-r from-[#ff5a36] via-[#f59e0b] to-[#ffd9e4] relative">
-          {% set st_cov = user_cover_url(sel_student) %}{% if st_cov %}<img src="{{ st_cov }}" alt="" class="w-full h-full object-cover">{% endif %}
+        <div class="h-36 sm:h-44 bg-gradient-to-r from-[#ff5a36] via-[#f59e0b] to-[#ffd9e4] relative overflow-hidden">
+          {% set st_cov = user_cover_url(sel_student) %}{% if st_cov %}<img src="{{ st_cov }}" alt="" class="w-full h-full object-cover object-[center_35%]">{% endif %}
         </div>
-        <div class="px-6 pb-5 -mt-10 space-y-4">
-          <div class="flex flex-wrap items-end justify-between gap-4">
-            <div class="flex items-end gap-4">
-              <span class="ring-4 ring-white rounded-full bg-white shadow">{{ ui.avatar(sel_student, 76) }}</span>
-              <div class="pb-1">
+        <div class="px-6 pt-3.5 pb-5 relative z-10 bg-white space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-4 min-w-0">
+              <span class="-mt-12 sm:-mt-14 relative z-20 shrink-0 ring-4 ring-white rounded-full bg-white shadow-md">{{ ui.avatar(sel_student, 84) }}</span>
+              <div class="min-w-0 pt-0.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <h2 class="font-head text-xl font-extrabold">{{ sel_student.full_name }}</h2>
                   <span class="text-xs font-bold text-muted">{{ sel_student.member_code }}</span>
