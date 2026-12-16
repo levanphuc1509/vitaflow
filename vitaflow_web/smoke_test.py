@@ -82,8 +82,6 @@ j = c.get(f"/coach/checkin/qr/{sid}").get_json(); check("QR ca sinh được SVG
 r = post(c, "/coach/checkin/scan", {"code": "HV-111", "shift_id": sid}); check("Scan hội viên còn hạn", r.get_json()["ok"] is True, r.get_data(as_text=True))
 r = post(c, "/coach/checkin/scan", {"code": "HV-105", "shift_id": sid}); check("Scan hội viên hết hạn bị từ chối", r.get_json()["ok"] is False)
 r = post(c, "/coach/checkin/scan", {"code": "XYZ", "shift_id": sid}); check("Scan mã sai -> 404", r.status_code == 404)
-check("Mở khoá privacy: sai mật khẩu", post(c, "/coach/checkin/unlock", {"password": "sai"}).get_json()["ok"] is False)
-check("Mở khoá privacy: đúng mật khẩu", post(c, "/coach/checkin/unlock", {"password": "coach123"}).get_json()["ok"] is True)
 r = post(m, "/api/chat/send", {"peer": 5, "topic": "schedule"}); check("Manager trao đổi theo chủ đề vận hành", r.get_json()["ok"])
 r = post(c, "/api/chat/escalate", {"member_id": 5, "reason": "Đau gối"}); check("API escalation dinh dưỡng bị gỡ", r.status_code == 404)
 r = post(c, "/coach/meal/5/bua_trua/score", {"score": 8, "note": "ok"}); check("Chấm điểm mâm cơm", r.status_code == 302)

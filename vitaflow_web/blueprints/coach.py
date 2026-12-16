@@ -417,13 +417,6 @@ def scan():
                    days=st["gym"]["days"])
 
 
-@bp.post("/checkin/unlock")
-@coach_required
-def kiosk_unlock():
-    """Thoát Chế độ chỉ hiện QR: yêu cầu nhập lại mật khẩu của Coach."""
-    return jsonify(ok=current_user.check_password(request.form.get("password", "")))
-
-
 # ---------------------------------------------------------- Dinh dưỡng AI & Chat
 @bp.route("/nutrition")
 @coach_required

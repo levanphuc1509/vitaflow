@@ -80,7 +80,7 @@ with app.app_context():
     db.session.commit()
 print("COACH (mobile)"); c = client("mai.anh@vitaflow.vn", "coach123", ANDROID); sweep(c, COACH)
 t = c.get("/coach/nutrition?peer=5").get_data(as_text=True); check("Coach chat consent + chấm điểm", "m-escalate" not in t and "/coach/meal/5/" in t)
-t = c.get("/coach/checkin").get_data(as_text=True); check("Coach QR: đủ phần tử cho checkin.js", all(x in t for x in ('id="checkin-root"', 'id="qr-holder"', 'id="privacy"', 'id="btn-camera"', 'id="manual-form"', 'id="m-exit"', 'id="exit-form"')))
+t = c.get("/coach/checkin").get_data(as_text=True); check("Coach QR: đủ phần tử cho checkin.js", all(x in t for x in ('id="checkin-root"', 'id="qr-holder"', 'id="btn-camera"', 'id="manual-form"')))
 check("Coach không xem học viên của coach khác", c.get("/coach/students/6/card").status_code == 403)
 print("MEMBER (mobile)"); u = client("mai.phuong@gmail.com", "member123", IPHONE); sweep(u, MEMBER)
 t = u.get("/app/").get_data(as_text=True); check("Bottom nav hội viên Stitch + nút QR giữa", nav_ok(t, ("Nhịp Sống", "Lịch Ca", "Quét QR", "AI Gợi Ý", "Gói &amp; Hồ Sơ")) and "fab" in t)

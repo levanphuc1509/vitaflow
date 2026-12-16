@@ -52,7 +52,7 @@ frontend/static/      css/app.css (theme theo vai trò) · css/mobile.css · js/
 Quản lý chỉ xem dữ liệu vận hành; không đọc số đo, thực đơn, nhật ký ăn hay ảnh sức khỏe. Coach chỉ xem dữ liệu sức khỏe của học viên được phân công khi hội viên bật `coach_share_consent`; hội viên có thể rút quyền ngay. `ai_consent` là lựa chọn riêng để gửi payload ẩn danh gồm mục tiêu năng lượng, macro, lựa chọn ăn uống và danh mục món ăn tới Gemini. Không có consent, không chọn tham số công thức hoặc khi AI lỗi thì dùng gợi ý offline. Mọi POST có CSRF token.
 
 ## Luồng nghiệp vụ chính
-- **Điểm danh:** Coach hiển thị QR ca (tự đổi mỗi 60 giây, ký bằng `itsdangerous`) → hội viên quét bằng camera điện thoại; hoặc Coach quét QR cá nhân của hội viên (camera) / nhập mã `HV-102`. Gói hết hạn sẽ bị từ chối và hiện ở danh sách cảnh báo. *Privacy Mode* che mọi thông tin, chỉ còn QR; thoát cần nhập lại mật khẩu Coach.
+- **Điểm danh:** Coach hiển thị QR ca (tự đổi mỗi 60 giây, ký bằng `itsdangerous`) → hội viên quét bằng camera điện thoại; hoặc Coach quét QR cá nhân của hội viên (camera) / nhập mã `HV-102`. Gói hết hạn sẽ bị từ chối và hiện ở danh sách cảnh báo.
 - **Streak & hạng:** điểm = 10/buổi (30 ngày) + 8/ngày streak + điểm “ăn chuẩn AI”. Diamond ≥ 400, Gold ≥ 250, Silver ≥ 120, còn lại Bronze (chỉnh ở `config.py`). Bật “chế độ nghỉ giữ streak” thì streak không bị ngắt khi nghỉ.
 - **Nạp gói:** chọn gói/cơ sở/ca/Coach/voucher → mã VietQR + nội dung `VF HV102 G3T` → “Tôi đã chuyển khoản” → Quản lý xác nhận → **cộng dồn** ngày vào hạn hiện tại, gán Coach, đánh dấu voucher đã dùng.
 - **Bảo lưu thẻ:** hội viên xin → Quản lý duyệt → hạn gói được cộng bù.

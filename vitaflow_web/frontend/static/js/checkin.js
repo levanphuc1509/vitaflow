@@ -4,14 +4,13 @@
   if (!root) return;
   const SID = +root.dataset.shift;
   let left = 0;
-  const holder = document.getElementById('qr-holder'), pq = document.getElementById('privacy-qr'), cnt = document.getElementById('qr-count');
+  const holder = document.getElementById('qr-holder'), cnt = document.getElementById('qr-count');
 
   async function loadQR() {
     try {
       const j = await (await fetch('/coach/checkin/qr/' + SID, { headers: { Accept: 'application/json' } })).json();
       if (j && j.svg) {
         if (holder) holder.innerHTML = j.svg;
-        if (pq) pq.innerHTML = j.svg;
         left = 60;
       }
     } catch (e) {
@@ -71,62 +70,12 @@
           '<span class="pill bg-emerald-100 text-emerald-700">Thành công</span></div>'
         ).join('');
       }
-      const privOpen = priv && !priv.classList.contains('hidden');
-      if (!silent && prev !== null && j.in_count > prev && !privOpen && j.items[0]) {
+      if (!silent && prev !== null && j.in_count > prev && j.items[0]) {
         VitaFlow.toast('Điểm danh mới: ' + j.items[0].name + ' (' + j.items[0].code + ')', 'success');
       }
     } catch (e) {}
   }
   setInterval(() => refreshStatus(false), 4000);
-
-  // Privacy mode (Chế độ chỉ hiện QR & thoát mượt mà không cần tải lại trang)
-  const priv = document.getElementById('privacy'), pc = document.getElementById('privacy-clock');
-  const exitModal = document.getElementById('m-exit'), exitPass = document.getElementById('exit-pass'), exitErr = document.getElementById('exit-err');
-  if (pc) {
-    pc.textContent = new Date().toLocaleTimeString('vi-VN');
-    setInterval(() => { pc.textContent = new Date().toLocaleTimeString('vi-VN'); }, 1000);
-  }
-  const btnPrivacy = document.getElementById('btn-privacy');
-  if (btnPrivacy && priv) {
-    btnPrivacy.onclick = () => {
-      priv.classList.remove('hidden');
-      priv.classList.add('flex');
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
-    };
-  }
-  const btnExit = document.getElementById('btn-exit');
-  if (btnExit && exitModal) {
-    btnExit.onclick = () => {
-      if (exitErr) exitErr.classList.add('hidden');
-      if (exitPass) exitPass.value = '';
-      exitModal.classList.remove('hidden');
-      setTimeout(() => exitPass && exitPass.focus(), 60);
-    };
-  }
-  const exitForm = document.getElementById('exit-form');
-  if (exitForm) {
-    exitForm.onsubmit = async (e) => {
-      e.preventDefault();
-      if (exitErr) exitErr.classList.add('hidden');
-      const j = await VitaFlow.post('/coach/checkin/unlock', { password: exitPass ? exitPass.value : '' });
-      if (j.ok) {
-        exitModal.classList.add('hidden');
-        priv.classList.add('hidden');
-        priv.classList.remove('flex');
-        exitForm.reset();
-        if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        }
-        await refreshStatus(true);
-        VitaFlow.toast('Đã quay lại giao diện quản lý ca tập.', 'success');
-      } else if (exitErr) {
-        exitErr.classList.remove('hidden');
-        exitPass && exitPass.select();
-      }
-    };
-  }
 
   // Quét / nhập mã hội viên trực tiếp bởi Coach
   const res = document.getElementById('scan-result');

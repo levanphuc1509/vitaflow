@@ -8,11 +8,6 @@
   {% for s in shifts %}<a href="{{ url_for('coach.checkin', shift=s.id) }}" class="chip flex items-center gap-1.5 {{ 'on' if s.id == sel.id }}">{% if states[s.id] == 'live' %}<span class="live-dot"></span>{% endif %}{{ s.name }} ({{ s.start.strftime('%H:%M') }}-{{ s.end.strftime('%H:%M') }})</a>{% endfor %}
 </div>
 
-<button id="btn-privacy" type="button" class="card mt-3 p-4 w-full flex items-center gap-3 text-left">
-  <span class="w-11 h-11 rounded-2xl bg-soft text-primary-dark grid place-items-center"><span class="material-symbols-outlined">shield_lock</span></span>
-  <span class="flex-1"><span class="block font-semibold">Chế độ Kiosk riêng tư</span><span class="block text-xs text-muted">Ẩn danh sách cá nhân, chỉ hiện mã QR để học viên tự quét</span></span>
-  <span class="w-12 h-7 rounded-full bg-slate-300 relative"><span class="absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow"></span></span></button>
-
 <div class="card mt-3 p-5 text-center">
   <span class="pill bg-soft text-primary-dark">Cổng điểm danh tự động</span>
   <h2 class="font-head text-lg font-extrabold mt-2">Mã QR check-in {{ sel.name }}</h2>
@@ -50,19 +45,6 @@
     <div class="mt-2 grid grid-cols-2 gap-2"><a href="{{ url_for('coach.rewards') }}" class="btn btn-ghost btn-sm"><span class="material-symbols-outlined text-[16px]">redeem</span>Gửi ưu đãi</a><form method="post" action="{{ url_for('coach.remind_student', uid=m.id) }}">{{ ui.csrf() }}<button class="btn btn-outline btn-sm w-full"><span class="material-symbols-outlined text-[16px]">notifications_active</span>Nhắc</button></form></div></div>
   {% else %}<div class="card">{{ ui.empty('verified', 'Học viên của bạn đều còn hạn dài.') }}</div>{% endfor %}
 </div>
-
-<!-- Privacy Mode: che toàn bộ thông tin nhạy cảm, chỉ còn mã QR -->
-<div id="privacy" class="hidden fixed inset-0 z-[150] bg-white flex-col items-center justify-center p-6 text-center">
-  <div class="font-head font-extrabold text-2xl tracking-tight">{{ COMPANY_NAME }}</div>
-  <div class="text-primary-dark font-semibold mt-1">{{ sel.name }} · {{ sel.start.strftime('%H:%M') }}-{{ sel.end.strftime('%H:%M') }}</div>
-  <div id="privacy-qr" class="qr-box w-[min(84vw,400px)] mt-6"></div>
-  <p class="mt-4 text-muted">Mở ứng dụng {{ COMPANY_NAME }} và quét mã để điểm danh</p>
-  <div id="privacy-clock" class="mt-2 font-head text-4xl font-extrabold"></div>
-  <button id="btn-exit" type="button" class="mt-8 btn btn-outline"><span class="material-symbols-outlined text-[18px]">lock_open</span>Thoát chế độ riêng tư</button>
-</div>
-{% call ui.modal('m-exit', 'Nhập mật khẩu để thoát') %}
-  <form id="exit-form" class="space-y-3"><input id="exit-pass" type="password" class="input" placeholder="Mật khẩu Coach" required><button class="btn btn-primary w-full">Mở khoá</button><p id="exit-err" class="text-sm text-rose-600 hidden">Mật khẩu chưa đúng.</p></form>
-{% endcall %}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if sel %}<script src="{{ url_for('static', filename='js/checkin.js') }}"></script>
